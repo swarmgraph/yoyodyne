@@ -414,10 +414,10 @@ given no list of proposals at all:
 `amendment` replaces the work item's `id`, and names the proposal by its whole
 id or by at least eight characters of it that name exactly one, as a decision
 does. The read returns the document the change is to and the revision of it the
-change was written against, who proposed it and from which run and work item,
-who decides it, whether it has been decided and by whom, whether an approved
-change has been written yet, and the whole change and reasoning. It returns at
-most 8 KiB and says where it was cut. It decides nothing and changes nothing. A
+change was written against, who proposed it, from which run or conversation, and
+for which work item where there is one, who decides it, whether it has been
+decided and by whom, whether an approved change has been written yet, and the
+whole change and reasoning. It returns at most 8 KiB and says where it was cut. It decides nothing and changes nothing. A
 proposal raised before the harness recorded the revision says so, and names the
 time it was raised so the document's own revision list shows which revision
 stood then.

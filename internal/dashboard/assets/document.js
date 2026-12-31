@@ -4638,11 +4638,14 @@
     });
   }
 
+  var changingHead = "Changes to it already waiting";
+
   // drawChanging says in the editor which changes already waiting alter the
   // passage: who wrote each, when, and the words it would put there, with a
   // button that opens the whole of it in place. Nothing here stops an edit
-  // being submitted, since it may be meant to replace the one that waits.
-  function drawChanging(into, impact) {
+  // being submitted, since it may be meant to replace the one that waits. The
+  // heading over them folds the list, and carries its count.
+  function drawChanging(heading, into, impact) {
     clear(into);
     if (!impact) {
       into.appendChild(paragraph("editor-line", "Whether a change to this passage is already waiting could not be read. You can still submit yours."));
@@ -4652,9 +4655,12 @@
     if (changing.changes.length > 0) {
       into.appendChild(paragraph("editor-line", (changing.unread ? "At least " : "") + plural(changing.changes.length, "change") +
         " to this passage already waiting. You can still submit yours: the Lead Product Manager is told what waits, and keeps one where the two ask for the same thing."));
-      var list = document.createElement("ul");
-      changing.changes.forEach(function (change) { list.appendChild(changingEntry(change)); });
-      into.appendChild(list);
+      var box = document.createElement("div");
+      box.id = "editor-changing-list";
+      box.tabIndex = -1;
+      into.appendChild(box);
+      foldingHeading(heading, box.id, changingHead + ": " + (changing.unread ? "at least " : "") + changing.changes.length,
+        tenRows(box, document.createElement("ul"), changing.changes.map(changingEntry), "changes"));
     } else if (!changing.unread) {
       into.appendChild(paragraph("editor-line", "No change to this passage is waiting."));
     }
@@ -6415,7 +6421,7 @@
     parts.appendChild(change);
     parts.appendChild(meaningLabel);
     var changing = document.createElement("h4");
-    changing.textContent = "Changes to it already waiting";
+    changing.textContent = changingHead;
     parts.appendChild(changing);
     var changes = document.createElement("div");
     changes.className = "editor-changing";
@@ -6427,7 +6433,7 @@
     var affected = document.createElement("div");
     affected.className = "editor-affects";
     parts.appendChild(affected);
-    drawAffects(affected, passage, function (impact) { drawChanging(changes, impact); });
+    drawAffects(affected, passage, function (impact) { drawChanging(changing, changes, impact); });
     parts.appendChild(paragraph("editor-line", "Which of these changes need your answer before work starts is judged after you submit the edit, by the role that writes it into the document."));
     var decides = document.createElement("h4");
     decides.textContent = "Who decides it";

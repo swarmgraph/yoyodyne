@@ -291,7 +291,7 @@ what it found:
   the mark of an edit not submitted, over a reload, by keyboard and in both
   colour schemes; what the editor says of changes already waiting to the passage,
   opened whole, with none waiting and with some or all unread, the edit taken each
-  time; and one title shown, whatever the text opens with, with a link to the
+  time, and a list of twelve folded by its heading and showing ten; and one title shown, whatever the text opens with, with a link to the
   heading left out going to the top.
 
 `lists.js` says how each test finds a list (its part of the page, its heading

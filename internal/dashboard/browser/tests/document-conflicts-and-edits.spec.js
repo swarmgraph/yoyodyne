@@ -103,6 +103,9 @@ for (const size of sizes) {
 
     test.beforeEach(async ({ page }) => {
       test.skip(test.info().project.name !== "desktop", "this file sets its own two window sizes, so the desktop project runs them all");
+      // A time is written without its year only in the year the page is read in,
+      // so the page's clock stays beside the sample's times.
+      await page.clock.setFixedTime(new Date("2026-12-28T18:00:00Z"));
       await long(page);
     });
 
@@ -548,6 +551,44 @@ for (const size of sizes) {
       await editor(page).getByRole("button", { name: "Submit the edit" }).click();
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0].passage.edit).toBe("A neighbour can borrow a tool for ten days.");
+    });
+
+    test("the list of changes already waiting folds by its heading, and shows ten rows of a longer one", async ({ page }) => {
+      let unread;
+      await page.route("**/api/documents/" + id + "/impact?*", async (route) => {
+        const response = await route.fetch();
+        const changes = Array.from({ length: 12 }, (_, at) => ({ id: "document-" + (at + 1) + ".1", by: "Lead Product Manager", at: "2026-12-27T18:00:00Z", words: "Words " + (at + 1) + "." }));
+        await route.fulfill({ response, json: { ...await response.json(), changing: { changes, unread } } });
+      });
+      await opened(page);
+      await begin(page, queue, "Suggest an edit");
+      const rows = editor(page).locator(".editor-changing li:visible");
+      const heading = editor(page).getByRole("heading", { name: "Changes to it already waiting" }).getByRole("button");
+      const all = editor(page).getByRole("button", { name: "Show all 12 changes" });
+      await expect(heading).toHaveText("Changes to it already waiting: 12");
+      await expect(heading).toHaveAttribute("aria-expanded", "true");
+      await expect(rows).toHaveCount(10);
+
+      await heading.focus();
+      await page.keyboard.press("Enter");
+      await expect(heading).toHaveAttribute("aria-expanded", "false");
+      await expect(rows).toHaveCount(0);
+      await expect(all).toBeHidden();
+      await page.keyboard.press("Enter");
+      await expect(rows).toHaveCount(10);
+
+      await all.click();
+      await expect(rows).toHaveCount(12);
+      await expect(rows.last()).toContainText("It would read: Words 12.");
+      await expect(all).toBeHidden();
+      expect(await nothingOffTheSide(page)).toBe(true);
+      await expect(editor(page).getByRole("button", { name: "Submit the edit" })).toBeEnabled();
+
+      // Where some could not be read, the count says it may lack some.
+      unread = "the proposals are locked";
+      await words(page).press("Escape");
+      await begin(page, queue, "Suggest an edit");
+      await expect(heading).toHaveText("Changes to it already waiting: at least 12");
     });
 
     test("the editor says when nothing waits, when only some could be read, and when nothing could, and takes the edit each time", async ({ page }) => {

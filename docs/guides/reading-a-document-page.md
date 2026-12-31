@@ -387,7 +387,10 @@ proposed one. **Changes to it already waiting**, under the editor, names each
 revision a role has written and each proposed change that alters this passage and
 that the main branch does not hold yet: who wrote it, when, and the words it
 would put there, or that it takes the passage out. **Open the whole change** shows
-its reason and all of its text in place. Where nothing waits, it says so.
+its reason and all of its text in place. Where nothing waits, it says so. The
+heading carries the count, saying "at least" where some could not be read, and
+folds the list away or opens it again; a list longer than ten shows ten, and a
+button that shows them all.
 
 - **You can always submit.** Your edit may be meant to replace the one waiting.
 - **What could not be read is said.** If some waiting changes, or all of them,
