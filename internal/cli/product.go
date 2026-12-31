@@ -1085,6 +1085,15 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 		pass.Reports = reports
 		pass.RepositoryID = string(p.resolved.Config.Product.RepositoryID)
 		pass.Build = buildinfo.Commit()
+		itemStates, err := runstate.NewWorkItemStatesStore(p.stateRoot, productID)
+		if err != nil {
+			return nil, nil, err
+		}
+		pass.WorkItems = func(ctx context.Context) *readmodel.WorkItemList {
+			return readmodel.ReadStanding(ctx, standingSources(p.resolved.Path)).WorkItems
+		}
+		pass.ItemRuns = runIndex
+		pass.ItemStates = itemStates
 		pass.SandboxChecks = openSandboxProvider(p.resolved.Path, p.runner)
 	}
 	return append(residents, pass), pass, nil
