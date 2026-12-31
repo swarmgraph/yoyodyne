@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -43,7 +44,8 @@ type Request struct {
 // a member done with no change. Review is what its reviewer decided and said.
 // Sessions are every developer and reviewer session of its runs. Delivered is
 // set for a member counted done by a tie to the item whose landed change did its
-// work, and that change is then read as the member's.
+// work, and that change is then read as the member's. NoFile is set for a member
+// counted done because its close recorded that its work changes no file.
 type Member struct {
 	WorkItemID string
 	Title      string
@@ -51,6 +53,18 @@ type Member struct {
 	Review     string
 	Sessions   []string
 	Delivered  *Delivered
+	NoFile     *NoFile
+}
+
+// NoFile is a member whose work changes no file as the check is given it: the
+// role that finished it in its own conversation and the reason it gave, where the
+// item's notes hold one, and the role that closed it with the reason recorded.
+// Whether the work was done is judged from these, because no commit holds it.
+type NoFile struct {
+	FinishedBy domain.AgentRole
+	Finished   string
+	ClosedBy   domain.AgentRole
+	Reason     string
 }
 
 // Delivered is a member's tie as the check is given it: the item that delivered

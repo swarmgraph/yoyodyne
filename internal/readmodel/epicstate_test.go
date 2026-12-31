@@ -57,6 +57,8 @@ type stateBench struct {
 	documents []runstate.State
 	// ties is each tie the epics' progress holds beside its entries (epictie_test.go).
 	ties []epicprogress.Tie
+	// noFiles is each member recorded as closed with no file changed (epicnofile_test.go).
+	noFiles []epicprogress.NoFileClose
 }
 
 type budgetedRecords struct {
@@ -201,7 +203,7 @@ func (b *stateBench) remove(id string, at time.Time) {
 func (b *stateBench) write() {
 	b.t.Helper()
 	for name, content := range map[string]any{
-		"epic-progress.json":       epicprogress.Progress{SchemaVersion: 1, ProductID: "yoyodyne", Entries: []epicprogress.Entry{b.entry}, Ties: b.ties},
+		"epic-progress.json":       epicprogress.Progress{SchemaVersion: 1, ProductID: "yoyodyne", Entries: []epicprogress.Entry{b.entry}, Ties: b.ties, NoFileCloses: b.noFiles},
 		"epic-progress-begun.json": epicprogress.Begun{SchemaVersion: 1, ProductID: "yoyodyne", Namings: []epicprogress.Naming{b.entry.Naming}},
 	} {
 		encoded, err := json.Marshal(content)

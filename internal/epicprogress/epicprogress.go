@@ -93,6 +93,10 @@ type Progress struct {
 	// keeps them (tie.go).
 	Ties        []Tie `json:"ties,omitempty"`
 	EarlierTies []Tie `json:"earlier_ties,omitempty"`
+	// NoFileCloses is each member closed as work that changes no file, oldest
+	// first, the latest for a member standing. They are kept beside the entries as
+	// ties are (nofile.go).
+	NoFileCloses []NoFileClose `json:"no_file_closes,omitempty"`
 }
 
 // Begun is epic-progress-begun.json.
@@ -1077,7 +1081,7 @@ func (p Progress) validate(product domain.ProductID) error {
 			return fmt.Errorf("epic %s: %w", entry.WorkItemID, err)
 		}
 	}
-	return validateTies(p.Ties, p.EarlierTies)
+	return errors.Join(validateTies(p.Ties, p.EarlierTies), validateNoFileCloses(p.NoFileCloses))
 }
 
 // validate refuses an entry with a part that is not whole or is listed twice.

@@ -1145,7 +1145,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		EpicBuildPieces: conversationEpicBuildPieces(parts),
 		// Where a close naming the item that delivered a member checks that item's
 		// own landed change, as epic status reads it, and records the tie.
-		EpicTies:     conversationEpicTies(parts),
+		EpicTies: conversationEpicTies(parts),
+		// And where a close saying a member changes no file is recorded.
+		EpicNoFile:   conversationEpicNoFile(parts),
 		ItemLandings: readmodel.ItemLandings{Sources: func() readmodel.Sources { return standingSources(parts.configPath) }},
 		// The open work a revision being written overlaps, which its account of
 		// what it affects answers for.
@@ -2417,6 +2419,17 @@ func conversationEpicBuildPieces(parts components) chat.EpicBuildPieces {
 // item that delivered it is written, or nil where it cannot be opened, which
 // refuses every close naming one.
 func conversationEpicTies(parts components) chat.EpicTies {
+	store, err := parts.epicProgress()
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// conversationEpicNoFile is the epics' progress, where a close of a member whose
+// work changes no file is recorded, or nil where it cannot be opened, which
+// refuses every close saying so.
+func conversationEpicNoFile(parts components) chat.EpicNoFile {
 	store, err := parts.epicProgress()
 	if err != nil {
 		return nil
