@@ -900,8 +900,8 @@ func TestTheRecordedRefusalOutlivesTheCarriedOne(t *testing.T) {
 	}
 }
 
-// A refusal is shown to the role that earned it and to nobody else. Only the
-// developer's reply is scanned for proposals today, so only a developer can earn
+// A refusal is shown to the role that earned it and to nobody else. Of a run's
+// replies only the developer's is scanned for proposals, so only a developer can earn
 // one — but what makes that safe has to be the attribution rather than the single
 // caller, because a refusal shown to the wrong agent is that agent told not to
 // claim something it never said while the agent that did say it goes on believing

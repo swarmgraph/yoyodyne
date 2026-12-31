@@ -220,8 +220,8 @@ func (a *activeRun) noteAmendmentProblem(role domain.AgentRole, cause error) {
 // and a paraphrase is the harness guessing at that.
 //
 // The role is recorded with them because every reader of this list is a
-// particular agent being told what it itself proposed. Only the developer's reply
-// is scanned for proposals today, so only the developer can earn one — but this
+// particular agent being told what it itself proposed. Of a run's replies only the
+// developer's is scanned for proposals, so only the developer can earn one — but this
 // is called with whatever role collected, and a refusal that arrived without its
 // proposer would be shown to whoever was invoked next under a heading claiming
 // they wrote it, while its actual author went on believing it had landed. That is

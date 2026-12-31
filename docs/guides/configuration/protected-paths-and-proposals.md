@@ -417,16 +417,16 @@ does. The read returns the document the change is to and the revision of it the
 change was written against, who proposed it, from which run or conversation, and
 for which work item where there is one, who decides it, whether it has been
 decided and by whom, whether an approved change has been written yet, and the
-whole change and reasoning. It returns at most 8 KiB and says where it was cut. It decides nothing and changes nothing. A
-proposal raised before the harness recorded the revision says so, and names the
-time it was raised so the document's own revision list shows which revision
-stood then.
+whole change and reasoning. It returns at most 8 KiB and says where it was cut.
+It decides nothing and changes nothing. A proposal raised before the harness
+recorded the revision says so, and names the time it was raised so the
+document's own revision list shows which revision stood then.
 
 The reviewer is deliberately not given this block. What it finds wrong with a
 change is a finding, which decides whether the change is repaired; a reviewer
-that could also propose amendments would have two ways to say one thing. The
-Lead Product Manager raises what it cannot place under a goal as a concern, which
-stops and asks you, for the same reason.
+that could also propose amendments would have two ways to say one thing. Work the
+Lead Product Manager cannot place under a goal is not a proposed change to a
+document either: she raises it as a concern, which stops and asks you.
 
 A developer that could not be talked out of its argument makes it again on every
 repair attempt, and the second and later copies within one run are dropped: one
@@ -469,7 +469,7 @@ find. `yoyo status <beads-id>` prints each drop under the run as
 the likeness, and the change as it was written, and `--json` carries the whole
 list. The record holds 32 proposals; past that a restatement is raised rather
 than dropped, because a drop the record cannot hold is exactly the lost argument
-it exists to prevent. Nothing compares a proposal against one an earlier run
+it exists to prevent. No run compares a proposal against one an earlier run
 raised.
 
 **This is a second proposal path rather than a reuse of the one the conversation

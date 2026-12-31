@@ -762,10 +762,11 @@ rather than asked for. A role that meets it and has nothing else to say has two
 moves left, both bad: build against intent it believes is wrong, or edit the
 document anyway. So it has a third — it proposes the change, in one small block
 like the report block, and the harness carries it to the role that owns the
-document, which decides it, and tells you. The developer carries that block today, being the role that
-meets the boundary while implementing against a document; the reviewer says what
-is wrong with a change as a finding instead, and the Lead Product Manager stops and
-asks you.
+document, which decides it, and tells you. A developer proposes from a run, being
+the role that meets the boundary while implementing against a document. The Lead
+Product Manager and a program manager propose from a conversation, which is also
+how an edit you ask her for to a document that is not hers reaches its owner. The
+reviewer says what is wrong with a change as a finding instead.
 
 ```sh
 yoyo amendment list                       # what is waiting to be decided, and approved changes not yet written
@@ -801,18 +802,29 @@ again on the same run**, and reaches you alone when it is not. A refusal used to
 reach you alone in every case, which is how a developer whose proposal named a
 document nobody records went on to write into a checked-in file that it had
 raised one — a false claim durable in prose, which only `yoyo amendment list`
-disproved. So the refusal is carried on the run's own state, tagged with the role
+disproved. So, in a run, the refusal is carried on the run's own state, tagged with the role
 that proposed it, and that role's next invocation on the run — a repair attempt,
 a continuation triage granted, the re-ask an interim reply earns — opens with it
 in the harness's own words: nothing was recorded, nobody was asked, do not
 describe it as raised, take the claim back out of anything already written, and
 propose it again if it is still worth proposing. That role's next reply spends
 it, so a refusal is carried once and no further, and it is never shown to a role
-that did not earn it. The developer carries the block today, so the developer is
-the role this runs for; the tagging is what keeps it correct when another role
-gets the block.
+that did not earn it. The developer is the only role whose run reply is read for
+the block, so in a run it is the only one this happens to.
 
-The condition matters because the ordinary run fails it: a developer invoked
+**A role proposing from a conversation is told there.** A proposal refused, or
+joined to one already waiting, is said to the role in the same message, up to
+twice in one message and at the start of its next turn after that. One recorded
+is said with its identifier, in the same message where the harness is already
+answering the role and otherwise at the start of its next turn; a block that
+could not be read at all is said at the same point. You see each of them in the
+conversation as it happens. A proposal that asks for what one of the
+same role's own undecided proposals already asks for joins that one instead of
+adding a second; [proposing a change to a document you do not
+own](../configuration/protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own)
+says how the two are compared, and how the role keeps both where they differ.
+
+The condition on a run matters because the ordinary run fails it: a developer invoked
 once, whose only reply carried the refused block, is asked nothing afterwards and
 is never told. The harness cannot read the block before the reply that carries
 it, and there is no later invocation to open with the refusal. What covers that
