@@ -9,6 +9,8 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
@@ -142,6 +144,9 @@ func labelledText(file string) ([]byte, error) {
 // epics sample and one not started: Lending has the one being worked on, and a
 // run holds its item; Reminders the one not started; Notices the delivered one;
 // Returns two; Late fees all three; and Repairs is only mentioned by an item.
+// The waiting list has one nobody has named, whose seven pieces are not started
+// beside a finished design and a piece retired; Donations has that one and a
+// named one; and the work on Deposits is under a general heading.
 func nameEpicSample(standing *readmodel.Standing) {
 	standing.Epics.Open = append(standing.Epics.Open, readmodel.OpenEpic{WorkItemID: "yoyodyne-ep4", Title: "A picture of the lending rules, drawn from the rules themselves",
 		Ready: 7, OpenMembers: 7, EpicStanding: readmodel.EpicStanding{State: readmodel.EpicWorking}})
@@ -150,8 +155,18 @@ func nameEpicSample(standing *readmodel.Standing) {
 		{ID: "yoyodyne-ep1.1", Notes: builds("late-fees")},
 		{ID: "yoyodyne-ep1.4", Notes: builds("lending") + builds("returns")},
 		{ID: "yoyodyne-ep2.1", Notes: builds("notices") + builds("late-fees")},
-		{ID: "yoyodyne-ep4.1", Notes: builds("reminders") + builds("returns") + builds("late-fees")},
+		{ID: "yoyodyne-ep4.1", Notes: builds("reminders") + builds("returns") + builds("late-fees") + builds("donations")},
 		{ID: "yoyodyne-ep4.2", Description: "See docs/repairs.md.", Notes: "Goal served: repairs"},
+	}
+	const unnamed, heading = "yoyodyne-ep5", "yoyodyne-heading"
+	items = append(items,
+		beads.WorkItem{ID: unnamed, Title: "A waiting list for each tool, kept in the order asked", Notes: "Builds no document\n" + goal.CountsAsEpic},
+		beads.WorkItem{ID: unnamed + ".design", Parent: unnamed, Status: "closed", Executor: domain.ConversationWith(domain.RoleArchitect), Notes: builds("waiting-list")},
+		beads.WorkItem{ID: unnamed + ".retired", Parent: unnamed, Status: "closed", CloseReason: beads.RetiredWithoutBeingDone},
+		beads.WorkItem{ID: heading, Title: "Lending rules", Notes: goal.NotAnEpic},
+		beads.WorkItem{ID: heading + ".1", Parent: heading, Notes: builds("deposits")})
+	for number := range 7 {
+		items = append(items, beads.WorkItem{ID: fmt.Sprintf("%s.%d", unnamed, number+1), Parent: unnamed, Status: "open", Notes: builds("waiting-list") + builds("donations")})
 	}
 	list := noWorkItems(standing.ObservedAt)
 	list.Items = []readmodel.WorkItemRow{{ID: "yoyodyne-ep1.4", State: readmodel.WorkItemWorkedOn, Detail: readmodel.DetailDeveloping}}

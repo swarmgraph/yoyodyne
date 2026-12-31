@@ -2,8 +2,10 @@ package cli
 
 // `yoyo document builds` prints the work items that name a document not wholly
 // built and do not say whether they build it
-// (docs/designs/what-is-built-and-what-is-wanted.md, ruling 15). The Lead
-// Product Manager's pass is handed the same list.
+// (docs/designs/what-is-built-and-what-is-wanted.md, ruling 15), and those that
+// do not say whether they count as an epic
+// (docs/designs/epics-nobody-has-named.md, ruling 2). The Lead Product Manager's
+// pass is handed the same list.
 
 import (
 	"context"
@@ -24,6 +26,7 @@ func unansweredBuilds(parts components) readmodel.UnansweredBuildsSources {
 		Epics: func(ctx context.Context) (maystart.Scope, error) {
 			return conversationEpicDocuments(parts, tracker).DocumentScope(ctx, domain.RoleProductManager, false)
 		},
+		Named: readmodel.NewEpicRecords(parts.stateRoot, parts.config.Product.ID).Named,
 	}
 }
 
@@ -66,10 +69,10 @@ func documentBuilds(ctx context.Context, sources readmodel.UnansweredBuildsSourc
 		})
 	}
 	if len(list) == 0 {
-		fmt.Fprintln(stdout, "Every work item that names a document still to be built says whether it builds it.")
+		fmt.Fprintln(stdout, "Every work item that names a document still to be built says whether it builds it, and every one with a document's work under it says whether it counts as an epic.")
 	} else {
-		fmt.Fprintf(stdout, "%s a document marked proposed or partly built and not saying whether it builds it, for the Lead Product Manager to settle:\n%s",
-			plural(len(list), "work item naming", "work items, each naming"), readmodel.RenderUnansweredBuilds(list))
+		fmt.Fprintf(stdout, "%s to settle, for the Lead Product Manager. Each names a document marked proposed or partly built and does not say whether it builds it, or has a document's work under it and does not say whether it counts as an epic:\n%s",
+			plural(len(list), "work item", "work items"), readmodel.RenderUnansweredBuilds(list))
 	}
 	if problem != "" {
 		fmt.Fprintln(stdout, problem)

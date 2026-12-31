@@ -93,11 +93,24 @@ A document that needs review gets no label for it; the line under the title says
 so. The brief, goals, non-goals and rules have only the last two, because they say
 what is wanted.
 
-Under the labels is a line for each epic holding such an item: its title, which
-opens it, then its state and how many pieces have landed, as Open epics
-does. Those being worked on come first, then those not started, then the rest;
-past two, a button shows all. With none, or epic mode off, there is no line. It
-says what could not be read, and when older figures were read.
+Under the labels is a line for each epic such an item is in: its title, which
+opens it, then its state and how many of its pieces have landed. Past two, a
+button shows all. With none there is no line. It says what could not be read, and
+when older figures were read.
+
+An epic you named comes first, with the state Open epics gives it. Where pieces
+landed before you named it, the line counts them and says so, such as "1 of 7
+pieces landed, 1 of them before it was named"; its card on the main page counts
+only the pieces since.
+
+An epic you have not named is shown the same way, after those you named. It reads
+**Not started**, **Started** once a piece has been worked on or has landed, or
+**Closed** once its own item is closed, and its title opens that item's details.
+Its pieces are the work items under it, but not finished designs, items retired
+without being done, or items an open epic you named holds. An item under several
+shows the nearest. The Lead Product Manager or the development manager says which
+items count as epics; a heading that only collects work, or one nobody has
+answered for, adds no line. With epic mode off, every epic is shown this way.
 
 ### Showing only some documents
 

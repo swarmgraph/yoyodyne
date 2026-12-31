@@ -9,6 +9,8 @@ const { test, openSample } = require("../samples");
 const going = ["Local services the harness runs for itself", "Working.", "3 of 7 pieces landed."];
 const fresh = ["A picture of the lending rules, drawn from the rules themselves", "Working.", "0 of 7 pieces landed, and none has started."];
 const over = ["Factory health", "Delivered, integrated: every member's change is on the target branch.", "50 of 50 pieces landed."];
+// One nobody has named, whose card is its work item's.
+const unnamed = ["A waiting list for each tool, kept in the order asked", "Not started.", "0 of 7 pieces landed."];
 const line = ([title, state, landed]) => "Epic: " + title + " " + state + " " + landed;
 
 const lines = (page) => page.locator("#document-epics li");
@@ -40,6 +42,33 @@ for (const size of [{ width: 1366, height: 850 }, { width: 390, height: 844 }]) 
         await expect(card.locator(".epic-state")).toContainText(state);
         await expect(card.locator(".epic-counts")).toContainText(landed.match(/^\d+ of \d+/)[0]);
       }
+    });
+
+    test("an epic nobody has named says it is not started and none of its seven pieces has landed", async ({ page }) => {
+      await open(page, "waiting-list", "The waiting list");
+      await expect(lines(page)).toHaveText([line(unnamed)]);
+      await expect(lines(page).locator(".state-word")).toHaveClass(/tone-plain/);
+      expect(await offTheSide(page)).toBeLessThanOrEqual(0);
+      await open(page, "donations", "Donations");
+      await expect(lines(page)).toHaveText([fresh, unnamed].map(line));
+    });
+
+    test("its link opens its own details from the keyboard, and coming back returns to the same place", async ({ page }) => {
+      await open(page, "donations", "Donations");
+      const link = page.getByRole("link", { name: unnamed[0] });
+      await page.evaluate(() => window.scrollBy(0, 60));
+      const top = await page.evaluate(() => window.scrollY);
+      await link.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#card")).toHaveAttribute("data-state", "ready");
+      await expect(page.locator("#card")).toBeInViewport();
+      await expect(page.locator("#card-heading")).toContainText(unnamed[0]);
+      expect(await offTheSide(page)).toBeLessThanOrEqual(0);
+      await page.goBack();
+      await expect(page.locator("#document-title")).toHaveText("Donations");
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
     });
 
     test("past two the rest are behind a count, which opens from the keyboard", async ({ page }) => {
@@ -74,7 +103,7 @@ for (const size of [{ width: 1366, height: 850 }, { width: 390, height: 844 }]) 
   });
 }
 
-test("a document with no epic, or only a mention of it in one's item, says nothing about epics", async ({ page }) => {
+test("a document with work under a general heading, or only a mention of it in an epic's item, says nothing about epics", async ({ page }) => {
   for (const [id, title] of [["deposits", "Deposits"], ["repairs", "Repairs"]]) {
     const read = page.waitForResponse((response) => response.url().endsWith("/" + id + "/work"));
     await open(page, id, title);

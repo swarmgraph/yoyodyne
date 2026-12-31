@@ -116,7 +116,7 @@ func unsettled(t *testing.T, session *Session, items ...beads.WorkItem) []readmo
 	if err != nil {
 		t.Fatal(err)
 	}
-	return readmodel.UnansweredBuilds(items, set.Artifacts, maystart.Scope{})
+	return readmodel.UnansweredBuilds(items, set.Artifacts, maystart.Scope{}, nil)
 }
 
 func TestACreationNamingAPlannedDocumentSaysWhetherItBuildsIt(t *testing.T) {
@@ -290,7 +290,7 @@ func TestAnAnswerThatCannotBeRecordedIsRefused(t *testing.T) {
 func TestTextHoldingALineAboutWhatAnItemBuildsIsRefused(t *testing.T) {
 	t.Parallel()
 
-	for _, line := range []string{buildsPlanned, "No longer builds document: lending", noneBuilt} {
+	for _, line := range []string{buildsPlanned, "No longer builds document: lending", noneBuilt, "Counts as an epic", "Does not count as an epic"} {
 		outcome, tracker, _ := building{}.send(t, `{"action":"update","id":"yoyodyne-a1","note":"Seen.\n`+line+`","reason":"linking it"}`)
 		if outcome.Applied || len(tracker.updates) != 0 || !strings.Contains(outcome.Failure, "only the harness writes") {
 			t.Errorf("a note holding %q was taken: %+v", line, outcome)
@@ -330,5 +330,60 @@ func TestASettleDoesNotCarryAWrittenLineIntoAnItemsNotes(t *testing.T) {
 	settle.Answers = []string{"yoyodyne-a1"}
 	if err := session.refuseWrites(t.Context(), []artifact.Write{settle}); err == nil || !strings.Contains(err.Error(), "only the harness writes") {
 		t.Fatalf("the joined settle was not refused for the line: %v", err)
+	}
+}
+
+func TestAnItemSaysWhetherItCountsAsAnEpic(t *testing.T) {
+	t.Parallel()
+
+	const isOne, isNot = "Counts as an epic", "Does not count as an epic"
+	for name, test := range map[string]struct{ notes, lists, adds, says string }{
+		"alone":           {"", `"epic":true`, isOne, "recorded that yoyodyne-a1 counts as an epic"},
+		"a heading":       {"", `"epic":false`, isNot, "recorded that yoyodyne-a1 does not count as an epic"},
+		"changed":         {isOne, `"epic":false`, isNot, "recorded that yoyodyne-a1 does not count as an epic"},
+		"with a document": {"", `"builds":[],"epic":true`, noneBuilt + "\n\n" + isOne, "recorded that yoyodyne-a1 builds no document, and counts as an epic"},
+		"said already":    {isNot + "\n" + isOne, `"epic":true`, "", "yoyodyne-a1 already says it counts as an epic, so nothing was added"},
+	} {
+		for _, role := range []domain.AgentRole{domain.RoleProductManager, domain.RoleDevelopmentManager} {
+			outcome, tracker, err := building{role: role, notes: test.notes}.send(t, servesBuilding(test.lists))
+			if err != nil || !outcome.Applied || outcome.Summary != test.says || (len(tracker.updates) == 1) != (test.adds != "") {
+				t.Errorf("%s, %s: outcome %+v, updates %+v, error %v", role, name, outcome, tracker.updates, err)
+			} else if test.adds != "" && !strings.HasSuffix(tracker.updates[0].change.AppendNotes, "\n\n"+test.adds) {
+				t.Errorf("%s, %s: added %q", role, name, tracker.updates[0].change.AppendNotes)
+			}
+		}
+	}
+	create := createNaming("Lend for a month.", `"epic":true,`)
+	if outcome, tracker, err := (building{}).send(t, create); err != nil || !outcome.Applied || !strings.Contains(tracker.created[0].Notes, "\n"+isOne) {
+		t.Errorf("a creation with the answer: %+v, error %v", outcome, err)
+	}
+	for _, proposes := range []bool{false, true} {
+		outcome, tracker, err := building{role: domain.RoleProgramManager, proposes: proposes}.send(t, create)
+		if err != nil || outcome.Applied || len(tracker.created) != 0 || !strings.Contains(outcome.Failure, "for the Lead Product Manager or the development manager to say") {
+			t.Errorf("a program manager's creation with the answer: %+v, error %v", outcome, err)
+		}
+	}
+}
+
+// Work retired through the real action is no piece of an epic. Work closed as
+// done, or as delivered by another item, has landed.
+func TestARetiredItemIsLeftOutOfAnEpicsCount(t *testing.T) {
+	t.Parallel()
+
+	session, tracker := building{}.open(t, `{"action":"retire","id":"yoyodyne-a1","reason":"the design moved it"}`, `{"action":"close","id":"yoyodyne-a2","reason":"it landed"}`)
+	tracker.items["yoyodyne-a2"] = beads.WorkItem{ID: "yoyodyne-a2", Title: "Lending", Status: "open"}
+	if _, err := session.Send(context.Background(), "Go on."); err != nil || len(tracker.closed) != 2 {
+		t.Fatalf("closed %+v, error %v", tracker.closed, err)
+	}
+	items := []beads.WorkItem{{ID: "yoyodyne-a", Title: "Lending", Status: "open", Notes: "Counts as an epic"},
+		{ID: "yoyodyne-a3", Parent: "yoyodyne-a", Status: "closed", CloseReason: "Closed as delivered by yoyodyne-b2"},
+		{ID: "yoyodyne-a4", Parent: "yoyodyne-a", Status: "open", Notes: "Builds document: lending at revision 1"}}
+	for _, closed := range tracker.closed {
+		items = append(items, beads.WorkItem{ID: closed[0], Parent: "yoyodyne-a", Status: "closed", CloseReason: closed[1]})
+	}
+	var standing readmodel.Standing
+	standing.NameDocumentWork(items, nil, nil, nil)
+	if epics := standing.WorkOn("lending").Epics; len(epics) != 1 || epics[0].Landed != "2 of 3 pieces landed" {
+		t.Errorf("epics = %+v, want two landed of three, the retired one left out", epics)
 	}
 }

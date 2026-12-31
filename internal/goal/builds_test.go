@@ -36,3 +36,23 @@ func TestTheNewestLineDecidesWhichDocumentsAnItemBuilds(t *testing.T) {
 		}
 	}
 }
+
+func TestTheNewestLineDecidesWhetherAnItemCountsAsAnEpic(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		lines          []string
+		epic, answered bool
+	}{
+		"nothing said":     {[]string{BuildsNothing}, false, false},
+		"an epic":          {[]string{"  " + EpicNote(true) + " ", BuildsNothing}, true, true},
+		"a heading":        {[]string{EpicNote(false)}, false, true},
+		"changed to one":   {[]string{NotAnEpic, CountsAsEpic}, true, true},
+		"changed from one": {[]string{CountsAsEpic, NotAnEpic}, false, true},
+		"not the lines":    {[]string{"It Counts as an epic", "Counts as an epic now"}, false, false},
+	} {
+		if epic, answered := EpicAnswer(strings.Join(test.lines, "\n")); epic != test.epic || answered != test.answered {
+			t.Errorf("%s: EpicAnswer() = %t, %t, want %t, %t", name, epic, answered, test.epic, test.answered)
+		}
+	}
+}

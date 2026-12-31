@@ -564,8 +564,8 @@ The Lead Product Manager, the development manager and a program manager creating
 an item in its own lane may all give `builds`. The first two can also say it of an
 item already admitted, open or closed, with `serves`, and end a link by naming the
 document in `builds_ended`, which adds `No longer builds document: lending-tools`.
-A `serves` gives at least one of its four lists: `passages`, `ended`, `builds` and
-`builds_ended`. The newest line for a document decides. An empty `builds` is
+A `serves` gives at least one of `passages`, `ended`, `builds`, `builds_ended` and
+[`epic`](#whether-an-item-counts-as-an-epic). The newest line for a document decides. An empty `builds` is
 refused on an item that says it builds a document, because that link is ended by
 name. Any other text a role gives in a conversation for an item's notes, such as a
 note, a reason, or a document that answers the item, is refused where it holds one
@@ -580,6 +580,23 @@ of open epics before the rest, then closed ones. An item that closed before
 15:00 PST on December 30, 2026, when this began, is not listed. The Lead Product
 Manager's recurring pass is handed the same list and settles each item with
 `serves`; nothing on it waits on you, and nothing is held back by it.
+
+### Whether an item counts as an epic
+
+[A document's page](../reading-a-document-page.md#the-labels-under-the-title)
+shows the epic its work is under, one you have not named included. The tracker does
+not tell an epic, which is work with one outcome and finished when its pieces are,
+from a general heading that only collects work of one kind. So the item says it.
+The Lead Product Manager or the development manager gives `"epic":true` or
+`"epic":false` on a `create` or a `serves`, and the harness adds `Counts as an
+epic` or `Does not count as an epic` to the item's notes. The newest line decides,
+and other text a role supplies that holds either is refused. A program manager's
+creation that gives `epic` is refused.
+
+An unfinished item carried in a role's conversation, with a document's work
+anywhere under it, that you never named as an epic and that has neither line is on
+the list `yoyo document builds` prints, until one answer takes it off. The answer
+changes nothing about what may start, or about the epics you name.
 
 ## What a change upstream leaves stale
 

@@ -107,10 +107,6 @@ type LandedChanges interface {
 	ReleaseReplacedBranch(ctx context.Context, branch, commit string) (bool, error)
 }
 
-// retiredWithoutBeingDone is how the tracker's close reason begins on an item
-// the Lead Product Manager retired, as chat's tracker writes it.
-const retiredWithoutBeingDone = "Retired from the backlog without being done"
-
 // ClosedItemPublication is one earlier run's open pull request and what this
 // step did with it.
 type ClosedItemPublication struct {
@@ -362,7 +358,7 @@ func (r Reconciler) namedReplacement(ctx context.Context, state runstate.State, 
 	}
 	for _, id := range closingItem.FindAllString(reason, -1) {
 		other, found := closed[id]
-		if !found || id == publicationItem(state) || strings.HasPrefix(strings.TrimSpace(other.CloseReason), retiredWithoutBeingDone) {
+		if !found || id == publicationItem(state) || other.RetiredWithoutBeingDone() {
 			continue
 		}
 		return "work item " + id + ", which has landed"
@@ -444,7 +440,7 @@ func decideClosedItemPublication(state runstate.State, item *beads.WorkItem, lan
 			release:    true,
 		}
 	}
-	if strings.HasPrefix(strings.TrimSpace(item.CloseReason), retiredWithoutBeingDone) {
+	if item.RetiredWithoutBeingDone() {
 		if retiredRequestShown(state) {
 			return requestDecision{
 				action: closeRequest,

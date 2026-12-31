@@ -27,7 +27,7 @@ import (
 const buildsClause = `"builds" on a "create" says which documents the work builds, at most 3, each by its document's identifier, such as "builds":["lending-tools"]. A work item builds a document when its change makes something true that the document says is wanted; naming the document in passing is not building it, and "builds":[] says the work builds none. Give it, with the document or with the empty list, wherever the title or description names a document marked proposed or partly built, by its path, its file name, or an identifier of three or more words or with a digit in it: a creation that names one and gives no "builds" is refused back, naming the document and both answers. Each document must be on the target branch and be a design, specification, decision, part description or guide. The harness adds one line for each to the item's notes, or one saying it builds no document. These lines are written only this way: other text holding one is refused.`
 
 // servesBuildsClause is what the roles that hold "serves" are told besides.
-const servesBuildsClause = `"serves" takes "builds" too, for an item already admitted, open or closed, and "builds_ended" in the same shape, naming each document the item no longer builds. A "serves" gives at least one of "passages", "ended", "builds" and "builds_ended", so it may name a document and no passage, and never one document in both. An empty "builds" is refused on an item that says it builds a document: end that link by name in "builds_ended".`
+const servesBuildsClause = `"serves" takes "builds" too, for an item already admitted, open or closed, and "builds_ended" in the same shape, naming each document the item no longer builds. A "serves" gives at least one of "passages", "ended", "builds", "builds_ended" and "epic", so it may name a document and no passage, and never one document in both. An empty "builds" is refused on an item that says it builds a document: end that link by name in "builds_ended".`
 
 // buildsProblems is what is wrong with the documents an action says the work
 // builds, or no longer builds, that the action alone shows.
@@ -67,6 +67,9 @@ func writtenLineProblem(text string) error {
 	}
 	if goal.HoldsBuildsLine(text) {
 		return fmt.Errorf(`the text holds a line opening %q or %q, or the line %q, which only the harness writes, once it has checked the document; name the document in "builds", on a "create" or a "serves", or in "builds_ended", on a "serves"`, goal.BuildsPrefix, goal.BuildsEndedPrefix, goal.BuildsNothing)
+	}
+	if _, answered := goal.EpicAnswer(text); answered {
+		return fmt.Errorf(`the text holds the line %q or %q, which only the harness writes; say whether the item counts as an epic in "epic", on a "create" or a "serves"`, goal.CountsAsEpic, goal.NotAnEpic)
 	}
 	return nil
 }
