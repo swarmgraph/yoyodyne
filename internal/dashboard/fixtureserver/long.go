@@ -87,6 +87,7 @@ var longExempt = map[string]string{
 	"batch_pull_request_says":     "one sentence for each target branch, and a project has one or two",
 	"team_branch_update_says":     "one sentence for each target branch, and a project has one or two",
 	"waiting_for_team_merge_says": "one sentence for each target branch, and a project has one or two",
+	"kept_problems":               "the entries of problems and blocked_groups, which are lengthened, carried only where a record they come from could not be read",
 	"kept_reports":                "the entries report_groups names, carried only where the reports are an earlier reading's, and drawn as the rows of report_groups, which is lengthened",
 	"role_availability":           "one entry for each management role and program manager instance the project configures, a handful, and only the unavailable ones are drawn",
 }

@@ -613,6 +613,29 @@ func evidenceOf(state runstate.State) (string, time.Time) {
 	return "", time.Time{}
 }
 
+// keptWaiting is what waits on somebody as an earlier reading had it, where
+// its record could not be read since: the owner's own and everybody else's,
+// each on a line saying when it was read.
+func keptWaiting(standing *Standing, now time.Time) (mine, theirs []SummaryEntry) {
+	for _, kept := range standing.KeptProblems {
+		if kept.Kind != ProblemBlocked || kept.Group == BlockedOutside {
+			continue
+		}
+		entry := SummaryEntry{
+			Says:      fmt.Sprintf("%s (last read at %s, and may be settled since)", kept.Entry.CitedWhat(), summaryMoment(kept.LastReadAt, now)),
+			WaitingOn: waitingOn(kept.Entry.Mover),
+			Next:      "check it once its record can be read again",
+			Count:     1,
+		}
+		if kept.Group == BlockedYours {
+			mine = append(mine, entry)
+		} else {
+			theirs = append(theirs, entry)
+		}
+	}
+	return mine, theirs
+}
+
 // summarizeWaiting is what waits on somebody: the owner's own decisions, and
 // everything else as blocked, each with whose move it is and the next step.
 func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (SummaryAnswer, SummaryAnswer) {
@@ -715,6 +738,9 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 			blocked.Entries = append(blocked.Entries, entry)
 		}
 	}
+	keptMine, keptTheirs := keptWaiting(standing, now)
+	decisions.Entries = append(decisions.Entries, keptMine...)
+	blocked.Entries = append(blocked.Entries, keptTheirs...)
 	sortEntries(blocked.Entries)
 	sortEntries(decisions.Entries)
 

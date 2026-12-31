@@ -309,6 +309,11 @@ var standingWarningAgeSeconds = 5 * 60;
   // keptSections is the sections of the standing each panel draws that keep
   // their last good figures where the latest reading of them failed.
   var keptSections = {
+    yours: ["needs_human"],
+    waiting: ["needs_human"],
+    factory: ["problems"],
+    managers: ["program_managers", "role_availability"],
+    epics: ["epics"],
     "work-items": ["running", "not_startable"],
     roles: ["working"],
     reports: ["reports"],
@@ -327,9 +332,66 @@ var standingWarningAgeSeconds = 5 * 60;
     return names.map(function (name) { return sections[name]; }).filter(function (health) {
       return health && health.failure && health.taken_at;
     }).map(function (health) {
+      if (health.partly) {
+        return "Part of " + health.what + " could not be read at " + moment(health.failed_at) + " — " + health.failure +
+          " — so something new may be missing here, and anything marked as last read earlier may have changed since. All of it was last read at " + moment(health.taken_at) + ".";
+      }
       return "The latest reading of " + health.what + " failed at " + moment(health.failed_at) + " — " + health.failure +
         " — so what is shown was read at " + moment(health.taken_at) + " and may be out of date.";
     });
+  }
+
+  // sayUnread lists what a section could not read, unless the sentence under
+  // its heading already says it.
+  function sayUnread(id, problem) {
+    listProblems(id + "-problems", outOfDate(keptSections[id]).length > 0 ? [] : [problem]);
+  }
+
+  // keptProblems is each entry an earlier reading had and this one, which could
+  // not read its record, does not (kept_problems).
+  function keptProblems(standing, wanted) {
+    return ((standing && standing.kept_problems) || []).filter(wanted);
+  }
+
+  function keptYours(problem) { return problem.group === "yours"; }
+  function keptWaiting(problem) { return !!problem.listed && problem.group !== "yours"; }
+  function keptOther(problem) { return problem.kind !== "blocked"; }
+
+  function lastReadSays(at) {
+    return "Last read at " + moment(at) + ". Its record could not be read since, so it may have changed or been settled.";
+  }
+
+  // keptBlock is those entries as one list of their own, open when the page
+  // loads, each saying when it was read.
+  function keptBlock(id, kept) {
+    var block = el("div", "problem-kind kept-entries");
+    var heading = el("h3", "problem-kind-heading");
+    block.appendChild(heading);
+    var list = el("ul", "held-list");
+    kept.forEach(function (problem) {
+      if (problem.listed) {
+        var only = {};
+        only[problem.identity] = problem;
+        blockedRows(list, { key: problem.group, entries: [problem.listed] }, only);
+      } else {
+        var row = problemRow(problem);
+        row.appendChild(el("p", "stale", lastReadSays(problem.last_read_at)));
+        list.appendChild(row);
+      }
+    });
+    block.appendChild(list);
+    var more = el("p", "show-all-line");
+    block.appendChild(more);
+    foldList("kept:" + id, heading, "From an earlier reading: " + kept.length, list, more, false);
+    return block;
+  }
+
+  // nothingWas is said in place of entries where a section could not be read
+  // whole and has none, once all of it has been read: an entry the unread
+  // records had then would have been kept. It is null in any other section.
+  function nothingWas(id, text) {
+    var health = ((model.standing || {}).section_health || {})[keptSections[id][0]] || {};
+    return health.failure && health.taken_at ? el("p", "empty", text + " in what could be read, and the rest held nothing when it was last read.") : null;
   }
 
   // renderOutOfDate puts those sentences under the heading of each panel. The
@@ -1016,7 +1078,9 @@ var standingWarningAgeSeconds = 5 * 60;
     var mode = document.getElementById("factory-mode");
     var says = document.getElementById("factory-mode-says");
     var epics = standing && standing.epics && standing.epics.mode_says ? standing.epics : null;
-    says.textContent = epics ? "Mode: " + epics.mode_says : "";
+    var health = ((standing && standing.section_health) || {}).epics || {};
+    var old = health.failure && health.taken_at && !health.partly;
+    says.textContent = epics ? "Mode: " + epics.mode_says + (old ? "; last read at " + moment(health.taken_at) + ", and it could not be read since" : "") : "";
     setHidden(mode, !epics);
   }
 
@@ -1036,6 +1100,13 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(cards);
     counted.textContent = "";
     var epics = standing && standing.epics ? standing.epics : null;
+    // The record of the epics never having been read is said here, since
+    // whether epic mode is on is then not known.
+    if (epics && epics.record_problem) {
+      setHidden(panel, false);
+      section("epics", "error", epics.record_problem, whatToDoAboutTheStanding());
+      return;
+    }
     setHidden(panel, !epics || epics.mode !== "epic");
     if (!epics || epics.mode !== "epic") {
       // Left in no state it was drawn in, so it is not taken for a section
@@ -1050,7 +1121,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     counted.textContent = ": " + open.length;
     open.forEach(function (epic) {
-      cards.appendChild(epicCard(epic, epics.items_problem));
+      cards.appendChild(epicCard(epic, epic.last_read_at ? "" : epics.items_problem));
     });
     section("epics", "ready");
   }
@@ -1093,6 +1164,9 @@ var standingWarningAgeSeconds = 5 * 60;
     title.appendChild(el("span", "epic-card-name", epic.title || epic.work_item_id));
     title.appendChild(el("span", "card-id", " " + epic.work_item_id));
     card.appendChild(title);
+    if (named(epic.last_read_at)) {
+      card.appendChild(el("p", "stale", lastReadSays(epic.last_read_at)));
+    }
 
     // Its state, always in words: the colour and the edge only repeat them.
     var state = el("p", "epic-state");
@@ -1288,7 +1362,10 @@ var standingWarningAgeSeconds = 5 * 60;
   function renderYoursLink(standing) {
     var link = document.getElementById("yours-link");
     var yours = yoursGroup(standing);
-    if (standing && standing.needs_human_problem && (!yours || yours.count === 0)) {
+    var kept = keptProblems(standing, keptYours).length;
+    if (kept > 0) {
+      link.textContent = "Waiting on you: " + (yours && yours.count > 0 ? yours.count + ", and " : "") + kept + " from an earlier reading";
+    } else if (standing && standing.needs_human_problem && (!yours || yours.count === 0)) {
       link.textContent = "Waiting on you: could not be read";
     } else if (yours && yours.count === 0 && oldReading("standing", true)) {
       link.textContent = "Waiting on you: the last reading is out of date";
@@ -1311,7 +1388,10 @@ var standingWarningAgeSeconds = 5 * 60;
   function renderProblemsLink(standing) {
     var link = document.getElementById("problems-link");
     var number = standingProblems(standing).length;
-    if (standing.problems_problem) {
+    var kept = keptProblems(standing, keptOther).length;
+    if (kept > 0) {
+      link.textContent = "Problems: " + (number > 0 ? number + ", and " : "") + kept + " from an earlier reading";
+    } else if (standing.problems_problem) {
       link.textContent = number === 0 ? "Problems: could not be read" : "Problems: " + number + ", and some could not be read";
     } else if (number === 0 && oldReading("standing", true)) {
       link.textContent = "Problems: the last reading is out of date";
@@ -1869,6 +1949,9 @@ var standingWarningAgeSeconds = 5 * 60;
     head.appendChild(managerBadge(instance));
     row.appendChild(head);
     row.appendChild(el("h3", "held-title", instance.agent));
+    if (named(instance.last_read_at)) {
+      row.appendChild(el("p", "stale", lastReadSays(instance.last_read_at)));
+    }
     var facts = el("dl", "held-facts");
     openingLists(instance).forEach(function (named) {
       facts.appendChild(figureList(named.label, named.lines, named.none));
@@ -1907,7 +1990,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var away = document.getElementById("managers-unavailable");
     clear(away);
     unavailable.forEach(function (role) {
-      away.appendChild(el("li", null, role.says));
+      away.appendChild(el("li", null, role.says + (named(role.last_read_at) ? " " + lastReadSays(role.last_read_at) : "")));
     });
     foldShownList("managers-unavailable", "Management roles unavailable (" + unavailable.length + ")");
     if (instances.length === 0 && unavailable.length === 0 && standing.program_managers_problem) {
@@ -1918,7 +2001,8 @@ var standingWarningAgeSeconds = 5 * 60;
       emptySection("managers", "No instance of the program manager role is configured, and none has a restart request open.");
       return;
     }
-    listProblems("managers-problems", [standing.program_managers_problem, standing.role_availability_problem]);
+    listProblems("managers-problems", [outOfDate(["program_managers"]).length > 0 ? "" : standing.program_managers_problem,
+      outOfDate(["role_availability"]).length > 0 ? "" : standing.role_availability_problem]);
     var list = document.getElementById("managers-list");
     clear(list);
     instances.forEach(function (instance) {
@@ -2292,6 +2376,9 @@ var standingWarningAgeSeconds = 5 * 60;
         return;
       }
       var row = problemRow(problem, null, group.key === "yours");
+      if (named(problem.last_read_at)) {
+        row.appendChild(el("p", "stale", lastReadSays(problem.last_read_at)));
+      }
       if (entry.waits_on) {
         var waits = el("p", "held-reason", "Waits on ");
         waits.appendChild(itemOpener(entry.waits_on, itemName(entry.waits_on, "")));
@@ -2357,7 +2444,9 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(list);
     // What waits on the operator that could not be read, with nothing read
     // in its place, is said as that and never as nothing waiting.
-    if (standing.needs_human_problem && (!yours || yours.count === 0)) {
+    var kept = keptProblems(standing, keptYours);
+    var nothing = nothingWas("yours", "Nothing waits on you");
+    if (standing.needs_human_problem && (!yours || yours.count === 0) && kept.length === 0 && !nothing) {
       counted.textContent = "";
       section("yours", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
       return;
@@ -2365,7 +2454,7 @@ var standingWarningAgeSeconds = 5 * 60;
     // Nothing waiting is said only of a current reading: an older one says
     // when it was read, and gives no count of zero.
     var old = oldReading("standing", true);
-    counted.textContent = yours && (yours.count > 0 || !old) ? ": " + yours.count : "";
+    counted.textContent = yours && (yours.count > 0 || !(old || kept.length > 0 || standing.needs_human_problem)) ? ": " + yours.count : "";
     // The window says why where the decisions could not be read, so the
     // button is offered then too.
     if (waitingDecisions().length > 0 || standing.operator_decisions_problem) {
@@ -2377,8 +2466,8 @@ var standingWarningAgeSeconds = 5 * 60;
       decide.appendChild(el("span", "detail", (decide.firstChild ? " " : "") + "Your decisions were not fully read: " + standing.operator_decisions_problem));
     }
     setHidden(decide, decide.firstChild === null);
-    listProblems("yours-problems", [standing.needs_human_problem]);
-    if ((!yours || yours.count === 0) && decide.firstChild === null && !standing.needs_human_problem) {
+    sayUnread("yours", standing.needs_human_problem);
+    if ((!yours || yours.count === 0) && kept.length === 0 && decide.firstChild === null && !standing.needs_human_problem) {
       section("yours", "empty", old
         ? "Nothing waited on you at " + old + ", when this was last read. That reading is out of date, so something may wait on you now."
         : "Nothing waits on you.");
@@ -2386,6 +2475,11 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     if (yours && yours.count > 0) {
       list.appendChild(blockedGroup(yours, problemsByIdentity(standing), "Each with the step you can take", false));
+    }
+    if (kept.length > 0) {
+      list.appendChild(keptBlock("yours", kept));
+    } else if ((!yours || yours.count === 0) && nothing) {
+      list.appendChild(nothing);
     }
     section("yours", "ready");
   }
@@ -2407,22 +2501,26 @@ var standingWarningAgeSeconds = 5 * 60;
       var entries = (group.entries || []).filter(function (entry) { return !entry.on_item_row; });
       return { key: group.key, name: group.name, says: group.says, count: entries.length, entries: entries };
     }).filter(function (group) { return group.count > 0; });
-    if (standing.needs_human_problem && groups.length === 0) {
+    var kept = keptProblems(standing, keptWaiting);
+    var nothing = nothingWas("waiting", "Nothing but work items waits on a decision, on other work, or on the harness");
+    if (standing.needs_human_problem && groups.length === 0 && kept.length === 0 && !nothing) {
       section("waiting", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
       return;
     }
     var everything = standing.needs_human_problem ? "—" : String((standing.needs_human || []).filter(function (entry) { return !entry.outside_epics; }).length);
-    if (groups.length === 0 && everything === "0") {
+    if (groups.length === 0 && kept.length === 0 && everything === "0") {
       emptySection("waiting", "Nothing but work items waits on a decision, on other work, or on the harness.");
       return;
     }
-    listProblems("waiting-problems", [standing.needs_human_problem]);
+    sayUnread("waiting", standing.needs_human_problem);
     var byIdentity = problemsByIdentity(standing);
     groups.forEach(function (group) {
       shown.appendChild(blockedGroup(group, byIdentity, group.name + ": " + group.count + (group.says ? ". " + group.says : ""), true));
     });
-    if (groups.length === 0) {
-      shown.appendChild(el("p", "empty", "Nothing but work items waits on a decision, on other work, or on the harness."));
+    if (kept.length > 0) {
+      shown.appendChild(keptBlock("waiting", kept));
+    } else if (groups.length === 0) {
+      shown.appendChild(nothing || el("p", "empty", "Nothing but work items waits on a decision, on other work, or on the harness."));
     }
     var all = el("p", "waiting-all", "Everything waiting on anybody, by whom it waits on:");
     appendListOpener(all, "attention", everything, "stage-list");
@@ -2496,15 +2594,17 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     var problems = standingProblems(standing);
-    if (problems.length === 0 && standing.problems_problem) {
+    var kept = keptProblems(standing, keptOther);
+    var nothing = nothingWas("factory", "Nothing is down, stalled, or slowed");
+    if (problems.length === 0 && standing.problems_problem && kept.length === 0 && !nothing) {
       section("factory", "error", standing.problems_problem, whatToDoAboutTheStanding());
       return;
     }
-    if (problems.length === 0) {
+    if (problems.length === 0 && kept.length === 0 && !standing.problems_problem) {
       emptySection("factory", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.");
       return;
     }
-    listProblems("factory-problems", [standing.problems_problem]);
+    sayUnread("factory", standing.problems_problem);
     var kinds = document.getElementById("factory-kinds");
     clear(kinds);
     problemKinds.forEach(function (named) {
@@ -2525,6 +2625,11 @@ var standingWarningAgeSeconds = 5 * 60;
       foldList("problems:" + named.kind, heading, named.heading + " (" + ofKind.length + "): " + named.says, list, more, named.closed);
       kinds.appendChild(group);
     });
+    if (kept.length > 0) {
+      kinds.appendChild(keptBlock("factory", kept));
+    } else if (problems.length === 0 && nothing) {
+      kinds.appendChild(nothing);
+    }
     section("factory", "ready");
   }
 
@@ -2908,7 +3013,16 @@ var standingWarningAgeSeconds = 5 * 60;
   function attentionGrouping(standing) {
     // Work outside every open epic is listed in the Blocked list's own group
     // for it, and not here among what waits on somebody.
-    var entries = (standing.needs_human_problem ? [] : standing.needs_human).filter(function (entry) { return !entry.outside_epics; }).map(function (entry, at) { return { entry: entry, at: at }; });
+    // An entry whose record could not be read since is listed as it was last
+    // read, and says when that was.
+    var readAt = {};
+    var kept = keptProblems(standing, function (problem) { return problem.on_line; }).filter(function (problem) {
+      var key = entryKey(problem.entry);
+      var first = !readAt[key];
+      readAt[key] = problem.last_read_at;
+      return first;
+    }).map(function (problem) { return problem.entry; });
+    var entries = (standing.needs_human || []).concat(kept).filter(function (entry) { return !entry.outside_epics; }).map(function (entry, at) { return { entry: entry, at: at }; });
     // The operator's first, then the roles' decisions that need his hand, then
     // everybody else's in the movers' order.
     var rank = function (entry) {
@@ -2939,11 +3053,16 @@ var standingWarningAgeSeconds = 5 * 60;
         items.push({ heading: "Waiting on others" });
       }
       var detail = needsHand(each.entry) ? handSays(each.entry) : saidWhose(each.entry);
+      var last = readAt[entryKey(each.entry)];
+      if (last) {
+        detail += ". " + lastReadSays(last);
+      }
       items.push({ entry: entryKey(each.entry), label: each.entry.label, title: saidWhat(each.entry), detail: detail });
     });
     var listed = items.filter(function (item) { return !item.heading; });
-    var described = listing("What is waiting, and on whom", "what is yours to decide first, then each role's decision that needs your hand, then what waits on each role, the harness, and the forge, each with its kind and who it is waiting on; each opens its card",
-      standing.needs_human_problem, whatToDoAboutTheStanding(), "Nothing waits on the operator or anybody else.",
+    var described = listing("What is waiting, and on whom", "what is yours to decide first, then each role's decision that needs your hand, then what waits on each role, the harness, and the forge, each with its kind and who it is waiting on; each opens its card" +
+        (standing.needs_human_problem && listed.length > 0 ? ". Not everything could be read: " + standing.needs_human_problem : ""),
+      listed.length > 0 ? "" : standing.needs_human_problem, whatToDoAboutTheStanding(), "Nothing waits on the operator or anybody else.",
       items, "thing");
     if (described.state === "ready") {
       described.counted = listed.length;
@@ -3757,24 +3876,25 @@ var standingWarningAgeSeconds = 5 * 60;
       section("card", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
       return;
     }
-    if (standing.needs_human_problem) {
+    var found = standing.needs_human ? standing.needs_human.filter(function (entry) { return entryKey(entry) === openEntry; }) : [];
+    var kept = found.length > 0 ? [] : keptProblems(standing, function (problem) { return entryKey(problem.entry) === openEntry; });
+    if (standing.needs_human_problem && found.length === 0 && kept.length === 0) {
       heading.textContent = "What is waiting, and on whom";
       note.textContent = "";
       clear(document.getElementById("card-fields"));
       section("card", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
       return;
     }
-    var found = standing.needs_human.filter(function (entry) { return entryKey(entry) === openEntry; });
-    if (found.length === 0) {
+    if (found.length === 0 && kept.length === 0) {
       heading.textContent = "What is waiting, and on whom";
       note.textContent = "read " + moment(standing.observed_at);
       clear(document.getElementById("card-fields"));
       section("card", "empty", "This entry is no longer waiting: it was settled since the page last read where the harness stands, at " + moment(standing.observed_at) + ".");
       return;
     }
-    var entry = found[0];
+    var entry = found[0] || kept[0].entry;
     heading.textContent = entry.label;
-    note.textContent = (entry.id || entry.work_item_id || entry.label) + " · read " + moment(standing.observed_at);
+    note.textContent = (entry.id || entry.work_item_id || entry.label) + " · " + (found.length > 0 ? "read " + moment(standing.observed_at) : lastReadSays(kept[0].last_read_at));
     entryFields(entry);
     gatherUnrecorded(document.getElementById("card-fields"));
     section("card", "ready");

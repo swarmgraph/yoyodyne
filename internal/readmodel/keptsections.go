@@ -28,6 +28,10 @@ type SectionHealth struct {
 	TakenAt  time.Time `json:"taken_at,omitzero"`
 	Failure  string    `json:"failure,omitempty"`
 	FailedAt time.Time `json:"failed_at,omitzero"`
+	// Partly says the failure was of some of the section's records: the rest of
+	// it is this reading's, each entry kept says when it was read itself, and
+	// TakenAt is when all of it was last read (keptentries.go).
+	Partly bool `json:"partly,omitempty"`
 }
 
 // OutOfDate reports figures from an earlier reading, shown because the latest
@@ -45,6 +49,7 @@ const (
 	sectionRunning      = "running"
 	sectionNotStartable = "not_startable"
 	sectionMergeQueues  = "merge_queues"
+	sectionEpics        = "epics"
 )
 
 // standingSection is one section a standing keeps: its name in SectionHealth,
@@ -91,6 +96,24 @@ var standingSections = []standingSection{
 		func(to, from *Standing) {
 			to.Reports, to.ReportsSays, to.ReportGroups = from.Reports, from.ReportsSays, from.ReportGroups
 			to.KeptReports = from.listedReports()
+		}},
+	{sectionEpics, "the open epics",
+		func(s *Standing) *string {
+			if s.Epics == nil {
+				return new(string)
+			}
+			return &s.Epics.RecordProblem
+		}, nil,
+		func(to, from *Standing) {
+			if from.Epics == nil {
+				return
+			}
+			epics := *from.Epics
+			if to.Epics != nil {
+				// What is refused while the record cannot be read is said now.
+				epics.Problems, epics.FactoryWide = to.Epics.Problems, to.Epics.FactoryWide
+			}
+			to.Epics = &epics
 		}},
 	{sectionMergeQueues, "the merge queues",
 		func(s *Standing) *string { return &s.MergeQueuesProblem },
@@ -145,6 +168,13 @@ var standingSections = []standingSection{
 // a time.
 type KeptSections struct {
 	good map[string]keptSection
+	// whole is when each section made from many records was last read whole, and
+	// the rest is what was last read of its entries and rows (keptentries.go).
+	whole    map[string]time.Time
+	entries  map[string]keptEntries
+	managers map[string]keptRow[ProgramManager]
+	roles    map[string]keptRow[RoleAvailability]
+	epics    map[string]keptRow[OpenEpic]
 }
 
 // keptSection is a standing holding one section's fields alone, with when they
@@ -161,7 +191,8 @@ type keptSection struct {
 // beside figures that were. One never read keeps its problem.
 func (k *KeptSections) Keep(standing *Standing) {
 	if k.good == nil {
-		k.good = map[string]keptSection{}
+		k.good, k.whole, k.entries = map[string]keptSection{}, map[string]time.Time{}, map[string]keptEntries{}
+		k.managers, k.roles, k.epics = map[string]keptRow[ProgramManager]{}, map[string]keptRow[RoleAvailability]{}, map[string]keptRow[OpenEpic]{}
 	}
 	standing.SectionHealth = make(map[string]SectionHealth, len(standingSections))
 	for _, section := range standingSections {
@@ -183,6 +214,8 @@ func (k *KeptSections) Keep(standing *Standing) {
 		}
 		standing.SectionHealth[section.name] = health
 	}
+	k.keepEntries(standing)
+	k.keepRows(standing)
 }
 
 // listedReports is the entries the report groups name, from the problems list of

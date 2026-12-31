@@ -4138,7 +4138,10 @@
         yours = group;
       }
     });
-    var count = yours ? (yours.entries || []).length : 0;
+    // An entry whose record could not be read since is listed as it was last
+    // read, and says when that was.
+    var kept = (standing.kept_problems || []).filter(function (problem) { return problem.group === "yours" && problem.listed; });
+    var count = (yours ? (yours.entries || []).length : 0) + kept.length;
     if (standing.needs_human_problem && count === 0) {
       return { state: "error", problem: standing.needs_human_problem };
     }
@@ -4159,6 +4162,17 @@
         serves: listed.serves || [],
         key: listed.decision || "",
         decision: decision
+      });
+    });
+    kept.forEach(function (problem) {
+      entries.push({
+        identity: problem.identity,
+        entry: problem.entry,
+        step: problem.listed.step || null,
+        serves: problem.listed.serves || [],
+        key: problem.listed.decision || "",
+        decision: null,
+        lastRead: problem.last_read_at
       });
     });
     return {
@@ -4744,6 +4758,9 @@
       item.setAttribute("data-identity", listed.identity);
       item.setAttribute("data-holds", holds);
       item.appendChild(paragraph("view-when", "Waits on you: " + (entry.label || "something its record does not name")));
+      if (listed.lastRead) {
+        item.appendChild(paragraph("view-line", "Last read at " + pageWords.moment(listed.lastRead) + ". Its record could not be read since, so it may have changed or been settled."));
+      }
       var words = waitingWords(entry);
       item.appendChild(paragraph("view-title", words.says || (listed.step && (listed.step.does || listed.step.question)) || "Its record does not say what it is."));
       item.appendChild(paragraph("view-line", "Why it is yours: " + (owned.reason_detail || entry.owner_reason ||

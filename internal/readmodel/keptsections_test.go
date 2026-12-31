@@ -11,13 +11,13 @@ func TestEverySectionKeepsItsLastGoodFigures(t *testing.T) {
 	t.Parallel()
 	first := time.Date(2026, 12, 30, 20, 0, 0, 0, time.UTC)
 	readable := func() *Standing {
-		return &Standing{ObservedAt: first, Running: []RunningRun{}, Working: []WorkingTurn{}, NotStartable: []Refused{}, AdmittedItems: []WorkItemRef{{WorkItemID: "ex-1"}},
+		return &Standing{ObservedAt: first, Epics: &Epics{Mode: "goal"}, Running: []RunningRun{}, Working: []WorkingTurn{}, NotStartable: []Refused{}, AdmittedItems: []WorkItemRef{{WorkItemID: "ex-1"}},
 			Admitted: 1, WorkItemNames: map[string]string{"ex-1": "One (ex-1)"}}
 	}
 	for _, section := range standingSections {
 		t.Run(section.name, func(t *testing.T) {
 			failed := func(at time.Time) *Standing {
-				standing := &Standing{ObservedAt: at}
+				standing := &Standing{ObservedAt: at, Epics: &Epics{}}
 				*section.problem(standing) = "disk"
 				return standing
 			}

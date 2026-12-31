@@ -249,6 +249,11 @@ func (m ProgramManagerMiss) sentence() string {
 
 // ProgramManager is one program manager instance as the read model carries it.
 type ProgramManager struct {
+	// LastReadAt is when this row was read, where it is an earlier reading's
+	// (KeptSections).
+	LastReadAt *time.Time `json:"last_read_at,omitempty"`
+	// unread says a record the row is made from could not be read.
+	unread bool
 	// Agent is the instance: the configured agent's name.
 	Agent string `json:"agent"`
 	// Lane is the tracker label the instance owns, and empty for an instance the
@@ -358,6 +363,7 @@ func readProgramManagers(sources Sources, items []beads.WorkItem, itemsErr error
 	for _, agent := range agents {
 		instance, problem := deriveProgramManager(sources, instances[agent], records, directives, directivesRead, passes, now)
 		instance.Completed, instance.HandedOff = openingLists(instances[agent], acts, records, passes, now)
+		instance.unread = problem != "" || len(records.unread) > 0 || !passes.readable || !acts.itemsRead || (sources.Directives != nil && !directivesRead)
 		if problem != "" {
 			problems = append(problems, problem)
 		}

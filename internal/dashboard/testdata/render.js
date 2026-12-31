@@ -482,6 +482,43 @@ outsideReports.blocked_groups.filter((group) => group.key === "harness-fault").f
   });
 });
 
+// The entries, the rows and the epics kept where a record they come from could
+// not be read: everything that waited and every problem as an earlier reading
+// had it, a program manager's row and an epic's card marked with when each was
+// read, and the record of the epics unread since.
+const readEarlier = "2026-09-19T13:50:09Z";
+const partlyRead = (what, failure) => ({ what: what, taken_at: readEarlier, failure: failure, failed_at: "2026-09-19T14:05:09Z", partly: true });
+const entriesKept = (reading, health) => {
+  const places = {};
+  reading.blocked_groups.forEach((group) => group.entries.forEach((entry) => { places[entry.identity] = { group: group.key, group_name: group.name, listed: entry }; }));
+  reading.kept_problems = reading.problems.map((problem) => Object.assign({ last_read_at: readEarlier, on_line: true }, places[problem.identity], problem));
+  reading.problems = [];
+  reading.needs_human = [];
+  reading.blocked_groups = reading.blocked_groups.filter((group) => group.key === "yours").map((group) => Object.assign({}, group, { count: 0, entries: [] }));
+  reading.operator_decisions = [];
+  reading.section_health = health;
+  return reading;
+};
+const conversationsUnread = "the documents waiting for the operator's approval could not be read: permission denied";
+const entriesOutOfDate = entriesKept(Object.assign(fixture("standing-decisions"), {
+  needs_human_problem: conversationsUnread, problems_problem: conversationsUnread, operator_decisions_problem: conversationsUnread,
+  program_managers: [Object.assign(fixture("report-access-pgm").instance, { last_read_at: readEarlier })], program_managers_problem: "the conversations could not be read",
+  role_availability: [{ role: "architect", unavailable: true, says: "the architect is unavailable since 05:00 PDT", last_read_at: readEarlier }], role_availability_problem: "the recurring passes could not be read whole",
+  epics: Object.assign(fixture("epics-cards"), { open: fixture("epics-cards").open.map((epic, at) => at === 0 ? Object.assign(epic, { last_read_at: readEarlier }) : epic) }),
+}), {
+  needs_human: partlyRead("what waits on a decision", conversationsUnread), problems: partlyRead("the problems", conversationsUnread),
+  program_managers: partlyRead("the program managers", "the conversations could not be read"),
+  role_availability: partlyRead("which management roles are unavailable", "the recurring passes could not be read whole"),
+  epics: { what: "the open epics", taken_at: readEarlier, failure: "the record of the epics you named could not be read (permission denied)", failed_at: "2026-09-19T14:05:09Z" },
+});
+// The same failure with nothing kept, because nothing had waited; and the
+// record of the epics never having been read.
+const nothingKept = Object.assign(fixture("standing-quiet"), {
+  needs_human_problem: conversationsUnread, problems_problem: conversationsUnread,
+  section_health: { needs_human: partlyRead("what waits on a decision", conversationsUnread), problems: partlyRead("the problems", conversationsUnread) },
+  epics: { mode_says: "could not be read", record_problem: "the record of the epics you named could not be read (permission denied)", suggestions: 0, items_held_out: 0, passes_not_started: 0 },
+});
+
 // What the operator's interventions read in a week with some recorded, from
 // the one fixture that records any, which the long sample borrows too.
 const interventions = fixture("standing-unhandled-reports").owner_interventions;
@@ -581,6 +618,8 @@ const pages = [
     report_groups: outsideReports.report_groups.slice(0, 1), kept_reports: [critical],
     section_health: { reports: { what: "the reports", taken_at: "2026-09-19T13:50:09Z", failure: "the collected reports could not be read: permission denied", failed_at: "2026-09-19T14:05:09Z" } }
   })), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "entries-out-of-date", token: "t", standing: ok(entriesOutOfDate), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")), open: [{ grouping: "attention" }] },
+  { name: "entries-out-of-date-none", token: "t", standing: ok(nothingKept), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls-unreadable", token: "t", standing: ok(fixture("standing-mcp-calls-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "intake-queries", token: "t", standing: ok(fixture("standing-intake-queries")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "intake-queries-unreadable", token: "t", standing: ok(fixture("standing-intake-queries-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },

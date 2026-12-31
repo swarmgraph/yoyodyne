@@ -118,6 +118,9 @@ its history lists the members taken out with your words, those that joined
 without you, how each was counted as done, and comments left after delivery.
 Cards sit side by side, at most three to a row, and in one column on a phone.
 With every epic ended the section is named in the line at the foot.
+Where the record of the epics cannot be read, the cards stay as they were last
+read and say so, and the header's mode says when it was read; where it has not
+been read since the dashboard started, the section says why in their place.
 
 1. **Waiting on you** — every entry waiting on the operator with a step he can
    take now: the first group of [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups),
@@ -711,7 +714,13 @@ plane, and work is still directed from the conversation and the commands above.
   the page says the reading is out of date and names the failure. A section of
   the standing whose own records could not be read keeps its last good figures
   in the same way, with a line under its heading saying when they were read and
-  why nothing newer is shown, while the other sections keep updating. What the
+  why nothing newer is shown, while the other sections keep updating. In
+  Waiting on you, Waiting on a decision, Problems, Program managers and Open
+  epics, which are each made from many records, only what came from the record
+  that failed is old. Entries that waited and problems are then listed under
+  `From an earlier reading`, out of the section's own count, and each one, like
+  each row or card kept, says when it was last read and that it may have been
+  settled since. The header counts them apart too. What the
   read model could read with one source missing is a different thing, as is a
   section never read since the dashboard started, and is
   said inside the answer line by line — the page says that line could not be
