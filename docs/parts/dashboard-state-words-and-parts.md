@@ -108,6 +108,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Folding list, open unless it is history | `fold`, `list-head`, `show-all` |
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
 | Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
+| Picture of the states and their moves, in a window over the page. No present part holds a picture. It keeps its own size and its box scrolls sideways, and the lists under it say the same in words. The picture is `states.svg`, with the light and dark colours of the page | `states-picture`; `states-dialog`, `states-words` |
 | Document tree: the document being read is bold on a tint | `reader-tree-list`, `tree-entry`, `tree-caret` |
 | Document kept in the tree by the filter for one below it, or because it is being read: its name in quieter text, and the one being read says in a grey state word that it does not match | `tree-quiet` |
 | Count in few words, such as `2 under it, 5 unsettled in all`, in both document trees; its whole sentence shows under the pointer or the keyboard. No other count has a sentence behind it | `tree-counts`, `tree-heard` |
