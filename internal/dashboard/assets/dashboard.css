@@ -3473,6 +3473,7 @@ span.tree-caret {
   max-width: none;
 }
 
+.states-dialog p,
 .states-words {
   max-width: 46rem;
 }

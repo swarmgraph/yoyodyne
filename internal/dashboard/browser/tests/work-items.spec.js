@@ -590,6 +590,8 @@ for (const colorScheme of ["light", "dark"]) {
     await expect(picture).toHaveAccessibleName(/The lists below say the same in words/);
     await expect.poll(() => picture.evaluate((img) => img.complete && img.naturalWidth)).toBe(1000);
     expect((await picture.boundingBox()).width, "its words are not shrunk to fit the window").toBe(1000);
+    const widest = await page.locator("#states p, #states dl").evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().width)));
+    expect(widest, "its words keep to a line that is easy to read").toBeLessThanOrEqual(46 * 16);
     // Only the picture's own box scrolls sideways, and by keyboard too.
     await noSidewaysScroll(page);
     expect(await page.locator("#states").evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0);
