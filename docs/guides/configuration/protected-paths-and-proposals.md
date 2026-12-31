@@ -1,20 +1,26 @@
 ---
 id: protected-paths-and-proposals
 kind: guide
-title: 'Protected paths in a developer''s change, and proposing a change to a document you do not own'
+title: Protected paths in a developer's change, and proposing a change to a document you do not own
 covers:
     - internal/protectedpath
     - internal/amendment
-checked_at: b5bee30672b88c37cfc2156b172f036360aa7139
+checked_at: d9142b5f047c033ec0e5cd6a38b8f1967c9e5691
 built: built
 parent: artifacts
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-11T00:00:00Z
-    reason: 'Split out of docs/guides/configuration/artifacts.md to bring that guide under 60 KB (yoyodyne-9hg1.1). The two sections on protected paths and on proposing a change are moved word for word, with an opening paragraph added and their headings raised one level; nothing else in them changes.'
+    at: 2026-12-31T06:29:42.479447Z
+    reason: The guide said the operator is asked a proposal's impact question on the owner's revision and not on the proposal, but the proposal's listing and the document page both show the question before any revision exists. One unregistered word in an unchanged paragraph is also reworded so the document passes its checks.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-31T06:29:42.479447Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 177, for document-177.1 under the automatic approval policy
 ---
 # Protected paths in a developer's change, and proposing a change to a document you do not own
 
@@ -327,8 +333,14 @@ carries no account is still kept, and the owner answers for the change when
 writing it. When the owner writes the change into the document, naming the
 proposal, the revision starts from the proposer's account: its answers, its lines
 on what follows and its question are added to the owner's own and recorded on the
-revision. You are asked the question then, on that revision, and not on the
-proposal.
+revision.
+
+A question the proposal carries is visible before there is any revision:
+`yoyo amendment list` and `yoyo amendment show` print it under the proposal as
+`asks the operator, because ...`, and the document page shows the proposal's
+account with the passage it would change. The revision that carries the change
+still asks you: it waits for your approval whatever the setting for its kind of
+document says, including where you had already approved the proposal yourself.
 
 **Nothing an unapproved proposal contains reaches the document, and neither does
 anything an approved one contains, except that account.** A proposal carries what should become true
@@ -395,8 +407,8 @@ than that the owner answered. A decline keeps the reason it was turned down
 with, because a proposal refused silently is one the same argument arrives to
 make again.
 
-The argument is made on a cadence as well as when you open the conversation: a
-[recurring task](recurring-tasks.md#working-the-amendment-queue-on-a-cadence) wakes the owner
+The argument is also made on a repeating schedule, not only when you open the
+conversation: one of the [recurring tasks](recurring-tasks.md) wakes the owner
 with the undecided proposals, oldest first and bounded. It decides the ones
 that are its own, and records what it recommends on the ones you decide —
 approve, decline, or merge with another, with the reason — as one batch on the
