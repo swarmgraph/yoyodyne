@@ -135,7 +135,7 @@ func branchReviewerFrom(parts components, model string) orchestrator.BranchRevie
 	// whatever provider that agent names — a built-in, or one this project
 	// declared, read by the dialect the declaration supplied.
 	reviewer := agentForRole(cfg, domain.RoleReviewer)
-	return orchestrator.BranchReviewer{
+	built := orchestrator.BranchReviewer{
 		Worktrees: parts.worktrees,
 		Reviewer: review.Reviewer{
 			Backend: providerBackend(cfg, parts.stateRoot, reviewer.Backend, parts.runner),
@@ -166,6 +166,10 @@ func branchReviewerFrom(parts components, model string) orchestrator.BranchRevie
 		Build:           buildinfo.Commit(),
 		RedactValues:    parts.redactValues,
 	}
+	if parts.holds != nil {
+		built.Holds = parts.holds
+	}
+	return built
 }
 
 // reportBranchReview says what the review decided and exits on whether the

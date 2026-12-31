@@ -171,14 +171,7 @@ func sandboxCheckAgent(cfg config.Config) string {
 // operator's pause as it stands at that moment, and the account's budget. A
 // pause that cannot be read refuses the call.
 func sandboxCheckBudget(cfg config.Config, holds *runstate.OperatorHoldStore) budget.Ask {
-	return func(account string) budget.Permission {
-		hold, held, err := holds.Held()
-		limits := budget.Limits{Account: cfg.AccountBudget(account), Pause: budget.Pause{Held: held || err != nil}}
-		if held {
-			limits.Pause.Since = hold.HeldAt.Local()
-		}
-		return budget.Decide(budget.Spent{}, limits).Permission
-	}
+	return cfg.AskBudget(operatorPause(holds))
 }
 
 // sandboxCheckRunID names the product's checks, the same every time, so a

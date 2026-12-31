@@ -100,6 +100,9 @@ func (c Checker) askLater(ctx context.Context, check Check, parts []documentPart
 	if got.NoRoom {
 		return Check{}, 0, true, nil
 	}
+	if got.Paused != nil {
+		return Check{}, got.Calls, false, *got.Paused
+	}
 	check.Spent, check.Model, check.CostUSD, check.CostKnown = true, got.Model, got.CostUSD, got.CostKnown
 	check.At, check.Calls = c.now(), got.Calls
 	check.Answer, check.Reason, check.Part = got.Answer, got.Reason, got.Part

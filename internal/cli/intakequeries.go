@@ -196,7 +196,7 @@ func messageReaderLaunch(parts components) intake.Launch {
 			AccountConfigDir: account.Directory,
 			// The adapter asks the budget, with the account the request carries
 			// as its process starts, whether this call may be charged to it.
-			AskBudget: cfg.AskBudget(),
+			AskBudget: cfg.AskBudget(operatorPause(parts.holds)),
 			// What the reader decided is kept in the intake record, and what it
 			// cost in the cost log; its events are nobody's log.
 			EventSink: func(execution.Event) error { return nil },

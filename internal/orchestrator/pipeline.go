@@ -841,6 +841,10 @@ func (p Pipeline) accountFor(alias string) config.AccountEndpoint {
 	return config.AccountEndpoint{Alias: alias, Directory: config.AccountConfigDirectory(p.StateRoot, alias)}
 }
 
+// askBudget is how every provider call this pipeline makes asks the budget,
+// with the operator's pause read each time it is asked.
+func (p Pipeline) askBudget() budget.Ask { return p.Config.AskBudget(runstate.PauseOf(p.Holds)) }
+
 // spendPermission asks the budget whether a provider call may be charged to an
 // account (budget.Decide). It is asked immediately before each developer or
 // reviewer invocation, with the account routing, slot pinning, and any switch
@@ -849,7 +853,7 @@ func (p Pipeline) accountFor(alias string) config.AccountEndpoint {
 // process runner compares the permission with the account the call is made on
 // before it starts anything (execution.Command.Permission).
 func (p Pipeline) spendPermission(alias string) budget.Permission {
-	return p.Config.AskBudget()(alias)
+	return p.askBudget()(alias)
 }
 
 // refuseLaunch gives back the hold a prepared launch gate was handed, for an
@@ -5716,6 +5720,13 @@ func (a *activeRun) develop(ctx context.Context, prompt, sessionID string) error
 			a.observeDevelopEnded(ctx, ended)
 			return ended
 		}
+		// An attempt the operator's pause refused as it was about to start was
+		// never made: the pause came on, or stopped being readable, after it was
+		// read at the top of the loop. The run goes back there and waits for it
+		// as it does for any pause.
+		if budget.PausedBy(err) != nil {
+			continue
+		}
 		// An attempt the budget did not permit on the account it would have been
 		// charged to was never started, and waiting or reissuing it would only be
 		// refused again: the run stops on the account, for the development
@@ -6264,9 +6275,13 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 	// can have put the run on an account budgeted at zero, and nothing is
 	// started on it.
 	permission := p.spendPermission(account.Alias)
-	if refused := permission.For(account.Alias); refused != "" {
+	if refused := execution.SpendRefused(permission, account.Alias); refused != nil {
 		refuseLaunch(a.launchGate)
-		return backend.RunResult{}, stoppedBy(runstate.StopDeveloperAccount, fmt.Errorf("the developer was not started on account %q: %w: %s", account.Alias, execution.ErrSpendNotPermitted, refused))
+		if budget.PausedBy(refused) != nil && strings.TrimSpace(launchedWith) != "" {
+			// The run waits and asks again, so its record keeps the model it ran on.
+			a.state.ProviderModel, a.outcome.ProviderModel = launchedWith, launchedWith
+		}
+		return backend.RunResult{}, stoppedBy(runstate.StopDeveloperAccount, fmt.Errorf("the developer was not started on account %q: %w", account.Alias, refused))
 	}
 	result, err := provider.Run(ctx, backend.RunRequest{
 		RunID: a.state.RunID,
@@ -6298,7 +6313,7 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 		AccountConfigDir:  account.Directory,
 		// The adapter asks the budget again as the process starts, with the
 		// account the request then carries.
-		AskBudget: p.Config.AskBudget(),
+		AskBudget: p.askBudget(),
 		// A routed attempt is started behind its launch gate, so its process is
 		// on the run's record before the provider can begin work; nil for an
 		// invocation nothing reserved (developerrouting.go).
@@ -10759,6 +10774,11 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 		}
 		responseStarted := a.pipeline.clock().Now()
 		decision, reported, err := a.attemptReview(ctx, reask)
+		// A review the operator's pause refused as it was about to start was never
+		// made, so the run goes back to wait for the pause to lift.
+		if budget.PausedBy(err) != nil {
+			continue
+		}
 		// A review the provider refused because nobody is logged into it or nobody
 		// can reach it was never made, and it is answered before anything is
 		// counted for the reason a developer attempt's is: the wait spends nothing.
@@ -11452,7 +11472,7 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 	request.Watch = a.watchProcesses()
 	// Asked last, with the account the reviewer's route finally chose: a
 	// route onto an account budgeted at zero starts no review.
-	request.AskBudget = p.Config.AskBudget()
+	request.AskBudget = p.askBudget()
 	result, reviewErr := reviewer.Review(ctx, request)
 	if result.LastSequence > a.state.LastSequence {
 		a.state.LastSequence = result.LastSequence

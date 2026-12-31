@@ -194,7 +194,7 @@ func (v sideVoice) Answer(ctx context.Context, question sidestream.Question) (si
 		AccountConfigDir: account.Directory,
 		// The adapter asks the budget, with the account the request carries as
 		// its process starts, whether this call may be charged to it.
-		AskBudget: v.config.AskBudget(),
+		AskBudget: v.config.AskBudget(runstate.PauseOf(v.holds)),
 	}, v.failoverPolicy(question, name, choice.Endpoint, providers))
 	// What served the turn travels back whether or not there was an answer,
 	// because it is a fact about the invocation rather than about what came back,

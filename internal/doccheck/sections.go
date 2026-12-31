@@ -185,6 +185,10 @@ type asked struct {
 	// limit is closed, and no further part was asked.
 	Failed bool
 	Limit  *UsageLimitClosed
+	// Paused is the operator's pause refusing a call as it was about to start:
+	// nothing is answered, and Calls, Model and the cost are those of the parts
+	// already asked.
+	Paused *budget.PausedError
 }
 
 // askDocument puts the document's parts to the model one at a time, with the
@@ -214,6 +218,9 @@ func askDocument(ctx context.Context, asker Asker, id, system string, parts []do
 			break
 		}
 		reply, err := asker.Ask(ctx, allowed, Request{ID: id, Part: partNumber(part), System: system, Prompt: message(part)})
+		if result.Paused = budget.PausedBy(err); result.Paused != nil {
+			return result
+		}
 		result.Calls++
 		result.Model = reply.Model
 		result.CostUSD += reply.CostUSD

@@ -42,6 +42,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/fenced"
@@ -368,6 +369,10 @@ func (p *readerPass) readOne(ctx context.Context, message Recorded) (bool, error
 		p.result.Starts++
 		reply, err := p.reader.Launch(ctx, ReaderCall{Reading: reading, Query: p.name, Reader: p.query.Reader,
 			System: ReaderInstructions, Prompt: ReaderPrompt(p.rules, message)})
+		if paused := budget.PausedBy(err); paused != nil {
+			p.result.Reason = oneline.Fold("no further reader was started, because "+paused.Error(), 600)
+			return true, p.notStarted(message, reading)
+		}
 		if err != nil {
 			// The message stays unread and is read when the provider serves
 			// again; a reader that could not be started spends no question.
@@ -383,6 +388,13 @@ func (p *readerPass) readOne(ctx context.Context, message Recorded) (bool, error
 			return false, p.decide(message, harnessQuestion(p.rules.Commit))
 		}
 	}
+}
+
+// notStarted takes back the start recorded for a reader the operator's pause
+// refused, so it uses up none of the message's starts.
+func (p *readerPass) notStarted(message Recorded, reading string) error {
+	p.result.Starts--
+	return p.append(Line{Kind: KindReaderStarted, Message: messageKeyOnly(message), Reading: reading, NotStarted: true})
 }
 
 func harnessQuestion(commit string) Decided {

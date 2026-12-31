@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/intakerules"
@@ -227,6 +228,22 @@ func TestAProviderThatDoesNotServeTheReaderLeavesTheMessageUnread(t *testing.T) 
 	}
 	if recorded := f.recorded(t, number); !recorded.Waiting() {
 		t.Fatalf("recorded = %+v, want it still waiting", recorded)
+	}
+}
+
+// A pause that comes on after the pass read it refuses the reader as it is
+// about to start, which uses up none of the message's starts.
+func TestAReaderThePauseRefusedIsNotOneOfTheMessagesStarts(t *testing.T) {
+	f := newReaderFixture(t, config.DefaultIntakeLimits)
+	number := f.message(t, "m1", "one", f.now.Add(-time.Hour))
+	f.launchErr = fmt.Errorf("start the reader: %w", budget.PausedError{Pause: budget.Pause{Held: true, Since: f.now}})
+	for range MaxReaderStarts + 1 {
+		if result := f.read(t); result.Starts != 0 || result.Decided != 0 || !strings.Contains(result.Reason, "paused all harness activity") {
+			t.Fatalf("result = %+v, want no start counted and the pause given as why", result)
+		}
+	}
+	if recorded := f.recorded(t, number); recorded.Starts != 0 || !recorded.Waiting() {
+		t.Fatalf("recorded = %+v, want it waiting with no start used", recorded)
 	}
 }
 

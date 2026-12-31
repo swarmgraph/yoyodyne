@@ -36,7 +36,9 @@ package doccheck
 // MaxDocumentsPerPass writing turns, each bound counted on its own. A call
 // that fails is counted as failed, never as a document settled or a revision
 // written, and a call refused for a closed usage limit stops the pass until the
-// limit lifts (usagelimit.go).
+// limit lifts (usagelimit.go). A call the operator's pause refuses as it is about
+// to start stops the pass the same way until the pause lifts, and the pass is
+// still owed that day.
 //
 // A document whose mark, how much of it is built, is in question has the code
 // read for it first (reading.go), at most MaxReadingsPerPass a pass. Where a
@@ -98,7 +100,7 @@ type UpkeepPass struct {
 	Work BuildingWork
 	// Pause reads the operator's pause, as each call of a reading is about to be
 	// made. One that cannot be read counts as a pause. Nil is no pause to read.
-	Pause func() (budget.Pause, error)
+	Pause budget.PauseReader
 	// Writer writes a revision of a document found untrue. Nil writes none,
 	// and an untrue document is left for the architect.
 	Writer Writer
@@ -129,7 +131,8 @@ type UpkeepPass struct {
 	// 7). Nil files nothing.
 	ReportRefused func(RefusedWrite) error
 	// Taken is what an earlier pass the same day took before a closed usage
-	// limit stopped it, which this pass, run once the limit lifts, counts
+	// limit or the operator's pause stopped it, which this pass, run once that
+	// lifts, counts
 	// against MaxChecksPerPass, MaxDocumentsPerPass and MaxReadingsPerPass.
 	// Zero for the day's first pass.
 	Taken PassTaken
@@ -138,7 +141,9 @@ type UpkeepPass struct {
 // PassTaken is how many calls for checks, writing turns and readings a day's
 // passes have taken.
 type PassTaken struct {
-	Checks, Turns, Readings int
+	Checks   int `json:"checks,omitempty"`
+	Turns    int `json:"turns,omitempty"`
+	Readings int `json:"readings,omitempty"`
 }
 
 // RefusedWrite is one revision the scheduled pass asked for that epic mode
@@ -192,11 +197,9 @@ type PassResult struct {
 	Read, ReadTooLarge []Reading
 	ReadingsFailed     []string
 	// ReadingsLeft is how many documents whose mark is in question the pass did
-	// not read. ReadingsPaused is what the operator's pause said where it
-	// stopped them, and MarksProblem why the marks could not be worked out.
-	ReadingsLeft   int
-	ReadingsPaused string
-	MarksProblem   string
+	// not read, and MarksProblem why the marks could not be worked out.
+	ReadingsLeft int
+	MarksProblem string
 	// Refused are the writing turns whose revision epic mode refused, each
 	// reported to the architect.
 	Refused []RefusedWrite
@@ -215,8 +218,11 @@ type PassResult struct {
 	// call, recorded nothing for the one refused, and counted the documents
 	// still to take in Waiting.
 	LimitClosed *UsageLimitClosed
+	// Paused is the operator's pause where it stopped the pass, as a closed
+	// limit does: the pass is still owed, and is made once the pause lifts.
+	Paused *budget.PausedError
 	// Taken is what the day's passes have taken, this one included, which a
-	// pass run again once the limit lifts starts from (UpkeepPass.Taken).
+	// pass run again once the limit or the pause lifts starts from (UpkeepPass.Taken).
 	Taken PassTaken
 }
 
@@ -444,12 +450,12 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		}
 	}
 	checksAsked, turnsTaken := p.Taken.Checks, p.Taken.Turns
-	// stopAt ends the pass at a call refused for a closed usage limit: what it
-	// cost is counted, the documents from index on stay due, and nothing is
+	// stopAt ends the pass at a call refused for a closed usage limit or for the
+	// operator's pause: what the document's earlier calls cost is counted, the documents from index on stay due, and nothing is
 	// recorded, so each document stands as it did before the pass.
 	stopAt := func(index int, refused Check) (PassResult, error) {
 		result.Budget.Add(refused.CostUSD, refused.CostKnown)
-		result.LimitClosed = refused.limit
+		result.LimitClosed, result.Paused = refused.limit, refused.paused
 		result.Waiting += len(due) - index
 		countUnread()
 		result.Taken = PassTaken{Checks: checksAsked, Turns: turnsTaken, Readings: read.taken}
@@ -459,8 +465,8 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		if _, _, err := read.read(ctx, document); err != nil {
 			return result, err
 		}
-		if read.closed != nil {
-			return stopAt(0, Check{limit: read.closed})
+		if read.stopped() {
+			return stopAt(0, Check{limit: read.closed, paused: read.paused})
 		}
 	}
 	lastRead := lastReadings(readings)
@@ -558,6 +564,10 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				result.Waiting++
 				continue
 			}
+			if recorded.paused != nil {
+				checksAsked += calls
+				return stopAt(index, recorded)
+			}
 			if calls == 0 {
 				result.Left++
 				continue
@@ -587,8 +597,8 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				if err != nil {
 					return result, err
 				}
-				if read.closed != nil {
-					return stopAt(index, Check{limit: read.closed})
+				if read.stopped() {
+					return stopAt(index, Check{limit: read.closed, paused: read.paused})
 				}
 				if !done {
 					readingOwed = true
@@ -646,7 +656,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Left++
 			continue
 		}
-		if written.limit != nil {
+		if written.limit != nil || written.paused != nil {
 			return stopAt(index, written)
 		}
 		turnsTaken++
@@ -684,8 +694,8 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		if _, _, err := read.read(ctx, document); err != nil {
 			return result, err
 		}
-		if read.closed != nil {
-			return stopAt(len(due), Check{limit: read.closed})
+		if read.stopped() {
+			return stopAt(len(due), Check{limit: read.closed, paused: read.paused})
 		}
 	}
 	countUnread()
@@ -793,6 +803,10 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 			return Check{}, err
 		}
 		return Check{}, errors.New(check.Reason)
+	}
+	if check.paused != nil {
+		// Refused by the operator's pause, which leaves the document the same way.
+		return Check{}, *check.paused
 	}
 	if check.limit != nil {
 		// Refused for a closed usage limit: nothing is recorded, so the
@@ -1005,6 +1019,7 @@ func WritingCheck(id string, document doccoverage.Document, head string, at time
 		// turn's answer: the document stays due and the next pass takes it
 		// again.
 		check.Writing, check.failed, check.limit = false, true, closedLimit(err)
+		check.paused = budget.PausedBy(err)
 		check.Reason = writingFailed + oneLine(err.Error())
 	case written.WriteID != "":
 		check.Reason = fmt.Sprintf("revision %s was written in the architect's document upkeep conversation %s and waits to land", written.WriteID, written.ConversationID)
@@ -1059,7 +1074,7 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 	check = Check{
 		ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: true,
 		Spent: true, Model: got.Model, CostUSD: got.CostUSD, CostKnown: got.CostKnown,
-		Answer: got.Answer, Reason: got.Reason, Part: got.Part, From: from, Whole: whole, failed: got.Failed, limit: got.Limit,
+		Answer: got.Answer, Reason: got.Reason, Part: got.Part, From: from, Whole: whole, failed: got.Failed, limit: got.Limit, paused: got.Paused,
 	}
 	if document.BuiltMissing() && got.Answer == doccoverage.AnswerStillTrue {
 		// A document whose header does not say whether it is built, found true
@@ -1453,6 +1468,10 @@ const PassName = "document upkeep pass"
 // starts a new day instead. What it carries is held in this process only: a
 // restart while the limit is closed runs the pass as the record says, which
 // meets the limit with one refused call and waits again.
+//
+// A pass stopped by the operator's pause (PassResult.Paused) is run again as
+// soon as the pause lifts, in the same way. That it is owed, and what the day had
+// taken, is on the record (AppendPassPaused), so a restart keeps both.
 type PassWatch struct {
 	Every time.Duration
 	// Pass builds the pass for one run, so it reads the configuration and the
@@ -1464,6 +1483,9 @@ type PassWatch struct {
 	// being moved to the new home, or whether it is cannot be read, no pass
 	// starts, and the one due stays due until the move has ended.
 	Moving runstate.MovingReader
+	// Pause, where wired, is read while a pass the operator's pause stopped is
+	// owed, so it is run again as soon as the pause lifts.
+	Pause budget.PauseReader
 	// Runs reads one run's record, by which the watch knows between passes
 	// whether the week's header landing is to be made again. Nil never looks.
 	Runs func(runID string) (runstate.State, error)
@@ -1478,6 +1500,8 @@ type PassWatch struct {
 	// zero where none was, and taken what the day's passes had taken by then.
 	retryAt time.Time
 	taken   PassTaken
+	// owed says the operator's pause stopped the last pass.
+	owed bool
 
 	// headerStep, headersAt and headersSaid are the look for a weekly header
 	// landing to make again (headerwatch.go).
@@ -1510,12 +1534,21 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		if readings, err := w.Record.Readings(); err == nil && len(readings) > 0 {
 			w.last = latestOf(w.last, readings[len(readings)-1].At)
 		}
+		if paused, err := w.Record.PausedPass(); err != nil {
+			w.log("could not read whether the operator's pause stopped the last pass: %v", err)
+		} else if paused != nil {
+			w.owed, w.last, w.taken = true, latestOf(w.last, paused.At), paused.Taken
+		}
 	}
 	w.lookAtHeaders(ctx, now)
 	if w.running {
 		return
 	}
-	if !w.retryAt.IsZero() {
+	if w.owed {
+		if w.Pause.Read().Held {
+			return
+		}
+	} else if !w.retryAt.IsZero() {
 		if now.Before(w.retryAt) {
 			return
 		}
@@ -1525,7 +1558,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 	if w.held.Holds(w.Moving, "the pass was", w.log) {
 		return
 	}
-	w.retryAt = time.Time{}
+	w.retryAt, w.owed = time.Time{}, false
 	if w.last.IsZero() || now.Sub(w.last) >= every {
 		// A new day: its bounds start from nothing.
 		w.last, w.taken = now, PassTaken{}
@@ -1551,6 +1584,16 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		switch {
 		case ctx.Err() != nil:
 			// The supervisor is stopping, which says nothing about the pass.
+		case result.Paused != nil:
+			w.mu.Lock()
+			w.owed, w.taken = true, result.Taken
+			w.mu.Unlock()
+			if w.Record != nil {
+				if err := w.Record.AppendPassPaused(now, *result.Paused, result); err != nil {
+					w.log("that the operator's pause stopped the pass could not be recorded: %v", err)
+				}
+			}
+			w.log("stopped, because %s; %d document(s) stay due, and the pass is made again once the pause lifts", result.Paused.Error(), result.Waiting)
 		case err != nil && result.didNothing():
 			w.recordStart(now, err, result.Headers.Refused)
 		default:
@@ -1601,9 +1644,6 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 func (w *PassWatch) logReadings(result PassResult) {
 	if len(result.Read) > 0 || result.ReadingsLeft > 0 {
 		w.log("read the code for how much of %s is built; %d still to be read wait for the next pass", countOf(len(result.Read), "document", "documents"), result.ReadingsLeft)
-	}
-	if result.ReadingsPaused != "" {
-		w.log("started no further reading of what is built: %s", result.ReadingsPaused)
 	}
 	if result.MarksProblem != "" {
 		w.log("made no reading of what is built: %s", result.MarksProblem)

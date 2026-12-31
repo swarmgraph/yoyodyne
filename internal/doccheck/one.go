@@ -139,6 +139,11 @@ func (c Checker) CheckOne(ctx context.Context, id string) (Check, error) {
 	}
 	message := func(part documentPart) string { return passPrompt(standing, head, part, change) }
 	got := askDocument(ctx, c.Asker, checkID, passSystemPrompt, parts, message, permit, "the check could not be made: ")
+	if got.Paused != nil {
+		// Refused by the operator's pause: nothing is recorded, so the document
+		// stands as it did.
+		return Check{}, *got.Paused
+	}
 	check.Spent, check.Model, check.CostUSD, check.CostKnown = true, got.Model, got.CostUSD, got.CostKnown
 	check.At = c.now()
 	check.Answer, check.Reason, check.Part = got.Answer, got.Reason, got.Part

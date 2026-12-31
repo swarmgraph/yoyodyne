@@ -772,7 +772,7 @@ func helperCommand(mode, secret string) Command {
 		Redactor: NewRedactor(secret),
 		// A helper standing in for a provider call carries the budget's
 		// permission, as every provider call has to.
-		Permission: budget.AskFor(nil)(""),
+		Permission: budget.AskFor(nil, nil)(""),
 	}
 }
 

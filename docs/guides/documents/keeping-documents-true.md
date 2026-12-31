@@ -302,8 +302,9 @@ Each round that finishes adds one line to the record of document checks: the
 commit it checked at and when, how many documents it found behind the code,
 how many of them it checked, and how many it left over, counted by why: the
 round reached its 48 checks, what is left of the week's budget is the quarter
-kept for the daily pass, the week's budget is spent, or the document or the
-change to its code is too large to send. It also counts how many documents
+kept for the daily pass, the week's budget is spent, the document or the
+change to its code is too large to send, or
+[your pause](../choosing-what-the-factory-works-on.md#document-checks-while-paused). It also counts how many documents
 recorded earlier as too large it checked, and how many it recorded as too
 large to check even in parts. A round that fails, or that the
 supervisor stopping cuts short, adds no line, and the next round takes its
@@ -511,8 +512,7 @@ over 64 KiB is left unread for its owner until revised.
 
 A document a check found untrue is read before its writing turn, which is handed
 the answer and waits where no reading is left. Documents outside the open epics
-are read too. While you have paused the harness with `yoyo pause`, or whether
-you have cannot be read, no reading is started, and the log says why.
+are read too.
 
 #### Revising a document found untrue
 
@@ -622,7 +622,7 @@ lifts, and what the day has left, and the pass runs again at that time, or an
 hour later where the provider named none, with the checks, turns and readings
 the day had left. A restart while the limit is closed forgets that time and runs the
 pass as the record says, which meets the limit with one refused call and waits
-again.
+again. Your pause stops a pass the same way.
 
 `yoyo document update <document>`, naming a document by id or path, takes one
 turn of the same upkeep conversation on that document, through the same route

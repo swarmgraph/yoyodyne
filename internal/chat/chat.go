@@ -3609,7 +3609,7 @@ func (s *Session) buildTurnRequest(t *conversationTurn) {
 		AccountAlias: s.options.AccountAlias,
 		// Asked by the adapter as the process starts, with the account the
 		// request then carries, which a fallback may have changed.
-		AskBudget: budget.AskFor(s.options.AccountBudget),
+		AskBudget: budget.AskFor(s.options.AccountBudget, runstate.PauseOf(s.options.Holds)),
 		// The reply is shown as the provider writes it where somebody is
 		// watching. It is the same text this turn is built from, redacted and
 		// recorded before it arrives here, so nothing about what is recorded
