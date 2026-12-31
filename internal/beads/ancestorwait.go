@@ -107,10 +107,10 @@ func DescribeOpenChildren(children []WorkItem) string {
 	return described
 }
 
-// UnfinishedBelow is every item of a listing that is below parent, however far
-// down, and is not closed, in the order listed. The listing has to carry closed
-// work too, because an item may be below a closed one.
-func UnfinishedBelow(parent string, items []WorkItem) []WorkItem {
+// Below is every item of a listing that is below parent, however far down, in
+// the order listed. The listing has to carry closed work too, because an item
+// may be below a closed one.
+func Below(parent string, items []WorkItem) []WorkItem {
 	below := map[string]bool{parent: true}
 	for grew := true; grew; {
 		grew = false
@@ -120,11 +120,38 @@ func UnfinishedBelow(parent string, items []WorkItem) []WorkItem {
 			}
 		}
 	}
-	var unfinished []WorkItem
+	var found []WorkItem
 	for _, item := range items {
-		if below[item.ID] && item.ID != parent && strings.TrimSpace(item.Status) != statusClosed {
+		if below[item.ID] && item.ID != parent {
+			found = append(found, item)
+		}
+	}
+	return found
+}
+
+// UnfinishedBelow is each item Below finds that is not closed.
+func UnfinishedBelow(parent string, items []WorkItem) []WorkItem {
+	var unfinished []WorkItem
+	for _, item := range Below(parent, items) {
+		if strings.TrimSpace(item.Status) != statusClosed {
 			unfinished = append(unfinished, item)
 		}
 	}
 	return unfinished
+}
+
+// Above is every item the given one is below, nearest first, as far as items,
+// a listing by identifier, holds them.
+func Above(item WorkItem, items map[string]WorkItem) []WorkItem {
+	var above []WorkItem
+	seen := map[string]bool{item.ID: true}
+	for {
+		parent, held := items[item.DecomposedFrom()]
+		if !held || seen[parent.ID] {
+			return above
+		}
+		seen[parent.ID] = true
+		above = append(above, parent)
+		item = parent
+	}
 }

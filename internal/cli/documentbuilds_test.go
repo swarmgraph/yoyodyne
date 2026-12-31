@@ -10,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
@@ -29,6 +30,7 @@ func buildsSources(count int, epics error) readmodel.UnansweredBuildsSources {
 			return artifact.Set{Artifacts: []artifact.Artifact{{ID: "lending-tools-out", Kind: artifact.KindDesign, Title: "Lending tools out", Status: artifact.StatusActive, Built: artifact.BuiltProposed}}}, nil
 		},
 		Epics: func(context.Context) (maystart.Scope, error) { return maystart.Scope{}, epics },
+		Named: func() (epicscope.Record, error) { return epicscope.Record{}, epics },
 	}
 }
 
@@ -37,7 +39,7 @@ func TestDocumentBuildsListsTheItemsNotYetSettled(t *testing.T) {
 
 	var out, errs bytes.Buffer
 	if code := documentBuilds(context.Background(), buildsSources(0, nil), false, &out, &errs); code != 0 ||
-		out.String() != "Every work item that names a document still to be built says whether it builds it.\n" {
+		out.String() != "Every work item that names a document still to be built says whether it builds it, and every one with a document's work under it says whether it counts as an epic.\n" {
 		t.Errorf("with nothing to settle: code %d, printed %q, %q", code, out.String(), errs.String())
 	}
 	out.Reset()
@@ -45,7 +47,7 @@ func TestDocumentBuildsListsTheItemsNotYetSettled(t *testing.T) {
 		t.Fatalf("code %d: %s", code, errs.String())
 	}
 	printed := out.String()
-	for _, want := range []string{"24 work items", `- Lend tools (ex-00), names "Lending tools out" (lending-tools-out; Planned, not built yet)`, "(ex-19)", "4 more are left", "could not be read, so none is listed ahead for it: no record"} {
+	for _, want := range []string{"24 work items", `- Lend tools (ex-00), names "Lending tools out" (lending-tools-out; Planned, not built yet)`, "(ex-19)", "4 more are left", "could not be read, so none is listed ahead for it: no record", "no item is asked here whether it counts as an epic: no record"} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("printed %s\nwant it to say %q", printed, want)
 		}

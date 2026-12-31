@@ -50,7 +50,7 @@ two sizes: a desktop window 1440 by 900 pixels and a phone window 390 by 844
 pixels with a touch screen. `tests/document-page.spec.js`,
 `tests/document-threads.spec.js`, `tests/document-highlight.spec.js`,
 `tests/document-conflicts-and-edits.spec.js`, the delivery panel's test in
-`tests/state-words.spec.js`, and the first three tests of
+`tests/state-words.spec.js`, and the first five tests of
 `tests/document-epics.spec.js`, set their own two sizes, as below.
 
 ## Installing what they need
@@ -187,17 +187,22 @@ what it found:
 - `tests/document-epics.spec.js`: on the `documents-epics` sample, which is
   `documents-labels` in epic mode with the epics its documents belong to
   (`nameEpicSample` in `internal/dashboard/fixtureserver/labels.go`), the lines
-  under a document's labels. Three tests set the window to 1366 by 850 and to 390
+  under a document's labels. Five tests set the window to 1366 by 850 and to 390
   by 844 pixels themselves, and run at both in each project:
   - a document of an epic being worked on, of one not started, of one delivered,
     and of two says each epic's state and count as its card on the main page
     does, with nothing off the side;
+  - an epic nobody has named, with a finished design and a retired piece beside
+    seven pieces not started, says Not started, in grey, and 0 of 7, and comes
+    after a named one;
+  - its link, pressed from the keyboard, opens its work item's card, and coming
+    back returns to the same place with the focus on the link;
   - past two epics, a button that the keyboard can press shows them all;
   - the link, pressed from the keyboard, opens the epic's card, and coming back
     returns to the same place with the focus on the link.
 
-  The rest run in both windows: a document with no epic, or only mentioned by an
-  item, says nothing of epics; Being built now is blue, goes and comes back as
+  The rest run in both windows: a document whose work is under a general heading,
+  or that an item only mentions, says nothing of epics; Being built now is blue, goes and comes back as
   the page reads again by itself, leaves how much is built and the focus as they
   were, and is not shown where only another piece of the epic is under way; and
   the line says so where the tracker could not be read or the reading failed, and

@@ -25,8 +25,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// EpicState is where a named epic stands. It is empty where it could not be
-// worked out.
+// EpicState is where an epic stands. It is empty where it could not be worked
+// out.
 type EpicState string
 
 const (
@@ -39,10 +39,18 @@ const (
 	EpicBlockedOutside  EpicState = "blocked-outside-the-factory"
 )
 
-// EpicStates is every state a named epic can stand in, which the dashboard's
-// table of words is held to.
+// The states of an epic nobody has named, which only a document's page shows
+// (documentepics.go).
+const (
+	EpicNotStarted EpicState = "not-started"
+	EpicStarted    EpicState = "started"
+	EpicClosed     EpicState = "closed"
+)
+
+// EpicStates is every state an epic can stand in, which the dashboard's table of
+// words is held to.
 func EpicStates() []EpicState {
-	return []EpicState{EpicCancelled, EpicIntegrated, EpicHandedOver, EpicWorking, EpicOutOfBudget, EpicWaitsOnOperator, EpicBlockedOutside}
+	return []EpicState{EpicCancelled, EpicIntegrated, EpicHandedOver, EpicWorking, EpicOutOfBudget, EpicWaitsOnOperator, EpicBlockedOutside, EpicNotStarted, EpicStarted, EpicClosed}
 }
 
 var epicStateSays = map[EpicState]string{

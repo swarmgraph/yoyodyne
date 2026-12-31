@@ -58,6 +58,10 @@ type DeliveryRecords struct {
 type EpicItems struct {
 	ID    string
 	Items []string
+	// NamedAt is when the operator last named it, and Earlier each of Items that
+	// only an earlier naming of it had.
+	NamedAt time.Time
+	Earlier []string
 }
 
 // NamedEpicItems is the epics the operator named, each with its members and the
@@ -79,7 +83,10 @@ func NamedEpicItems(records EpicRecords) ([]EpicItems, error) {
 			epics = append(epics, EpicItems{ID: epic.WorkItemID})
 			at = len(epics) - 1
 		}
-		for _, item := range view.Items(epic) {
+		named := view.Items(epic)
+		epics[at].NamedAt = epic.NamedAt
+		epics[at].Earlier = slices.DeleteFunc(slices.Clone(epics[at].Items), func(item string) bool { return slices.Contains(named, item) })
+		for _, item := range named {
 			if !slices.Contains(epics[at].Items, item) {
 				epics[at].Items = append(epics[at].Items, item)
 			}

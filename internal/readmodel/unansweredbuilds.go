@@ -2,8 +2,10 @@ package readmodel
 
 // The items that name a document not wholly built and do not say whether they
 // build it (docs/designs/what-is-built-and-what-is-wanted.md, rulings 2, 15 and
-// 16). The list is worked out from the items on each read and stored nowhere;
-// `yoyo document builds` and the Lead Product Manager's pass both show it.
+// 16), and those with a document's work below them that nobody has said is an
+// epic or is not (docs/designs/epics-nobody-has-named.md, ruling 2). The list is
+// worked out from the items on each read and stored nowhere; `yoyo document
+// builds` and the Lead Product Manager's pass both show it.
 
 import (
 	"cmp"
@@ -16,6 +18,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
@@ -45,13 +48,15 @@ func BuiltSays(document artifact.Artifact) string {
 	return string(document.Built)
 }
 
-// UnansweredBuild is one item on the list, with the documents it names.
+// UnansweredBuild is one item on the list: the documents it names, where that is
+// a question, and whether it is asked if it counts as an epic.
 type UnansweredBuild struct {
 	WorkItemID string            `json:"work_item_id"`
 	Title      string            `json:"title"`
 	Closed     bool              `json:"closed,omitempty"`
 	InOpenEpic bool              `json:"in_open_epic,omitempty"`
-	Documents  []UnbuiltDocument `json:"documents"`
+	Documents  []UnbuiltDocument `json:"documents,omitempty"`
+	AsksEpic   bool              `json:"asks_epic,omitempty"`
 }
 
 // UnbuiltDocument is one document an item names that is not wholly built.
@@ -64,8 +69,10 @@ type UnbuiltDocument struct {
 // UnansweredBuilds is the whole list, in the order it is settled in: unfinished
 // items first, those of open epics before the rest, then closed ones, and the
 // longest admitted first within each. The scope is empty while
-// epic mode is off, and then no item counts as in an open epic.
-func UnansweredBuilds(items []beads.WorkItem, documents []artifact.Artifact, scope maystart.Scope) []UnansweredBuild {
+// epic mode is off, and then no item counts as in an open epic. named reports an
+// item the operator has ever named as an epic, and nil is that he named none.
+func UnansweredBuilds(items []beads.WorkItem, documents []artifact.Artifact, scope maystart.Scope, named func(id string) bool) []UnansweredBuild {
+	asked := epicsToAskOf(items, named)
 	var unbuilt []artifact.Artifact
 	for _, document := range documents {
 		if NotWhollyBuilt(document) {
@@ -78,17 +85,15 @@ func UnansweredBuilds(items []beads.WorkItem, documents []artifact.Artifact, sco
 	})
 	var open, rest, closed []UnansweredBuild
 	for _, item := range items {
-		entry := UnansweredBuild{WorkItemID: item.ID, Title: oneLineText(item.Title), Closed: item.Status == "closed", InOpenEpic: scope.Holds(item.ID)}
-		if goal.HoldsBuildsLine(item.Notes) || entry.Closed && item.ClosedAt.Before(buildsAskedFrom) {
-			continue
-		}
+		entry := UnansweredBuild{WorkItemID: item.ID, Title: oneLineText(item.Title), Closed: item.Status == "closed", InOpenEpic: scope.Holds(item.ID), AsksEpic: asked[item.ID]}
+		settled := goal.HoldsBuildsLine(item.Notes) || entry.Closed && item.ClosedAt.Before(buildsAskedFrom)
 		for _, document := range unbuilt {
-			if document.NamedIn(item.Title + "\n" + item.Description) {
+			if !settled && document.NamedIn(item.Title+"\n"+item.Description) {
 				entry.Documents = append(entry.Documents, UnbuiltDocument{ID: document.ID, Title: oneLineText(document.Title), Built: BuiltSays(document)})
 			}
 		}
 		switch {
-		case len(entry.Documents) == 0:
+		case len(entry.Documents) == 0 && !entry.AsksEpic:
 		case entry.Closed:
 			closed = append(closed, entry)
 		case entry.InOpenEpic:
@@ -100,6 +105,31 @@ func UnansweredBuilds(items []beads.WorkItem, documents []artifact.Artifact, sco
 	return slices.Concat(open, rest, closed)
 }
 
+// epicsToAskOf is each item to be asked whether it counts as an epic: one with an
+// item that belongs to a document below it, however far down, that is not closed,
+// is not a developer run's, was never named as an epic, and has no answer.
+func epicsToAskOf(items []beads.WorkItem, named func(id string) bool) map[string]bool {
+	byID := make(map[string]beads.WorkItem, len(items))
+	for _, item := range items {
+		byID[item.ID] = item
+	}
+	asked, seen := map[string]bool{}, map[string]bool{}
+	for _, item := range items {
+		if len(documentsOf(item)) == 0 {
+			continue
+		}
+		for _, above := range beads.Above(item, byID) {
+			if seen[above.ID] {
+				break
+			}
+			seen[above.ID] = true
+			_, answered := goal.EpicAnswer(above.WithText().Notes)
+			asked[above.ID] = !answered && !isClosed(above) && !above.Executor.DeveloperRun() && (named == nil || !named(above.ID))
+		}
+	}
+	return asked
+}
+
 // UnansweredBuildsSources is what the list is read from.
 type UnansweredBuildsSources struct {
 	Items interface {
@@ -108,10 +138,13 @@ type UnansweredBuildsSources struct {
 	Documents func() (artifact.Set, error)
 	// Epics is the open epics while epic mode is on, which only order the list.
 	Epics func(ctx context.Context) (maystart.Scope, error)
+	// Named is the record of every epic the operator named, whatever the mode.
+	Named func() (epicscope.Record, error)
 }
 
 // Read is the list as it stands now. Epics that cannot be read leave the list
-// whole and in the order it has with none, and problem says so.
+// whole and in the order it has with none, and problem says so. Where the epics
+// the operator named cannot be read, no item is asked whether it is one.
 func (s UnansweredBuildsSources) Read(ctx context.Context) (list []UnansweredBuild, problem string, err error) {
 	set, err := s.Documents()
 	if err != nil {
@@ -125,7 +158,15 @@ func (s UnansweredBuildsSources) Read(ctx context.Context) (list []UnansweredBui
 	if err != nil {
 		problem = "which items are in an open epic could not be read, so none is listed ahead for it: " + err.Error()
 	}
-	return UnansweredBuilds(items, set.Artifacts, scope), problem, nil
+	record, err := s.Named()
+	if err != nil {
+		problem = joinProblems(problem, "which epics the operator named could not be read, so no item is asked here whether it counts as an epic: "+err.Error())
+	}
+	named := func(id string) bool {
+		_, found := record.Named(id)
+		return found || err != nil
+	}
+	return UnansweredBuilds(items, set.Artifacts, scope, named), problem, nil
 }
 
 // RenderUnansweredBuilds is the first MaxUnansweredBuildsShown of the list, one
@@ -141,7 +182,14 @@ func RenderUnansweredBuilds(list []UnansweredBuild) string {
 		for _, document := range entry.Documents {
 			named = append(named, fmt.Sprintf("%q (%s; %s)", singleLine(document.Title, maxUnansweredTitleBytes), document.ID, document.Built))
 		}
-		fmt.Fprintf(&out, "- %s (%s)%s, names %s\n", singleLine(entry.Title, maxUnansweredTitleBytes), entry.WorkItemID, closed, strings.Join(named, " and "))
+		var asks []string
+		if len(named) > 0 {
+			asks = append(asks, "names "+strings.Join(named, " and "))
+		}
+		if entry.AsksEpic {
+			asks = append(asks, `has work under it that belongs to a document: does it count as an epic? "epic":true if it is work with one outcome, finished when its pieces are, or "epic":false if it only collects work of one kind`)
+		}
+		fmt.Fprintf(&out, "- %s (%s)%s, %s\n", singleLine(entry.Title, maxUnansweredTitleBytes), entry.WorkItemID, closed, strings.Join(asks, "; and "))
 	}
 	if left := len(list) - MaxUnansweredBuildsShown; left > 0 {
 		fmt.Fprintf(&out, "%d more are left, and are listed once these are settled.\n", left)
@@ -155,7 +203,7 @@ func UnansweredBuildsSection(list []UnansweredBuild) string {
 	if len(list) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("## Items that do not say whether they build the document they name (%d)\n\n", len(list)) +
-		"Each names a document that is not wholly built. Settle each with a \"serves\" naming the item: \"builds\":[\"document-id\"] where its work builds the document, or \"builds\":[] where it only names it. A closed item is settled the same way.\n\n" +
+	return fmt.Sprintf("## Items that do not say whether they build the document they name, or whether they count as an epic (%d)\n\n", len(list)) +
+		"Settle each with a \"serves\" naming the item. For one that names a document that is not wholly built, give \"builds\":[\"document-id\"] where its work builds the document, or \"builds\":[] where it only names it. A closed item is settled the same way. For one asked whether it counts as an epic, give \"epic\":true or \"epic\":false: until then the page of a document whose work is under it shows no epic for that work. One \"serves\" may give both.\n\n" +
 		RenderUnansweredBuilds(list)
 }

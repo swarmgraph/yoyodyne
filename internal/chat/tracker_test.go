@@ -421,7 +421,7 @@ func TestRetiringWorkIsRecordedAsWithdrawnRatherThanFinished(t *testing.T) {
 		t.Fatalf("retired item = %#v", retired)
 	}
 	for _, required := range []string{
-		retiredWithoutBeingDone,
+		beads.RetiredWithoutBeingDone,
 		"by the Lead Product Manager in conversation",
 		"the operator dropped multi-repository support",
 	} {
