@@ -97,9 +97,11 @@ path or the commit. The same reading runs under `make test`, where a path the
 change in hand removed is escalated to the document's owner rather than failing
 the change, as every other finding in a governed document is.
 
-Four commands answer from these headers and the target branch's history alone.
-None asks a provider anything or changes anything (`yoyo document update`
-writes a revision, and is described with the scheduled pass below):
+These commands read the headers and the target branch's history. All but
+`uncovered` also read the work items, what landed for them and the record of
+document checks, to work out [how much of each document is
+built](#how-much-of-a-document-is-built). None asks a provider or changes
+anything:
 
 - `yoyo document covers <path>` lists the documents covering a file or folder,
   the most specific first: one naming the file itself, then one whose pattern
@@ -118,18 +120,21 @@ writes a revision, and is described with the scheduled pass below):
 - `yoyo document behind` lists the documents due and how many are
   **current**. Each line opens with how much of the document is built, in the
   words its label has on the dashboard, such as "Partly built". It then says
-  **Behind the code** where the last check found the document untrue, **Found
+  **Behind the code** where the last check or a reading found the document untrue, **Found
   wrong with the plan** where it is only planned, **Disagrees with another
   document** where it does, and **needs review** where the last check could not tell, where a
-  commit after its last check changed code it covers, or where it was never
-  checked, with how many days late it is. Code no part description covers is
+  commit after its last check changed code it covers, where it was never
+  checked, or where its built mark is in question, with how many days late it
+  is. Code no part description covers is
   due a part description, so it closes by counting those code files, which
   `yoyo document uncovered` names.
 - `yoyo document due` lists the documents due, each line opening the same way, in
   the order the scheduled pass takes them, those found wrong first and then those
   that need review, the longest waiting
   first in each, except that a document due only because its header does not
-  say whether it is built comes after every other document due for review,
+  say whether it is built comes after every other document due for review, and
+  one due only because nobody has ever read the code for its mark after those
+  ([how much of a document is built](#how-much-of-a-document-is-built)),
   with why each one is due, and closes with the
   week's budget for document upkeep and the line on checks missed that
   `yoyo status` shows ([below](#the-quick-check-after-each-landing)). It says the
@@ -138,7 +143,7 @@ writes a revision, and is described with the scheduled pass below):
   last check found. A planned document gives its reason in words about the plan,
   because it does not describe the code yet. While epic mode is on it marks each
   document no open epic covers, by the same test the scheduled pass applies, as
-  **held until epic mode ends**, in the words the Design Documents page uses,
+  **held until epic mode ends**, unless it waits only for a reading of its mark,
   and says under it why in plain words (it answers no open epic or work item
   in one, and no work item in an open epic touches the code it covers) and how
   it is released: you run
@@ -216,8 +221,8 @@ landing found while one runs is taken by the next.
 
 A round leaves out a document whose own file one of its landings changed,
 because that revision was written from the code, and a document whose latest
-answer is untrue, because the scheduled pass takes it straight to a writing
-turn. A document a landing changed is compared instead with the documents it is
+answer is untrue, or that a reading found untrue, because the scheduled pass
+takes it straight to a writing turn. A document a landing changed is compared instead with the documents it is
 joined to, as [the section on contradictions
 below](#contradictions-between-a-document-and-those-it-is-joined-to) says. The documents behind
 are checked longest behind first, by when the first commit since its last check
@@ -446,7 +451,7 @@ Once a day the supervisor takes the documents due, needs update first and then
 needs review, the longest waiting first in each, and settles each one against
 the code as the target branch holds it. A document due for review only because
 its header does not say whether it is built comes after every document due for
-review for any other reason, such as commits to the code it covers, and those
+review for any other reason but a mark nobody ever read the code for, and those
 go oldest last change first, so the many documents that lack the value never
 take the week's budget from documents whose code changed. Each is one session on the cheaper
 model of the architect's provider (`execution.model_kinds`), never the
@@ -476,6 +481,40 @@ the weekly header landing below writes it into the header. Where it finds the
 document untrue, the writing turn is told to set `built` in the revision it
 writes, and a writing turn that finds the document still true after all may
 give the value on a line beginning `Built:`, which is kept the same way.
+
+#### How much of a document is built
+
+The mark a page or a list shows, Planned, Partly built or Built, is
+[worked out from the last answer and what has landed since](../reading-a-document-page.md#how-the-mark-is-worked-out).
+The answer comes from the document's owner or from a reading of the code.
+
+A mark is in question, and the document due for that, where:
+
+- all the work recorded as building it is finished and some has landed since the
+  last answer;
+- a check finds the document untrue;
+- a revision changes what an agreed passage says and does not set the value, on
+  a document partly built or built;
+- it is planned or partly built and nobody ever read the code for it. These are
+  read last, after everything else the pass does.
+
+The pass then reads the code once for it, on the cheaper model, in at most four
+calls, handed the document, the work recorded as building it and up to 12 files
+at a time that it asks for. It answers Planned, Partly built with a sentence on
+what is missing, or Built, and that is the mark from then on. An answer clears
+nothing else. Where the reading finds the document says something false about
+what is built, the document needs an update until it is revised or a writing
+turn told of it finds it still true; no check clears it. Where it cannot tell, the mark
+stays and the document is left for its owner with the reason, until something
+new puts the mark in question. A document over 64 KiB is not read, and is left
+for its owner until it is revised.
+
+A document a check found untrue is read before its writing turn, which is handed
+the answer and waits where no reading is left. Documents outside the open epics
+are read too. While you have paused the harness with `yoyo pause`, or whether
+you have cannot be read, no reading is started, and the log says why.
+
+#### Revising a document found untrue
 
 A document found untrue is then revised in a conversation of the architect's
 own kept for document upkeep, beside her ordinary one. A document whose latest
@@ -548,7 +587,10 @@ One pass makes at most 40 calls for checks and takes at most 20 writing
 turns, each bound counted on its own: a check is one call on the lightest
 model and costs little, while a writing turn runs on the standard model and
 costs more. A document checked section by section makes one call for each
-part. What a bound leaves waits for the next pass. No pass starts while the
+part. It makes at most 20 readings of
+[how much is built](#how-much-of-a-document-is-built), counted apart from both,
+the longest in question first. What a bound leaves waits for the next pass, and
+the log says how many documents were not read. No pass starts while the
 state is being moved to the new home; the day's pass starts once the move has
 ended. It runs once a day whether or
 not epic mode is on, and checks every document due, inside the open epics or
@@ -577,8 +619,8 @@ the pass stops there: it takes no more checks or turns, records nothing for
 the refused call, so every document due stands as it did, and counts none of
 the calls it did not take against the day. The log says which limit, when it
 lifts, and what the day has left, and the pass runs again at that time, or an
-hour later where the provider named none, with the checks and turns the day
-had left. A restart while the limit is closed forgets that time and runs the
+hour later where the provider named none, with the checks, turns and readings
+the day had left. A restart while the limit is closed forgets that time and runs the
 pass as the record says, which meets the limit with one refused call and waits
 again.
 
@@ -601,7 +643,8 @@ unset, a tenth of the previous week's known provider spend, and no limit in a
 project's first recorded week. The week is the one the weekly cost figures
 count, Monday to Sunday in Pacific time. The pass starts a writing turn only
 where what is left covers the larger of that document's last upkeep cost and
-one dollar, and a check only where something is left that covers what that
+one dollar, a reading only where it covers the larger of that document's last
+reading and one dollar, and a check only where something is left that covers what that
 document's last check cost. `yoyo status` says the budget under the documents due line: what is
 left and where the limit comes from, or, once it is spent, that the documents
 due wait until the next week begins, and when.
@@ -635,7 +678,10 @@ nothing else:
   document was revised on the target after that check is left as it is, because
   nobody checked the new text there;
 - `built` is written into a header that has none, where that check recorded
-  the value an upkeep turn gave (above), under `checked_at`;
+  the value an upkeep turn gave (above), under `checked_at`. Where a reading of
+  the code answered with another value than the header holds, that value replaces
+  it, as long as the text on the target branch is still the one that was read and
+  the owner has not set the value since;
 - the `Part of` line under a document's title is written afresh where it no
   longer matches the chain of parents, as when a document was placed under a
   part description before that part was placed itself, so its owner does not
@@ -652,7 +698,7 @@ holds one of the document landings (`execution.document_landings`) and never a
 developer seat, runs the declared document checks, and is reviewed
 independently. Before any check runs, the harness refuses it where any file
 differs from the target's copy in more than those three changes named for it,
-including any change to a `built` line already there, or where it changes a
+including any change of `built` other than the one named for that file, or where it changes a
 file it names no move for, and its reviewer, and the merge queue's reviewer of
 its candidate, are told to refuse the same. In the merge queue it
 is a document, so it never starts ahead of code already waiting.

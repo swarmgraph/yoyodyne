@@ -1371,6 +1371,8 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// intent repository where the project has one. Without it a document held
 		// for a project with one could only be given up by hand.
 		DocumentLandings: conversationDocumentLandings(parts),
+		// How much of each document is built, for the question a creation is asked.
+		DocumentMarks: documentMarks(parts.configPath),
 		// The clean checkout of the target branch the architect reads, readied
 		// and held for each of her messages. Wired for that role alone.
 		ReadCheckouts:  conversationReadCheckouts(parts, role),

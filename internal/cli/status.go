@@ -636,6 +636,7 @@ func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.Desi
 	if err != nil {
 		return nil, "the documents due could not be read: " + err.Error()
 	}
+	loaded = loaded.withMarks(ctx)
 	reading, err := readmodel.ReadDesignDocuments(ctx, readmodel.DesignDocumentSources{
 		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
 		Checks:    func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
@@ -647,7 +648,8 @@ func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.Desi
 		Budget:        loaded.budget,
 		UpkeepRoom:    loaded.upkeepRoom,
 		// The line on checks missed reads the rounds of checks.
-		Rounds: loaded.rounds,
+		Rounds:       loaded.rounds,
+		MarksProblem: loaded.marksProblem,
 		// While epic mode is on the line says how many documents due are held
 		// until it ends, by the open epics `yoyo document due` reads.
 		Scope: documentDueScope(loaded.configPath),

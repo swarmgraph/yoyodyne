@@ -124,6 +124,8 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
 		Writer:    upkeepConversation{configPath: configPath, agent: name, model: model, stateRoot: parts.stateRoot, productID: cfg.Product.ID},
+		Work:      buildingWork(configPath, loaded.git),
+		Pause:     readingPause(parts.holds),
 		Record:    record,
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
@@ -465,6 +467,7 @@ If, having read the code, you find the document is still true, write no document
 // the epic line, and the change to the code the document covers.
 func upkeepMessageTail(out *strings.Builder, request doccheck.WriteRequest) {
 	out.WriteString(upkeepContradictionLine(request))
+	out.WriteString(upkeepReadingLine(request))
 	out.WriteString(upkeepBuiltLine(request))
 	out.WriteString(upkeepEpicLine(request))
 	fmt.Fprintf(out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(request.Document.Covers, ", "))
@@ -472,6 +475,30 @@ func upkeepMessageTail(out *strings.Builder, request doccheck.WriteRequest) {
 		out.WriteString("(nothing)\n")
 	}
 	out.WriteString(request.Change)
+}
+
+// upkeepReadingLine tells the turn what the reading of the code made just
+// before it found of how much is built (doccheck.WriteRequest.Reading).
+func upkeepReadingLine(request doccheck.WriteRequest) string {
+	read := request.Reading
+	if read == nil {
+		return ""
+	}
+	var out strings.Builder
+	fmt.Fprintf(&out, "# How much of it is built\n\nThe code was read for this at commit %s. ", read.Commit)
+	if read.Built != "" {
+		fmt.Fprintf(&out, "The answer: %s.", read.Built)
+	} else {
+		fmt.Fprintf(&out, "No answer was given: %s.", strings.TrimSuffix(read.Reason, "."))
+	}
+	if read.NotBuilt != "" {
+		out.WriteString(" What is not built: " + read.NotBuilt)
+	}
+	if read.Untrue != "" {
+		out.WriteString(" What the document says of it that is false: " + read.Untrue)
+	}
+	out.WriteString(" If you write a revision, set \"built\" to what is true.\n\n")
+	return out.String()
 }
 
 // upkeepPartSpan names the headings a part begins and ends with.

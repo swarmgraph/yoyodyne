@@ -7,7 +7,7 @@ package doccheck
 // week, the first scheduled pass that has anything to move makes one landing
 // that moves checked_at in the header of every document the record found
 // still true at a later commit than its header names, writes built into a
-// header that has none where the record holds the value an upkeep turn found,
+// header where the record holds a value the header does not,
 // and rewrites a "Part of" line that no longer matches the chain of parents
 // (docs/designs/documents-pass.md, decisions 3 and 4), and nothing else.
 //
@@ -280,6 +280,9 @@ func (p UpkeepPass) LandHeadersAgain(ctx context.Context) (HeaderResult, error) 
 	if err != nil {
 		return HeaderResult{}, fmt.Errorf("read the week the header landing is for: %w", err)
 	}
+	if documents, _, err = p.marked(ctx, documents, head); err != nil {
+		return HeaderResult{}, err
+	}
 	return p.landHeaders(ctx, budget.WeekStart, head, p.headerDocuments(documents), documents, Latest(checks), true)
 }
 
@@ -414,6 +417,9 @@ func headerEnding(state runstate.State, week time.Time, runID string, moves []ru
 //   - built, where its header records none and that check, found still true
 //     after its last revision at a commit on the target branch, recorded the
 //     value an upkeep turn gave (docs/designs/documents-pass.md, decision 3);
+//   - built, where the daily pass's reading of the code answered with another
+//     value than the header holds, no statement by the owner is newer, and the
+//     text on the target is still the one that was read;
 //   - its "Part of" line, where it no longer matches the chain of parents all
 //     gives, all being every document in force (decision 4).
 func HeaderMoves(ctx context.Context, git doccoverage.Git, documents, all []doccoverage.Document, head string, latest map[string]doccoverage.CheckResult) ([]runstate.HeaderMove, error) {
@@ -454,6 +460,15 @@ func HeaderMoves(ctx context.Context, git doccoverage.Git, documents, all []docc
 			}
 			if onBranch && document.BuiltMissing() && artifact.Built(check.Built).Valid() {
 				move.Built = check.Built
+			}
+		}
+		if mark := document.Mark; mark != nil && mark.LastByReading && mark.Last != mark.Header {
+			same, err := textChecked(ctx, git, document.Path, mark.LastCommit, head)
+			if err != nil {
+				return nil, err
+			}
+			if same {
+				move.Built, move.BuiltFrom = mark.Last, mark.Header
 			}
 		}
 		if document.Kind != doccoverage.KindInvariant && document.Path != "" {

@@ -245,7 +245,10 @@ type Options struct {
 	// see whether a confirmed document landed by another route and to check a
 	// commit the operator names. Nil checks nothing, and /landed refuses.
 	DocumentLandings DocumentLandings
-	DocumentPolicy   artifact.Policy
+	// DocumentMarks is how much of each document is built as it is worked out,
+	// by id. Nil, or an error, reads each document's header.
+	DocumentMarks  func(context.Context) (map[string]string, error)
+	DocumentPolicy artifact.Policy
 	// ReadCheckouts keeps the clean checkout of the target branch the
 	// architect's turns read (readcheckout.go). It is wired for the architect
 	// alone; nil keeps no checkout and records none.

@@ -238,8 +238,9 @@
         : "");
     text("documents-summary", summary);
     var epics = document.getElementById("documents-epics");
-    epics.textContent = reading.scope_problem || "";
-    setHidden(epics, !reading.scope_problem);
+    var unread = [reading.scope_problem, reading.marks_problem].filter(Boolean);
+    epics.textContent = unread.join(". ");
+    setHidden(epics, unread.length === 0);
     var links = document.getElementById("documents-links");
     links.textContent = reading.link_problem ? "There are no Open links: " + reading.link_problem : "";
     setHidden(links, !reading.link_problem);
@@ -551,6 +552,11 @@
     if (!standing) {
       return item;
     }
+    // Why its mark is in question is a reason of its own, and no result of a
+    // check against the code.
+    [standing.untrue_by_reading, standing.mark_question].filter(Boolean).forEach(function (says) {
+      item.appendChild(make("p", "document-mark", says));
+    });
     // A held document says how it is released, in the words the server gives.
     if (isHeld(line)) {
       item.appendChild(make("p", "document-held", "This document is " + standing.held_says + "."));

@@ -226,7 +226,7 @@ func TestAPassStoppedByAClosedLimitResumesOnceItLifts(t *testing.T) {
 		t.Fatalf("built %d, served %d; want one pass that wrote two before the limit", built, write.served)
 	}
 	if said := logged(); !strings.Contains(said, "wrote 2 revision(s)") || !strings.Contains(said, "stopped taking turns, because its seven_day usage limit is closed until") ||
-		!strings.Contains(said, "with the 40 check(s) and 18 writing turn(s) the day has left") || strings.Contains(said, "writing turns one pass may take") {
+		!strings.Contains(said, "with the 40 check(s), 18 writing turn(s) and 20 reading(s) of what is built the day has left") || strings.Contains(said, "writing turns one pass may take") {
 		t.Fatalf("the pass logged:\n%s", said)
 	}
 

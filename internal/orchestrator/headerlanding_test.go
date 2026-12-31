@@ -63,7 +63,7 @@ func TestAWeeklyHeaderLandingWithAnotherChangeIsRefused(t *testing.T) {
 
 	files["docs/designs/slots.md"] = [2][]byte{before, headerFile(headerToCommit, "# The queue, rewritten\n")}
 	err := headerChangeRefusal(landing, landing.Paths(), read)
-	if err == nil || !strings.Contains(err.Error(), "docs/designs/slots.md") || !strings.Contains(err.Error(), "only checked_at, a missing built and the Part of line may") {
+	if err == nil || !strings.Contains(err.Error(), "docs/designs/slots.md") || !strings.Contains(err.Error(), "only checked_at, the built value the landing names and the Part of line may") {
 		t.Fatalf("a body line changed beside the move: %v", err)
 	}
 
@@ -137,8 +137,8 @@ func TestTheWeeklyHeaderLandingRunsOnlyTheDocumentChecksAndTakesNoCodeTurn(t *te
 }
 
 // The landing may write built into a header that has none and rewrite a stale
-// Part of line, beside moving checked_at; its check refuses a built line that
-// was already there, changed or written over, and a Part of line naming any
+// Part of line, beside moving checked_at; its check refuses a built line
+// changed in any way the landing does not name, and a Part of line naming any
 // other chain. Its reviewer is told each edit.
 func TestAWeeklyHeaderLandingWritesBuiltAndThePartOfLineAndNothingElse(t *testing.T) {
 	t.Parallel()
@@ -175,8 +175,18 @@ func TestAWeeklyHeaderLandingWritesBuiltAndThePartOfLineAndNothingElse(t *testin
 	if !strings.Contains(account, headerReview) || !strings.Contains(account, `docs/designs/queue.md (queue): checked_at `+headerFromCommit+` becomes `+headerToCommit+`; built "partly built" is added; the Part of line becomes "Part of: overview > queue-part"`) {
 		t.Fatalf("the reviewer is told:\n%s", account)
 	}
-	if !strings.Contains(headerReview, "a built line that was already there changed") {
-		t.Fatalf("the reviewer is not told to refuse a change to a built line already there: %s", headerReview)
+	// Where the landing names the value a file already holds, that change passes
+	// and the reviewer is told both.
+	landing.Moves[0].Built, landing.Moves[0].BuiltFrom = "built", "partly built"
+	pair = [2][]byte{[]byte(strings.Replace(string(before), "checked_at: "+headerFromCommit+"\n", "checked_at: "+headerFromCommit+"\nbuilt: partly built\n", 1)), []byte(strings.Replace(string(after), "built: partly built", "built: built", 1))}
+	if err := headerChangeRefusal(landing, landing.Paths(), read); err != nil {
+		t.Fatalf("the named change of built was refused: %v", err)
+	}
+	if account := headerAccount(landing); !strings.Contains(account, `built "partly built" becomes "built"`) {
+		t.Fatalf("the reviewer is told:\n%s", account)
+	}
+	if !strings.Contains(headerReview, "a built line added or changed in any other way than named for that file") {
+		t.Fatalf("the reviewer is not told to refuse a change of built the landing does not name: %s", headerReview)
 	}
 }
 
