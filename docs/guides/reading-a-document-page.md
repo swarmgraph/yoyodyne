@@ -52,8 +52,8 @@ Where you have words not sent, it says that too. Press it, or press Enter on it,
 to open the rest, and again to fold it; this browser remembers which, for every
 document's page. Open, it says the document's parent, its stage, how much of it
 is built, each document it disagrees with, by title, with a link and both
-passages, where it stands against the code and why, with the date a check found
-it untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
+passages, where it stands against the code and why, with the date it was found
+untrue and a link to the part of the document that is about, where one is recorded, what is unsettled, its threads, and each problem with
 its place in the tree as the tree check finds it, with who fixes it. Under what
 is unsettled is a list of each thing with a way to its place: the passage a
 contradiction or an open edit is about, what the check found, or the problem in
@@ -80,8 +80,8 @@ Beside it stand up to three more, each only where it is true:
 - **Disagrees with another document** (amber): a check found that a passage here
   and one in another document cannot both be right, and this is the one marked to
   change. The open line names the other document and quotes both.
-- **Behind the code** (red): the last check found it untrue of the code it
-  covers. The open line starts with the same words, then says what the check
+- **Behind the code** (red): the last check, or a reading of how much of it is
+  built, found it untrue of the code it covers. The open line starts with the same words, then says what the check
   found and when. A long document is checked in parts, and there the line also has
   a link: to the section it is about where the part is a single section, and
   otherwise to where the part begins, naming the sections it runs from and to,

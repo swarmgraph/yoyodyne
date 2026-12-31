@@ -218,8 +218,9 @@ type Reader interface {
 	Backlog(ctx context.Context) (readmodel.Backlog, error)
 	// DesignDocuments reads every document that covers code and where it
 	// stands against the target branch, for the Design Documents page and the
-	// count beside the main page's link to it. It reads document headers and
-	// the target branch's history and spends nothing; the page asks for it
+	// count beside the main page's link to it. It reads document headers,
+	// the target branch's history, the record of document checks and the work
+	// recorded as building each document, and spends nothing; the page asks for it
 	// once a minute. The same rule holds.
 	DesignDocuments(ctx context.Context) (readmodel.DesignDocuments, error)
 	// DocumentText reads one file as the target branch holds it at a commit,

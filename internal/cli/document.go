@@ -1,7 +1,8 @@
 package cli
 
-// `yoyo document` answers, from document headers and the target branch's
-// history alone, which documents cover a file, which code no part description
+// `yoyo document` answers, from document headers, the target branch's history,
+// the record of document checks and the work recorded as building each document
+// (documentmarks.go), which documents cover a file, which code no part description
 // covers, which documents are behind the code they cover, and which are due;
 // those spend nothing and change nothing, and internal/doccoverage works out
 // every answer. `yoyo document check` and `yoyo document update` spend: the

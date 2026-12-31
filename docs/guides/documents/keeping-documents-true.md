@@ -97,9 +97,11 @@ path or the commit. The same reading runs under `make test`, where a path the
 change in hand removed is escalated to the document's owner rather than failing
 the change, as every other finding in a governed document is.
 
-Four commands answer from these headers and the target branch's history alone.
-None asks a provider anything or changes anything (`yoyo document update`
-writes a revision, and is described with the scheduled pass below):
+These commands read the headers and the target branch's history. All but
+`uncovered` also read the work items, what landed for them and the record of
+document checks, to work out [how much of each document is
+built](#how-much-of-a-document-is-built). None asks a provider or changes
+anything:
 
 - `yoyo document covers <path>` lists the documents covering a file or folder,
   the most specific first: one naming the file itself, then one whose pattern
@@ -118,11 +120,12 @@ writes a revision, and is described with the scheduled pass below):
 - `yoyo document behind` lists the documents due and how many are
   **current**. Each line opens with how much of the document is built, in the
   words its label has on the dashboard, such as "Partly built". It then says
-  **Behind the code** where the last check found the document untrue, **Found
+  **Behind the code** where the last check or a reading found the document untrue, **Found
   wrong with the plan** where it is only planned, **Disagrees with another
   document** where it does, and **needs review** where the last check could not tell, where a
-  commit after its last check changed code it covers, or where it was never
-  checked, with how many days late it is. Code no part description covers is
+  commit after its last check changed code it covers, where it was never
+  checked, or where its built mark is in question, with how many days late it
+  is. Code no part description covers is
   due a part description, so it closes by counting those code files, which
   `yoyo document uncovered` names.
 - `yoyo document due` lists the documents due, each line opening the same way, in
@@ -140,7 +143,7 @@ writes a revision, and is described with the scheduled pass below):
   last check found. A planned document gives its reason in words about the plan,
   because it does not describe the code yet. While epic mode is on it marks each
   document no open epic covers, by the same test the scheduled pass applies, as
-  **held until epic mode ends**, in the words the Design Documents page uses,
+  **held until epic mode ends**, unless it waits only for a reading of its mark,
   and says under it why in plain words (it answers no open epic or work item
   in one, and no work item in an open epic touches the code it covers) and how
   it is released: you run
@@ -444,7 +447,7 @@ Once a day the supervisor takes the documents due, needs update first and then
 needs review, the longest waiting first in each, and settles each one against
 the code as the target branch holds it. A document due for review only because
 its header does not say whether it is built comes after every document due for
-review for any other reason, such as commits to the code it covers, and those
+review for any other reason but a mark nobody ever read the code for, and those
 go oldest last change first, so the many documents that lack the value never
 take the week's budget from documents whose code changed. Each is one session on the cheaper
 model of the architect's provider (`execution.model_kinds`), never the

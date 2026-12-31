@@ -2,9 +2,9 @@ package readmodel
 
 // The Design Documents page's reading: every document that covers code, where
 // it stands against the target branch, and the links the page offers for it.
-// It is worked out by internal/doccoverage from document headers and the
-// target branch's history alone, so it makes no provider call and spends
-// nothing. Beside them it reads the harness's record of the documents epic
+// It is worked out by internal/doccoverage from document headers, the target
+// branch's history, the record of document checks and the work recorded as
+// building each document, so it makes no provider call and spends nothing. Beside them it reads the harness's record of the documents epic
 // mode keeps waiting, which it lists as a group of their own. The one thing it
 // writes is the reading copy of the documents the Open links point at, in the
 // harness's state folder, never the project's checkout.

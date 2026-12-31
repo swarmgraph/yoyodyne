@@ -1,12 +1,12 @@
 // Package doccoverage answers which documents describe which code, from the
-// documents' own headers and the target branch's history alone, with no
-// provider call: which documents cover a file, which code no part description
+// documents' own headers, the target branch's history, and the checks,
+// readings and building work a caller hands it, with no provider call: which documents cover a file, which code no part description
 // covers, and which documents are behind the code they cover. It is the map
 // the design for design document upkeep (docs/designs/design-document-upkeep.md,
 // sections 1, 2 and 9) describes.
 //
-// Nothing here is stored. Every answer is worked out afresh from the headers
-// and Git each time it is asked, so a restart loses nothing and two readers
+// Nothing here is stored. Every answer is worked out afresh from those
+// each time it is asked, so a restart loses nothing and two readers
 // cannot disagree about what one of them remembered.
 package doccoverage
 
