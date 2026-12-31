@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: one-owner-for-each-guarantee
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T02:48:35.867733Z
-    reason: 'yoyodyne-hczrn: items 12, 13, 14, 19, 20 and 21 described the code as it was in November or on December 15. Read again at main e2232e2b0 on December 30, 2026, together with the count in item 2. The run on main is now only the race check over the code built only on macOS; spend for finished streams is kept; the tracker''s answers are shared between programs; all seven December 15 fixes have landed. No item, order or ruling changes. No test was run.'
+    at: 2026-12-31T20:21:19.286324Z
+    reason: 'yoyodyne-06qzw: item 14 said the suite does not show that the operator''s pause stops every kind of paid call and that this waits on work not yet landed. That work (yoyodyne-aknuu) is on main, with three test files that show it. Item 14 now says what they show and the one part still missing, a run waiting while the pause cannot be read. Read at main aebc0c672 on December 31, 2026; no test was run. No item, order or ruling changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-31T02:48:35.867733Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 311, for document-311.1 under the automatic approval policy
+    at: 2026-12-31T20:21:19.286324Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 456, for document-456.1 under the automatic approval policy
 ---
 # Moving onto one owner for each guarantee: the order of migration and the items it rules
 
@@ -34,7 +34,7 @@ Each step is an ordinary work item that leaves the factory running and moves one
 
 The items keep the numbers they were first given, so work already citing an item stays right. The checks group was added later and is numbered 15 to 21, but it comes second.
 
-What is built of each item was first read from the code at main 697f81f62 on November 22, 2026, in the architect's review of every design against the code, and is said after each item. Items 2, 12, 13, 14, 19, 20 and 21 were read again at main e2232e2b0 on December 30, 2026, and the rest stand as first read. No test was run for either reading. Where an item says its status was not checked, nothing here claims it either way, and its build item reads the code first as before.
+What is built of each item was first read from the code at main 697f81f62 on November 22, 2026, in the architect's review of every design against the code, and is said after each item. Items 2, 12, 13, 14, 19, 20 and 21 were read again at main e2232e2b0 on December 30, 2026, and what item 14 says of the operator's pause was read once more at main aebc0c672 on December 31, 2026. The rest stand as first read. No test was run for any of these readings. Where an item says its status was not checked, nothing here claims it either way, and its build item reads the code first as before.
 
 **Storage**
 
@@ -99,7 +99,8 @@ What is built of each item was first read from the code at main 697f81f62 on Nov
    Started by the December 15 failures (yoyodyne-06qzw): each of the seven fixes [the decision on those failures](../decisions/guarantees-checked-where-the-act-happens.md) names adds its reproduction, with controlled callbacks and two stores over one temporary folder, counting outside acts and repeated after a restart. Those seven are the first tests of this suite, not a suite beside it.
    Partly built: `internal/runstate/orderofevents_test.go` (yoyodyne-ifd.428.126.9) plays the five orders named above against one run, through the run store's exported ways in only, with two stores over one state folder, each outside act counted rather than taken, and the same acts played again from two fresh stores as after a restart. It shows that the run store refuses an act whose evidence changed after the caller read it, that no field is lost, that no slot is taken twice, and that no outside act is counted twice.
    All seven fixes have landed. Which of their reproductions have joined the suite, and which are still to join, is in that decision under its second proposal, and is not repeated here.
-   The suite does not yet show that no permit is taken twice, because permits for heavy checks are not yet in the same reservation (item 6). It does not show that no check is launched outside the runner, because the runner is not yet the only way a check is launched (item 15). It does not show that no paid call of any kind passes the pause on spending, which waits on the first build piece of that decision. Those are added as the work they depend on lands.
+   The suite also shows that the operator's pause on spending stops a paid call as it is about to start, and that the call is made once the pause lifts (yoyodyne-aknuu). Three files named `orderofevents_pause_test.go` show it: the one in `internal/orchestrator` for a run's developer and reviewer; the one in `internal/doccheck` for a round of document checks and the daily documents pass; and the one in `internal/cli` for a single document check, the check of a whole epic, the judgment of whether an item joins an epic, and the reader of incoming messages. The last also shows each of its calls refused while the pause cannot be read.
+   The suite does not yet show that no permit is taken twice, because permits for heavy checks are not yet in the same reservation (item 6). It does not show that no check is launched outside the runner, because the runner is not yet the only way a check is launched (item 15). It does not show a run waiting while the pause cannot be read, because that is not built: the decision says a run refused for the pause waits, but a run that cannot read the pause ends as failed. Those are added as the work they depend on lands.
 
 Guarantee 6 moves by the build pieces of [follow-ups](follow-ups.md) and [fewer lifecycle states](fewer-lifecycle-states.md), in their order.
 
