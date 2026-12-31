@@ -66,6 +66,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -1870,13 +1871,13 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 		// route chose, so a candidate is never reviewed on an account budgeted
 		// at zero: a refused review is not asked for at all, and the adapter
 		// asks again as the process starts.
-		request.AskBudget = p.Config.AskBudget()
-		if refused := p.spendPermission(account.Alias).For(account.Alias); refused != "" {
+		request.AskBudget = p.askBudget()
+		if refused := execution.SpendRefused(p.spendPermission(account.Alias), account.Alias); refused != nil {
 			if gate != nil && gate.Hold != nil {
 				_ = gate.Hold.Close()
 			}
 			result, reviewErr = review.Result{RequestedModel: reviewModel}, runstate.StopError{Class: runstate.StopReviewAccount,
-				Cause: fmt.Errorf("the reviewer was not started on account %q: %w: %s", account.Alias, execution.ErrSpendNotPermitted, refused)}
+				Cause: fmt.Errorf("the reviewer was not started on account %q: %w", account.Alias, refused)}
 			break
 		}
 		result, reviewErr = reviewer.Review(ctx, request)
@@ -2011,6 +2012,9 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 func (w MergeQueueWorker) refusedReview(entry runstate.MergeQueueEntry, result review.Result, reviewErr error, provider domain.Backend, account, model string) string {
 	p := w.Pipeline
 	what := fmt.Sprintf("the merge queue review of %s for run %s", entry.WorkItemID, entry.RunID)
+	if paused := budget.PausedBy(reviewErr); paused != nil {
+		return paused.Error()
+	}
 	if limit, refused := refusedReviewForUsageLimit(result.UsageLimit, reviewErr); refused {
 		_ = recordUsageLimitOn(w.UsageLimits, p.Config.Product.ID, p.clock().Now(), what, &limit, account, model)
 		return "the provider's usage limit was reached"

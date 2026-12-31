@@ -69,10 +69,15 @@ func (c Checker) askContradictions(ctx context.Context, commit string, files []s
 	for _, file := range files {
 		touched[file] = true
 	}
+	before, err := c.askedAt(commit)
+	if err != nil {
+		return nil, err
+	}
 	var recorded []Check
-	asked := 0
+	// What an earlier round paid for at this landing counts against its limit.
+	asked := len(before)
 	for _, document := range documents {
-		if document.Path == "" || !touched[document.Path] {
+		if document.Path == "" || !touched[document.Path] || before[document.ID] {
 			continue
 		}
 		text, unread := c.Git.Show(ctx, commit, document.Path)
@@ -103,6 +108,23 @@ func (c Checker) askContradictions(ctx context.Context, commit string, files []s
 		recorded = append(recorded, check)
 	}
 	return recorded, nil
+}
+
+// askedAt is the documents whose question about contradictions was already put
+// to the model for the landing at commit. A round the operator's pause stopped
+// leaves its landings to the next, which then asks only what is left.
+func (c Checker) askedAt(commit string) (map[string]bool, error) {
+	checks, err := c.Record.List()
+	if err != nil {
+		return nil, err
+	}
+	asked := map[string]bool{}
+	for _, check := range checks {
+		if check.Contradiction != nil && check.Spent && check.Commit == commit {
+			asked[check.DocumentID] = true
+		}
+	}
+	return asked, nil
 }
 
 // askOne asks the question of one landed document, whose text is text or
@@ -148,6 +170,9 @@ func (c Checker) askOne(ctx context.Context, permission budget.Permission, commi
 		return check, nil
 	}
 	reply, err := c.Asker.Ask(ctx, permission, Request{ID: id, System: contradictionPrompt, Prompt: message.String()})
+	if paused := budget.PausedBy(err); paused != nil {
+		return Check{}, *paused
+	}
 	check.At, check.Spent, check.Model, check.CostUSD, check.CostKnown = c.now(), true, reply.Model, reply.CostUSD, reply.CostKnown
 	if err == nil {
 		var found []reportedContradiction

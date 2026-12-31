@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -38,7 +39,9 @@ type Landings interface {
 // with in Kept, so a supervisor that restarts, as it does when it moves onto a
 // new build a minute after a landing, asks the questions about contradictions
 // for every landing since. Where nothing has been kept yet, it starts from
-// where the target branch stands.
+// where the target branch stands. A round the operator's pause stopped leaves
+// the last landing where it was, and the first round after the pause lifts
+// takes every landing since.
 type Watch struct {
 	Git   doccoverage.Git
 	Every time.Duration
@@ -54,14 +57,23 @@ type Watch struct {
 	// and the last landing seen stays where it was, so the first look after the
 	// move takes every landing made during it.
 	Moving runstate.MovingReader
+	// Pause, where wired, is read while a round the operator's pause stopped is
+	// still owed, so that round is made as soon as the pause lifts. What stops a
+	// call is the budget's own question as the call starts, never this.
+	Pause budget.PauseReader
 	// After, where wired, is what else each round does at the commit it was made
 	// at, once the checks have ended or where none could be made.
 	After func(ctx context.Context, head string)
 	Log   func(format string, args ...any)
 
-	held     runstate.MovingHold
-	mu       sync.Mutex
+	held runstate.MovingHold
+	mu   sync.Mutex
+	// seen is the last landing finished with, and tried the commit of the last
+	// round made. They differ while owed says the operator's pause stopped that
+	// round, whose landings the next one takes again.
 	seen     string
+	tried    string
+	owed     bool
 	started  bool
 	looked   time.Time
 	rounded  time.Time
@@ -96,6 +108,7 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 	if first {
 		w.started = true
 		w.seen = w.lastKept()
+		w.tried = w.seen
 	}
 	var landings []string
 	if w.seen != "" && w.seen != head {
@@ -105,10 +118,12 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		}
 	}
 	moved := w.seen != head
-	if !first && !moved && now.Sub(w.rounded) < RoundEvery {
+	lifted := w.owed && !w.Pause.Read().Held
+	if !first && w.tried == head && !lifted && now.Sub(w.rounded) < RoundEvery {
 		return
 	}
-	w.seen, w.rounded = head, now
+	before := w.seen
+	w.seen, w.tried, w.owed, w.rounded = head, head, false, now
 	checker, err := w.Checker()
 	if err != nil {
 		w.log("checks nothing at %s: %v", short(head), err)
@@ -133,6 +148,15 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		if ctx.Err() != nil {
 			return
 		}
+		paused := budget.PausedBy(err) != nil
+		if paused {
+			w.mu.Lock()
+			w.owed = true
+			if before != "" {
+				w.seen = before
+			}
+			w.mu.Unlock()
+		}
 		if err != nil {
 			w.log("stopped the round of checks at %s: %v", short(head), err)
 		} else if len(checks) > 0 {
@@ -140,7 +164,9 @@ func (w *Watch) Look(ctx context.Context, now time.Time) {
 		}
 		// A round made only because an hour passed found the branch where
 		// it was kept, so there is nothing new to keep.
-		if moved {
+		// A round the pause stopped has not finished with its landings, except
+		// where none was kept before it: the next starts from this one.
+		if moved && (!paused || before == "") {
 			w.keep(head)
 		}
 		if w.After != nil {

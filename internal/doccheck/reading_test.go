@@ -722,11 +722,11 @@ func TestNoReadingStartsWhileTheOperatorsPauseIsOn(t *testing.T) {
 	pause := budget.Pause{Held: true, Since: at}
 	var unread error
 	w.pass.Pause = func() (budget.Pause, error) { return pause, unread }
-	if result := w.run(); len(w.readings) != 0 || result.ReadingsLeft != 1 || !strings.Contains(result.ReadingsPaused, "paused all harness activity") {
+	if result := w.run(); len(w.readings) != 0 || result.ReadingsLeft != 1 || result.Paused == nil || !strings.Contains(result.Paused.Error(), "paused all harness activity") {
 		t.Fatalf("result = %+v, asked %d", result, len(w.readings))
 	}
 	pause, unread = budget.Pause{}, errors.New("the pause's file is torn")
-	if result := w.run(); len(w.readings) != 0 || !strings.Contains(result.ReadingsPaused, "torn") {
+	if result := w.run(); len(w.readings) != 0 || result.Paused == nil || !strings.Contains(result.Paused.Error(), "torn") {
 		t.Fatalf("result = %+v, asked %d", result, len(w.readings))
 	}
 	// Placed while a reading is under way, it stops the reading's next call.

@@ -128,16 +128,22 @@ const directorAccount = "default"
 // turn, so a pause placed during a turn stops the turn's next call.
 func directorPaused(home string) func() (string, error) {
 	return func() (string, error) {
+		pause, err := directorPause(home)()
+		if err != nil || !pause.Held {
+			return "", err
+		}
+		return budget.PausedError{Pause: pause}.Error(), nil
+	}
+}
+
+// directorPause reads that pause as the budget asks for it.
+func directorPause(home string) budget.PauseReader {
+	return func() (budget.Pause, error) {
 		store, err := runstate.NewOperatorHoldStore(home)
 		if err != nil {
-			return "", err
+			return budget.Pause{}, err
 		}
-		hold, held, err := store.Held()
-		if err != nil || !held {
-			return "", err
-		}
-		permit := budget.AskFor(nil)(directorAccount)
-		return permit.Attempt(budget.Pause{Held: true, Since: hold.HeldAt.In(time.Local)}).Stop, nil
+		return runstate.PauseOf(store)()
 	}
 }
 
@@ -230,7 +236,7 @@ func directorSpeak(home string) director.Speak {
 			AccountAlias:     directorAccount,
 			// No account budget is configured for the director, so the budget
 			// is asked with none; it still refuses a call it was not asked about.
-			AskBudget: budget.AskFor(nil),
+			AskBudget: budget.AskFor(nil, directorPause(home)),
 			EventSink: func(execution.Event) error { return nil },
 		})
 		spoken := director.Spoken{Text: result.FinalText, ProviderTools: watched.tools,
@@ -248,6 +254,11 @@ func directorSpeak(home string) director.Speak {
 				resets = "it resets at " + limit.ResetsAt.In(time.Local).Format("2006-01-02 15:04 MST")
 			}
 			return spoken, fmt.Errorf("the provider account is out of usage (%s), so the AI director was not answered; %s", limit.Kind, resets)
+		}
+		if paused := budget.PausedBy(err); paused != nil {
+			// The pause came on after the turn read it: the turn is not started,
+			// and its events are kept for the next.
+			return spoken, fmt.Errorf("%w: %w", director.ErrPaused, *paused)
 		}
 		if err == nil && result.IsError {
 			err = errors.New("the session ended in an error: " + oneline.Fold(result.DescribeFailure(), 300))

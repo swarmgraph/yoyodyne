@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/home"
@@ -116,6 +117,9 @@ type Check struct {
 	// check is never written to the record at all.
 	failed bool
 	limit  *UsageLimitClosed
+	// paused says the call was refused for the operator's pause, and such a
+	// check is never written either.
+	paused *budget.PausedError
 	// TooLargeEvenInParts says a round's later check (latercheck.go) found
 	// neither the change from the document's starting point nor the covered
 	// files whole fit in MaxCallsPerLaterCheck calls, so the document should

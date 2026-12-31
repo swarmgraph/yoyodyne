@@ -52,8 +52,13 @@ This guide is for someone choosing what the factory works on, by pausing it, by 
 
 It is one durable switch over the whole machine rather than one item. Every
 provider-call boundary reads it before it spends — a developer attempt, each
-reissue of one after a refusal, a reviewer invocation, a conversation turn — so
-a pause placed while a developer is working reaches that run at its next
+reissue of one after a refusal, a reviewer invocation, a conversation turn, a
+check of a document, the check of a whole epic — and it is read once more as
+each call's process is about to start, so no call begins after the pause is on.
+A pause whose record cannot be read counts as one that is on, and the call it
+stops says so. What it stops has not failed and is made once you resume; for
+the document checks, see [below](#document-checks-while-paused).
+So a pause placed while a developer is working reaches that run at its next
 attempt rather than only reaching the runs that had not started. The flag lives
 at the state root rather than under a product, because what makes you pause is
 an account or an afternoon rather than any one project — so it stops every
@@ -144,6 +149,24 @@ beside the absence — `intake-release.json` under the product, naming the hold 
 lifted, when, and by whom: this command, the conversation and its turn, or the
 harness and what moved it — because the channel owes you who ended a hold it
 announced: [the release is said once, by whom](reporting/slack-messages-that-need-you.md#a-finding-that-needs-your-hand).
+
+### Document checks while paused
+
+While the pause stands, no paid [document check](documents/keeping-documents-true.md),
+question about a contradiction, reading of what is built or writing turn starts,
+and a pause placed partway through a round or a daily pass stops its next call.
+
+A check the pause stopped is not made and is never recorded as passed. The round
+stops there, and its line, which `yoyo status` and `yoyo document due` read, counts
+the documents it left for the pause and says why. The first round after you
+resume, within about 30 seconds, takes the landings it had not finished with and
+every document still behind the code. A question already answered for one of
+those landings is not paid for again.
+
+A daily pass stopped partway is still owed that day. It is made again as soon as
+the pause lifts, with the checks, writing turns and readings the day had left,
+and a restart does not forget it. `yoyo document check` and
+`yoyo document update` refuse while the pause stands, and record nothing.
 
 ## Working only on the epics you name
 

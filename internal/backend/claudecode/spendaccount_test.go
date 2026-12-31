@@ -23,7 +23,7 @@ func TestAnInvocationCarriesItsSpendingPermissionAndNamesItsAccount(t *testing.T
 	var asked []string
 	ask := func(account string) budget.Permission {
 		asked = append(asked, account)
-		return budget.AskFor(nil)(account)
+		return budget.AskFor(nil, nil)(account)
 	}
 	runner := &fakeRunner{results: []execution.ProcessResult{{Status: execution.ProcessSucceeded, Stdout: `{"type":"result","subtype":"success","session_id":"session-1","is_error":false,"result":"done","total_cost_usd":0.5,"terminal_reason":"end_turn"}` + "\n"}}}
 	var events []execution.Event

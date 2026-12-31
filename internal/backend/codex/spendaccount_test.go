@@ -22,7 +22,7 @@ func TestAnInvocationCarriesItsSpendingPermissionAndNamesItsAccount(t *testing.T
 	var asked []string
 	ask := func(account string) budget.Permission {
 		asked = append(asked, account)
-		return budget.AskFor(nil)(account)
+		return budget.AskFor(nil, nil)(account)
 	}
 	runner := &fakeRunner{results: []execution.ProcessResult{{Status: execution.ProcessSucceeded, Stdout: lines(
 		`{"id":"0","msg":{"type":"session_configured","session_id":"session-1","model":"gpt-6.1-sol"}}`,

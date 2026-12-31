@@ -76,14 +76,21 @@ func marked(answer func(context.Context, documentMap, []string, bool, io.Writer,
 	}
 }
 
-// readingPause reads the operator's pause for the daily pass's readings of what
-// is built.
-func readingPause(holds *runstate.OperatorHoldStore) func() (budget.Pause, error) {
-	return func() (budget.Pause, error) {
-		if holds == nil {
-			return budget.Pause{}, nil
-		}
-		hold, held, err := holds.Held()
-		return budget.Pause{Held: held, Since: hold.HeldAt}, err
+// operatorPause is the operator's pause as the product's residents read it. A
+// store that cannot be opened is a pause that cannot be read.
+func (p *product) operatorPause() budget.PauseReader {
+	holds, err := runstate.NewOperatorHoldStore(p.stateRoot)
+	if err != nil {
+		return func() (budget.Pause, error) { return budget.Pause{}, err }
 	}
+	return operatorPause(holds)
+}
+
+// operatorPause reads the operator's pause from the store every provider call
+// asks through; nil holds are no pause to read.
+func operatorPause(holds *runstate.OperatorHoldStore) budget.PauseReader {
+	if holds == nil {
+		return nil
+	}
+	return runstate.PauseOf(holds)
 }

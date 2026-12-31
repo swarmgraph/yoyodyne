@@ -935,6 +935,11 @@ func (j Joiner) send(ctx context.Context, start maystart.Start, id, system, aske
 			sequence = max(sequence, event.Sequence)
 			return j.Log.AppendEvent(event)
 		}})
+	if paused := budget.PausedBy(err); paused != nil {
+		// The pause came on after it was read above: nothing was sent, so the
+		// judgment stays owed.
+		return "", errors.Join(errPaused, write(execution.EventReviewCompleted, ending{Refused: paused.Error()}))
+	}
 	if why, failed := noAnswer(ctx, result, err); why != "" {
 		return "", errors.Join(errors.New(why), write(execution.EventReviewCompleted, ending{Refused: why, Failed: failed}))
 	}

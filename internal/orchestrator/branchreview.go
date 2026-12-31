@@ -76,6 +76,9 @@ type BranchReviewRecorder interface {
 // BranchReviewer runs one independent review of what a branch accumulated over
 // a base commit.
 type BranchReviewer struct {
+	// Holds is the operator's pause, read as the review's provider call is about
+	// to start. Nil is no pause to read.
+	Holds OperatorHolds
 	// ReferenceFinder takes one listing of the tracker and gives back what
 	// finds the work items a report's message names as it is collected
 	// (internal/workref), so a short id the role wrote is shown as the item it
@@ -348,7 +351,7 @@ func (b BranchReviewer) conduct(ctx context.Context, in conducted) (BranchReview
 		AccountAlias:     account.Alias,
 		AccountConfigDir: account.Directory,
 		// And only on the budget's leave for that account, asked last.
-		AskBudget: b.Config.AskBudget(),
+		AskBudget: b.Config.AskBudget(runstate.PauseOf(b.Holds)),
 	})
 	outcome.SessionID = result.SessionID
 	outcome.Model = result.RequestedModel

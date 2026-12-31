@@ -113,7 +113,7 @@ func conformanceBackend(t *testing.T) Backend {
 
 // conformanceBudget is the budget every opt-in call asks: no account of a test's
 // is budgeted, so it permits each one.
-var conformanceBudget = budget.AskFor(nil)
+var conformanceBudget = budget.AskFor(nil, nil)
 
 // The live checks the maintenance pass runs (sandboxchecks.go), run by hand
 // against the installed CLI. Nothing depends on anybody doing this: the harness

@@ -21,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 const (
@@ -46,7 +47,9 @@ const (
 // and with the calls left the documents recorded earlier as too large to
 // check (checkLater), and returns every line it recorded. A round that finishes adds one more line
 // saying what it checked and left over (roundline.go); one that fails or is
-// ended by ctx adds none, and the next round takes its documents.
+// ended by ctx adds none, and the next round takes its documents. A round the
+// operator's pause stopped adds its line, saying so, and returns the
+// budget.PausedError.
 func (c Checker) CheckRound(ctx context.Context, head string, landings []string) ([]Check, error) {
 	documents, _, err := c.Documents()
 	if err != nil {
@@ -62,6 +65,10 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 		week = &read
 	}
 	var recorded []Check
+	// paused is the operator's pause refusing one of the round's calls as it was
+	// about to start. The round makes no call after it, counts what it left, and
+	// returns the refusal, so the watch keeps the landings for the next round.
+	var paused *budget.PausedError
 	changed := map[string]bool{}
 	for _, landing := range landings {
 		files, err := c.Git.ChangedFiles(ctx, landing)
@@ -71,8 +78,14 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 		for _, file := range files {
 			changed[file] = true
 		}
+		if paused != nil {
+			continue
+		}
 		asked, err := c.askContradictions(ctx, landing, files, documents, may, week)
 		recorded = append(recorded, asked...)
+		if paused = budget.PausedBy(err); paused != nil {
+			continue
+		}
 		if err != nil {
 			return recorded, err
 		}
@@ -88,6 +101,10 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 	// and records it, or counts it as left over and why.
 	each := func(document doccoverage.Document, run func(permit func(int) (budget.Permission, bool)) (Check, int, bool, error)) error {
 		round.Behind++
+		if paused != nil {
+			left[LeftPaused]++
+			return nil
+		}
 		if calls >= MaxChecksPerRound {
 			left[LeftRoundLimit]++
 			return nil
@@ -105,6 +122,10 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			return decision.Permission, decision.Permission.Granted()
 		}
 		check, made, noRoom, err := run(permit)
+		if paused = budget.PausedBy(err); paused != nil {
+			left[LeftPaused]++
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -170,9 +191,15 @@ func (c Checker) CheckRound(ctx context.Context, head string, landings []string)
 			round.LeftOver = append(round.LeftOver, LeftOver{Reason: reason, Documents: left[reason]})
 		}
 	}
+	if paused != nil {
+		round.Paused = oneline.Fold(paused.Error(), maxPassStartReason)
+	}
 	round.At = c.now()
 	if err := c.Record.AppendRound(round); err != nil {
 		return recorded, fmt.Errorf("record the round of checks at %s: %w", short(head), err)
+	}
+	if paused != nil {
+		return recorded, *paused
 	}
 	return recorded, nil
 }

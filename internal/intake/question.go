@@ -41,6 +41,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/intakerules"
@@ -398,6 +399,9 @@ func (p *readerPass) rereadQuestions(ctx context.Context) error {
 		p.result.Starts++
 		reply, err := p.reader.Launch(ctx, ReaderCall{Reading: reading, Query: p.name, Reader: p.query.Reader,
 			System: ReaderInstructions, Prompt: ReaderPrompt(p.rules, *message)})
+		if budget.PausedBy(err) != nil {
+			return p.notStarted(*message, reading)
+		}
 		if err != nil {
 			// Read again on a later pass, once the provider serves.
 			return nil

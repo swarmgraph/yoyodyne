@@ -17,10 +17,13 @@
 // the permission it returns names that account: the one function that starts a
 // process (execution.OSProcessRunner.Run) refuses a call whose permission was
 // refused or was asked for another account, so an account replaced after the
-// decision is never charged on the strength of it.
+// decision is never charged on the strength of it. The same question reads the
+// operator's pause, so no caller can leave it out: a call asked for while the
+// pause stands, or while it cannot be read, is refused.
 package budget
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -61,9 +64,52 @@ type Limits struct {
 // Pause is the operator's pause as read when a decision is asked for. A pause
 // stops new work and new attempts; it never ends an attempt already running,
 // because nothing here is asked again once a provider process has started.
+//
+// Unread is why the pause could not be read, nil where it was. A pause nobody
+// can read is taken as one that stands.
 type Pause struct {
-	Held  bool
-	Since time.Time
+	Held   bool
+	Since  time.Time
+	Unread error
+}
+
+// PauseReader reads the operator's pause as it stands now. Nil is a harness
+// with no pause to read, which nothing can pause.
+type PauseReader func() (Pause, error)
+
+// Read is the pause now, with one that cannot be read answered as standing.
+func (r PauseReader) Read() Pause {
+	if r == nil {
+		return Pause{}
+	}
+	pause, err := r()
+	if err != nil {
+		return Pause{Held: true, Unread: err}
+	}
+	return pause
+}
+
+// PausedError is a provider call refused because the operator's pause stands or
+// could not be read. The call was never started, so it has not failed: it is no
+// answer, uses up no attempt or allowance, and is owed once the pause lifts.
+type PausedError struct{ Pause Pause }
+
+func (e PausedError) Error() string {
+	if e.Pause.Unread != nil {
+		return "whether the operator has paused all harness activity could not be read, so no provider call is started: " + e.Pause.Unread.Error()
+	}
+	return "the operator paused all harness activity" + pausedSince(e.Pause.Since) + ", so no provider call is started until `yoyo resume` lifts it"
+}
+
+func (e PausedError) Unwrap() error { return e.Pause.Unread }
+
+// PausedBy is the refusal for the pause err carries, nil where it carries none.
+func PausedBy(err error) *PausedError {
+	var paused PausedError
+	if errors.As(err, &paused) {
+		return &paused
+	}
+	return nil
 }
 
 // Account is the provider account a call will be charged to, named by its
@@ -125,6 +171,8 @@ type Permission struct {
 	asked   bool
 	account string
 	refusal string
+	// paused is set where the pause is why it was refused.
+	paused *PausedError
 }
 
 // Granted says whether this permission came from a decision that allowed the
@@ -146,6 +194,10 @@ func (p Permission) Account() string { return p.account }
 
 // Refusal is why the decision did not allow the call, and empty where it did.
 func (p Permission) Refusal() string { return p.refusal }
+
+// Paused is the refusal where the operator's pause is why the decision did not
+// allow the call, and nil for every other answer.
+func (p Permission) Paused() *PausedError { return p.paused }
 
 // For says why this permission does not allow a call charged to the named
 // account, and is empty where it does: a permission refused, or one asked for
@@ -170,16 +222,18 @@ func (p Permission) For(account string) string {
 // fallback has changed it. An Ask always answers through Decide.
 type Ask func(account string) Permission
 
-// AskFor is the Ask for a set of account budgets: budgets says what the
-// configuration budgets an account at, by alias, and nil budgets no account.
-func AskFor(budgets func(alias string) Account) Ask {
+// AskFor is the Ask for a set of account budgets and the operator's pause:
+// budgets says what the configuration budgets an account at, by alias, and nil
+// budgets no account; pause is read each time the question is asked, and nil
+// reads none.
+func AskFor(budgets func(alias string) Account, pause PauseReader) Ask {
 	return func(account string) Permission {
 		limit := Account{Alias: account}
 		if budgets != nil {
 			limit = budgets(account)
 			limit.Alias = account
 		}
-		return Decide(Spent{}, Limits{Account: limit}).Permission
+		return Decide(Spent{}, Limits{Account: limit, Pause: pause.Read()}).Permission
 	}
 }
 
@@ -207,6 +261,9 @@ func Decide(spent Spent, limits Limits) Decision {
 	permission := Permission{asked: true, account: limits.Account.Alias}
 	if stop := decide(spent, limits); stop != "" {
 		permission.refusal = stop
+		if limits.Pause.Held {
+			permission.paused = &PausedError{Pause: limits.Pause}
+		}
 		return Decision{Permission: permission, Stop: stop}
 	}
 	permission.granted, permission.closing = true, spent.ToolLimit != ""
@@ -217,7 +274,7 @@ func Decide(spent Spent, limits Limits) Decision {
 // decide is why one more turn may not be taken, and empty where it may.
 func decide(spent Spent, limits Limits) string {
 	if limits.Pause.Held {
-		return "the operator paused all harness activity" + pausedSince(limits.Pause.Since) + ", so no provider call is started until `yoyo resume` lifts it"
+		return PausedError{Pause: limits.Pause}.Error()
 	}
 	if account := limits.Account; account.Budgeted && account.WeeklyUSD <= 0 {
 		return fmt.Sprintf("account %q is budgeted at $0 a week, which stands it down, so nothing new may be charged to it", account.Alias)

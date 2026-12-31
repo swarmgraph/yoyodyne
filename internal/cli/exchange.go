@@ -311,7 +311,7 @@ func (v exchangeVoice) Answer(ctx context.Context, question exchange.Question) (
 		AccountConfigDir: account.Directory,
 		// The adapter asks the budget, with the account the request carries as
 		// its process starts, whether this call may be charged to it.
-		AskBudget: v.config.AskBudget(),
+		AskBudget: v.config.AskBudget(runstate.PauseOf(v.holds)),
 	}, v.failoverPolicy(question, name, choice.Endpoint, providers))
 	// A round the alternate provider answered belongs to that provider and account,
 	// so the next round resumes nothing of the configured provider's with it.

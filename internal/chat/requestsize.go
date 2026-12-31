@@ -43,6 +43,7 @@ func (b requestBounded) Run(ctx context.Context, request backend.RunRequest) (re
 	}
 	s.sentRequest = &request
 	result, err = b.provider.Run(ctx, request)
+	err = pausedAttempt(err)
 	if !requestRejectedForSize(result, err) || s.requestSizeRetried {
 		return result, err
 	}
@@ -89,7 +90,8 @@ func (b requestBounded) Run(ctx context.Context, request backend.RunRequest) (re
 	s.stream.interrupted()
 	s.requestSizeRetried = true
 	s.sentRequest = &request
-	return b.provider.Run(ctx, request)
+	result, err = b.provider.Run(ctx, request)
+	return result, pausedAttempt(err)
 }
 
 // fitRequest measures what this adapter will send, with five percent reserved

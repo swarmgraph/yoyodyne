@@ -773,13 +773,13 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		HandsBackBlockCalls: handsBack,
 	}
 	if request.AskBudget != nil {
-		if refused := request.AskBudget(request.AccountAlias).For(request.AccountAlias); refused != "" {
+		if refused := execution.SpendRefused(request.AskBudget(request.AccountAlias), request.AccountAlias); refused != nil {
 			// Nothing was started, so the hold the launch gate was handed is
 			// given back here rather than left to read as a review still running.
 			if request.LaunchGate != nil && request.LaunchGate.Hold != nil {
 				_ = request.LaunchGate.Hold.Close()
 			}
-			return Result{RequestedModel: r.Model, LastSequence: lastSequence}, runstate.StopError{Class: runstate.StopReviewAccount, Cause: fmt.Errorf("the reviewer was not started on account %q: %w: %s", request.AccountAlias, execution.ErrSpendNotPermitted, refused)}
+			return Result{RequestedModel: r.Model, LastSequence: lastSequence}, runstate.StopError{Class: runstate.StopReviewAccount, Cause: fmt.Errorf("the reviewer was not started on account %q: %w", request.AccountAlias, refused)}
 		}
 	}
 	providerResult, err := provider.Run(ctx, invocation)

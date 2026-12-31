@@ -61,6 +61,21 @@ var ErrProcessNotStarted = errors.New("the process was never started")
 // that could not start a process, and waiting would not change it.
 var ErrSpendNotPermitted = errors.New("the budget does not permit this provider call")
 
+// SpendRefused is why permission does not allow a call charged to account, and
+// nil where it does. It matches ErrSpendNotPermitted, and carries the
+// budget.PausedError where the operator's pause is the reason, which a caller
+// waits out rather than taking as a failure.
+func SpendRefused(permission budget.Permission, account string) error {
+	why := permission.For(account)
+	if why == "" {
+		return nil
+	}
+	if paused := permission.Paused(); paused != nil {
+		return fmt.Errorf("%w: %w", ErrSpendNotPermitted, *paused)
+	}
+	return fmt.Errorf("%w: %s", ErrSpendNotPermitted, why)
+}
+
 type Stream string
 
 const (
@@ -358,8 +373,8 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 	// started, so a call whose account was replaced after it asked is refused
 	// rather than charged to an account nobody checked.
 	if command.Permission.Asked() || command.providerCall() {
-		if why := command.Permission.For(command.Account); why != "" {
-			return ProcessResult{ExitCode: -1}, fmt.Errorf("%w: %s", ErrSpendNotPermitted, why)
+		if refused := SpendRefused(command.Permission, command.Account); refused != nil {
+			return ProcessResult{ExitCode: -1}, refused
 		}
 	}
 	clock := r.Clock

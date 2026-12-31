@@ -22,6 +22,7 @@ import (
 	"sync"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -248,6 +249,11 @@ func ReportsBlockCalls(observer ToolUseObserver) (BlockCallObserver, bool) {
 // is handed the failure instead of it being joined on.
 func (m Metered) Run(ctx context.Context, request backend.RunRequest) (backend.RunResult, error) {
 	result, err := m.Provider.Run(ctx, request)
+	if budget.PausedBy(err) != nil {
+		// The operator's pause kept the call from starting, so there is no
+		// spend to record, not even an unknown one.
+		return result, err
+	}
 	if m.ToolUse != nil {
 		attribution := m.Attribution
 		if attribution.Backend == "" {

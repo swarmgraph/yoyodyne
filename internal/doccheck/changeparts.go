@@ -230,6 +230,9 @@ func askChange(ctx context.Context, asker Asker, id, system string, parts []docu
 		result.Model = got.Model
 		result.CostUSD += got.CostUSD
 		result.CostKnown = result.CostKnown && got.CostKnown
+		if result.Paused = got.Paused; result.Paused != nil {
+			return result
+		}
 		switch {
 		case got.Answer == doccoverage.AnswerUntrue:
 			// One untrue call settles the document; the rest is not paid for.
