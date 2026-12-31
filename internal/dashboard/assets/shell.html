@@ -44,7 +44,7 @@
     <section id="yours" class="panel yours" data-state="loading" aria-labelledby="yours-heading">
       <div class="panel-head">
         <h2 id="yours-heading"><span class="heading-name">Waiting on you</span><span id="yours-heading-count" class="heading-count"></span></h2>
-        <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
+        <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve and Decline buttons, or Answer it for a question, and Ask about it first</p>
       </div>
       <div class="section-loading"><p class="reading-line"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="yours-problem" class="problem"></p><p id="yours-remedy" class="remedy"></p></div>
@@ -418,11 +418,12 @@
         <div class="section-empty"><p id="decide-empty" class="empty"></p></div>
         <div class="section-ready">
           <p id="decide-session" class="decide-session"></p>
+          <p id="decide-moved" class="decide-outcome decide-refused" role="status" hidden></p>
           <dl id="decide-fields" class="card-fields"></dl>
           <div id="decide-actions" class="decide-actions"></div>
-          <p id="decide-outcome" class="decide-outcome" role="status" tabindex="-1" hidden></p>
           <p id="decide-switch" class="decide-switch" hidden><button type="button" id="decide-switch-token">Use a different token</button></p>
         </div>
+        <p id="decide-outcome" class="decide-outcome" role="status" tabindex="-1" hidden></p>
       </div>
     </div>
   </div>

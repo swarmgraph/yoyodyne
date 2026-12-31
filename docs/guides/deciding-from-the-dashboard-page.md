@@ -25,7 +25,7 @@ approved:
 ---
 Part of: overview > dashboard
 
-This guide is for an operator who wants to approve, decline, or ask about something on the dashboard rather than at the command line. It answers which decisions the page puts to you, what each button does and how it is recorded, how a document is decided only as you saw it, how to set up a token of your own, which grant each decision needs, and what the page refuses. What the rest of the main page shows is in [reading the dashboard page](reading-the-dashboard-page.md), and starting the dashboard is in [running the dashboard](running-the-dashboard.md).
+This guide is for an operator who wants to approve, decline, answer, or ask about something on the dashboard rather than at the command line. It answers which decisions the page puts to you, what each button does and how it is recorded, how a document is decided only as you saw it, how to set up a token of your own, which grant each decision needs, and what the page refuses. What the rest of the main page shows is in [reading the dashboard page](reading-the-dashboard-page.md), and starting the dashboard is in [running the dashboard](running-the-dashboard.md).
 
 ## What the page puts to you
 
@@ -52,10 +52,9 @@ are three kinds:
   decided by `yoyo amendment approve` and `decline`, and where its owner
   argued it on a recurring pass the page shows what the owner recommended.
 - **A question a role stopped to ask you**, a `concern` on the line. It is
-  answered in the role's conversation rather than approved or declined, so the
-  pop-up offers no **Approve** or **Decline** for it: it shows the concern
-  whole, with **How to answer** giving the command, and **Ask first** still
-  sends the role a question.
+  answered rather than approved or declined, so the pop-up offers the answers
+  the role listed and a box for your own words
+  ([answering a question](#answering-a-question)).
 
 Where one of the product's documents waits for you, the entry's reason names
 the document — "a change to the operating rules that the Lead Product Manager
@@ -90,7 +89,7 @@ That button opens a pop-up headed by what sort of decision it is, with
 whole under it: what it is, then [what changes, its before and after, what
 approving and declining lead to, and why it is
 yours](what-waits-on-you.md#what-each-decision-says), then the document or the
-work, the change, the whole document, or the whole concern, why, why it waits
+work, the change, or the whole document, why, why it waits
 on you where the proposal says, what the owning role recommended where it
 argued about a proposed change, who raised it, the authority it is decided
 under, and its id. **Previous** and **Next** move between them. Each of these
@@ -120,8 +119,64 @@ decision opened meanwhile has working buttons of its own. Opening the first one
 again still shows it being sent, or says how a press the window had left came
 out.
 
-What came of each press is said under the buttons, in the verb's own words,
-and a decision carried out leaves the list at once.
+What came of each press is said at the foot of the window, in the verb's own
+words, and says whether it was recorded. A decision carried out leaves the list
+at once. The line stays when the page reads again, and beside the words saying
+that nothing else waits after the last decision, until you close the window or
+take another act.
+
+## What you type is kept
+
+A reason, a question or an answer you have begun is kept in this browser, for
+that decision alone, whether it is about a document, a proposed change or a
+role's question. It is still there after a press that failed, after the page
+reads again, after you close the window, and after a reload, and the box it was
+in opens again. It goes once what you sent was taken, or once the decision no
+longer waits.
+
+The page reads what waits on you every ten seconds, and never closes the window
+or moves you in it. Two things it says while a decision is open:
+
+- **The text changed.** The new text takes the place of the old, what you wrote
+  stays, and nothing is sent until you press again.
+- **It no longer waits**, because it was decided or answered somewhere else, or
+  withdrawn. It stays open with its buttons off, and what you wrote stays until
+  you leave it. Nothing was sent.
+
+## Answering a question
+
+**Answer it** on a question's entry in Waiting on you opens the window on it,
+and so does the button that opens the window on the list. The window shows the
+question, the role that asks it, what it is about, the work item it names where
+it names one, since when it has waited, what your answer lets go ahead, and why
+it asks. Under them:
+
+- **Your answer** lists the answers the role offered. Choose one.
+- **Your own words** is always there. Writing in it chooses *In my own words*.
+  A number typed alone that matches an offered answer chooses that answer, as it
+  does at the command line.
+- A line under the box says what will be sent, such as `This sends answer 2:
+  “Leave it out of scope”.` Read it before you press.
+- **Send this answer** sends it, with one press. Pressed with nothing chosen or
+  written, it says so and sends nothing.
+- **Ask first** asks the role about the question, and leaves the question open.
+
+The role is given your answer as your own words, by the same code and with the
+same record as `yoyo chat --message "answer c3.1 …"`, which also records that it
+was given on the dashboard. An answer starts no turn: the role is told at its
+next turn, and nothing changes until then. The window says what you answered and
+that this is what happens next. The question stays in view until you move on or
+close the window, and is gone the next time you open it.
+
+An answer is refused, with nothing sent, where the question was already
+answered, where it reads differently from what the page showed, or where the
+role's conversation is taking a turn: send it again once the turn has ended. It
+never reaches the role twice.
+
+Where your token may not answer, the window shows the question and its choices
+with what is needed: your own dashboard token, held by a person granted
+`own-intent`. It shows no button that would be refused. On a document's own page
+a question can be asked about, and is answered from the main page.
 
 A document's own page takes the same decisions, by the same rules, from
 [its list of what waits on you](reading-a-document-page.md#what-waits-on-you).
@@ -137,8 +192,8 @@ says that it is not known whether it was taken, and what it knows of why. It
 says that nothing was done only where the dashboard gave a refusal with its
 reason. What you wrote stays in its box either way.
 
-- **After a decision**, the page reads the list of what waits on you again. A
-  decision that was recorded leaves the list. One still there can be taken
+- **After a decision or an answer**, the page reads the list of what waits on
+  you again. One that was recorded leaves the list. One still there can be taken
   again, because a decision already taken is refused.
 - **After a question**, look in the conversation it was put to before you send
   it again. The page names the command that shows it: `yoyo chat` for the Lead
@@ -165,14 +220,18 @@ finished. A document whose conversation is taking a turn right now is refused
 with the reason, saying to decide again once the turn has ended, rather than
 holding the page for minutes.
 
-## A document is decided only as the page showed it
+## A decision is taken only as the page showed it
+
+Every decision and answer carries a digest of the text shown, and is refused
+where what waits now reads differently.
 
 A document's number, such as `document-1.1`, is unique only among the documents
 one conversation holds, so the number alone could name a document you never saw.
 A new conversation started with `--new` takes over the documents still waiting,
 each under the number and the conversation it was written in, so a decision
 sent from a page that showed one before the change still reaches it. **Approve** and **Decline** on a document send the conversation it was shown
-from and a digest of the text shown, beside its number. When a poll finds a
+from and the digest, beside its number. A question's number is the same kind, so
+an answer sends both too. When a poll finds a
 different document waiting under the same number, from a new conversation or
 with other text, the pop-up is redrawn with what now waits, so what you press is
 what you read. And an act sent from a view that was already out of date is
@@ -267,9 +326,12 @@ policy, reflects nothing of the request, and does nothing:
   on a proposed change the line gives to its owning role, as not waiting on you;
 - a judgment of evidence the document no longer names, of a passage whose words
   changed since the page showed them, or without your own words;
-- an act on a document no longer waiting under the conversation it was shown
-  from, or whose text changed since the page showed it, or sent without the conversation and the digest it
-  was shown with;
+- an act on a document or a question no longer waiting under the conversation it
+  was shown from, or an act on anything whose text changed since the page showed
+  it, or sent without the digest, and the conversation where there is one, that
+  it was shown with;
+- an empty answer, an answer to anything but a question, or an approve or
+  decline of a question;
 - an act of a kind, a verdict, or a field the page does not take, or sent as
   anything but JSON;
 - an act sent to any other path, or with any method but `POST` to

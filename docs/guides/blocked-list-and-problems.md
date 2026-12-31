@@ -331,5 +331,5 @@ no step carries `no_step: true`. The dashboard draws the same groups from the
 same answer, but leaves each entry with `on_item_row` to that item's row and
 card, and on an entry of your group that the decisions window decides
 it puts that window's controls: **Approve**, **Decline**, and **Ask about it
-first**, each opening the window on that decision at that step, or only **Ask
-about it first** for a question a role asked you.
+first**, or, for a question a role asked you, **Answer it** and **Ask about it
+first**. Each opens the window on that decision at that step.

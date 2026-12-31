@@ -134,6 +134,8 @@ var starts = map[string]launch{
 	"internal/director/watch.go Watch.Stop Wake":                                                        because(aiDirector),
 	"internal/director/watch.go Watch.Stop Wake (2)":                                                    because(aiDirector),
 	"internal/cli/directordashboard.go directorDashboard Serve":                                         because("serves the one dashboard's pages, read from each factory's own status command; it starts no session"),
+	"internal/cli/dashboardacts.go answerInConversation conversation open":                              because("the operator's own answer, recorded in the conversation that asked; it takes no turn, and the role is told at its next one"),
+	"internal/cli/dashboardacts.go answerInConversation prepareChat":                                    because("the operator's own answer, recorded in the conversation that asked; it takes no turn, and the role is told at its next one"),
 	"internal/cli/dashboardacts.go decideInConversation conversation open":                              because("the operator's own decision, recorded in the conversation it is about; a document it publishes asks as a document"),
 	"internal/cli/dashboardacts.go decideInConversation prepareChat":                                    because("the operator's own decision, recorded in the conversation it is about; a document it publishes asks as a document"),
 	"internal/cli/documentoffers.go conversationOffers.Offer conversation open":                         because("opens a conversation with no turn to run its document step; a document it publishes asks as a document"),

@@ -92,7 +92,9 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Line at the foot naming the front page's empty sections; present notes sit in a panel | `empty-sections` |
 | Reading mark; error and what to do | `reading-line`, `pulse`; `problem`, `remedy` |
 | Notice, above what it affects | `summary-stopped`, `banner`, `stale`, `degraded` |
-| Outcome of an act, under its buttons, on a document's page too | `decide-outcome`, `decide-refused` |
+| Outcome of an act, under its buttons, on a document's page too. In the decisions window it stands below the window's states, so it stays beside the words saying nothing else waits; what became of a decision while it was open is said the same way, above it | `decide-outcome`, `decide-refused` |
+| Answers a role's question offers, one to choose, each a whole line to press. A button acts at once and a filter menu ticks several, and here one is chosen and read again before it is sent | `decide-choices`, `decide-choice` |
+| What will be sent, in one grey line above the button that sends it. An outcome says what was done, and this says what has not been | `decide-sends` |
 | Floating notice: the text changed while being read | `reading-notice` |
 | State word | `state-word` and its `tone-` name |
 | Card, in one column; only epics sit side by side | `cards`, `card`, `held`, `epic-card`, `document-entry` |

@@ -201,6 +201,17 @@ what it found:
   done, with what was written kept and the list read again. The three answers
   are in `lost-answers.js`, which `tests/document-page.spec.js` holds a message
   about a passage and the list of what waits on you to as well.
+- `tests/questions.spec.js`: in both windows, a role's question answered in the
+  decisions window by a choice, in his own words, and by a number typed alone,
+  with the role's conversation read for the answer; one answered elsewhere, a
+  failed send, a reload, a double press, a new reading, and a question reworded
+  while it is open; the shared token and a person without the grant; the
+  keyboard alone. Each of these starts the `questions` sample for itself, whose
+  questions wait in a real conversation in a temporary folder
+  (`internal/dashboard/fixtureserver/questions_test.go`). That sample is part of
+  the server package's test binary, which the setup builds beside the server. On the `documents-waiting`
+  sample it checks the line left by the last document approved and the last
+  proposed change declined, and the words kept for each.
 - `tests/front-page-items.spec.js`: in both windows, the work items in their place
   on the main page: the sections they replaced are gone and the old address and
   links lead to them; the line above them with no developer working, the slots

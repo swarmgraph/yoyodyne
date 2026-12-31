@@ -44,7 +44,7 @@ approved:
 
 Part of: overview > dashboard
 
-This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, where the page's words come from, what the pop-ups it opens for the month of spend, a work item, and what is waiting and on whom show, how you approve, decline or ask from the page and with whose token, what a program manager's report card shows, and what the dashboard will and will not do. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md).
+This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, where the page's words come from, what the pop-ups it opens for the month of spend, a work item, and what is waiting and on whom show, how you approve, decline, answer or ask from the page and with whose token, what a program manager's report card shows, and what the dashboard will and will not do. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md).
 
 ## What the page presents
 
@@ -124,7 +124,8 @@ With every epic ended the section is named in the line at the foot.
    whole and open when the page loads, its count in the section's heading.
    Each entry shows the command or the answers it takes, and an entry that is
    a decision the page can take carries **Approve**, **Decline**, and **Ask
-   about it first**, each opening [the decisions window](#deciding-from-the-page)
+   about it first**, or **Answer it** in place of the first two on a role's
+   question, each opening [the decisions window](#deciding-from-the-page)
    at that decision. Where any decision waits, or the record of them could not
    be read, one button — *Read each decision whole and decide, one at a time* —
    opens the window on the first. With nothing waiting on the operator the
@@ -538,7 +539,7 @@ decided from [a pop-up of its own](#deciding-from-the-page); every other entry h
 
 ## Deciding from the page
 
-What waits on your own decision is put to you on the page one thing at a time, in a pop-up: a document waiting for your approval, a change proposed to the brief or the goals, or a question a role stopped to ask you. You approve, decline or ask first there, signed in with a token of your own; the dashboard's shared token only reads. Which decisions the page lists, what each button does and how it is recorded, how to set up your token, which grant each decision needs, and what the page refuses are in [deciding from the dashboard page](deciding-from-the-dashboard-page.md).
+What waits on your own decision is put to you on the page one thing at a time, in a pop-up: a document waiting for your approval, a change proposed to the brief or the goals, or a question a role stopped to ask you. You approve or decline a document or a proposed change, answer a question, or ask about any of them first there, signed in with a token of your own; the dashboard's shared token only reads. Which decisions the page lists, what each button does and how it is recorded, how to set up your token, which grant each decision needs, and what the page refuses are in [deciding from the dashboard page](deciding-from-the-dashboard-page.md).
 
 ## Opening a program manager's report
 
@@ -646,7 +647,7 @@ never woke can read stale; and its own build and the configuration keys that
 build reads, under `projects/<product>/state/config-readers/`, so a later key it
 cannot read is named against the dashboard. Both records direct no work. The
 one thing a request does besides read is [the operator's own approve, decline,
-and ask](#deciding-from-the-page), from a person's own token, carried out by
+answer to a role's question, judgment of a passage, and ask](#deciding-from-the-page), from a person's own token, carried out by
 the code the verbs typed at the command line run; every other button on the page opens or
 closes one of its own pop-ups and nothing else, and nothing but `GET` and
 `HEAD`, and `POST` to the two act paths, is answered at all. Restarting it

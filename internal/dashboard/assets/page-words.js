@@ -326,8 +326,8 @@ var pageWords = (function () {
   // decisionNotKnown is what a page says of a decision that may or may not
   // have been recorded, as it reads the list of what waits again.
   function decisionNotKnown(decision, why) {
-    return "It is not known whether your decision on " + decision.id + " was recorded. The list of what waits on you is being read again: " +
-      "a recorded decision leaves it, and one still there can be taken again. " + why;
+    return "It is not known whether your " + (decision.kind === "concern" ? "answer to " : "decision on ") + decision.id + " was recorded. The list of what waits on you is being read again: " +
+      (decision.kind === "concern" ? "a question whose answer was recorded leaves it, and one still there can be answered again. " : "a recorded decision leaves it, and one still there can be taken again. ") + why;
   }
 
   // questionNotKnown is the same of a question about a decision, with the

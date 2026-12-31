@@ -20,8 +20,8 @@ package readmodel
 // And a concern a role raised in its conversation, which the line carries as
 // a waiting concern (concernwaits.go) and the ownership registry names him for:
 // it is answered rather than approved, with "answer c5.1 <answer>" sent to
-// that conversation, so the dashboard shows it whole and offers the question
-// to its role, and gives the command that answers it.
+// that conversation, and the dashboard shows it whole and sends the same
+// answer.
 //
 // Every decision listed carries its account (decisionaccount.go): what
 // changes, why, what approving and declining lead to, and why it is his.
@@ -41,7 +41,9 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // DecisionKind is which of the three records an operator decision is about.
@@ -59,9 +61,8 @@ const (
 	DecisionProposal DecisionKind = "proposal"
 	// DecisionConcern is a question a role stopped to ask in its conversation
 	// that nobody has answered. Its ID is the concern's, c-turn.position. It is
-	// answered in that conversation rather than approved or declined, so the
-	// dashboard shows it whole and offers the question to its role, and the
-	// answer is given with the conversation's command.
+	// answered rather than approved or declined, from the dashboard or with the
+	// conversation's command.
 	DecisionConcern DecisionKind = "concern"
 )
 
@@ -119,10 +120,10 @@ type OperatorDecision struct {
 	// ConversationID is the conversation a document or proposed work is decided
 	// in.
 	ConversationID string `json:"conversation_id,omitempty"`
-	// Digest is, on a document, the digest of the text shown
-	// (runstate.PendingWrite.ShownDigest). An approval or decline carries it
-	// and the conversation it names, and is refused where either no longer
-	// matches the document waiting under that write number.
+	// Digest is the digest of what the operator is shown
+	// (runstate.DigestOfShown). A decision or an answer carries it, and the
+	// conversation where it is held in one, and is refused where either no
+	// longer matches what waits under that id.
 	Digest string `json:"digest,omitempty"`
 	// Subject is what it is about: the document a change is proposed to, the
 	// document written, or the work proposed.
@@ -133,10 +134,25 @@ type OperatorDecision struct {
 	Why    string `json:"why,omitempty"`
 	// Asking is why proposed work was put to the operator rather than admitted.
 	Asking string `json:"asking,omitempty"`
+	// Question is what a question to answer asks, Options the answers it offers,
+	// which are answered by number, LetsGo what the answer lets go ahead, and
+	// AskedBy the role that asks, by its title.
+	AskedBy  string   `json:"asked_by,omitempty"`
+	Question string   `json:"question,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	LetsGo   string   `json:"lets_go,omitempty"`
 	// WorkItemID is the item a proposed change's proposer was working on.
 	WorkItemID string `json:"work_item_id,omitempty"`
-	// RaisedAt is when a proposed change was raised. The conversation records
-	// keep the turn rather than a time, so the other two carry none.
+	// WorkItems are the items the decision is tied to by its own record: the
+	// ones a document is the design or ruling for, the one a proposed change's
+	// proposer was working on, and the one a question names. No tie is read out
+	// of any words, so a decision whose record names none has none.
+	WorkItems []string `json:"work_items,omitempty"`
+	// Needs is every grant a person needs to decide it, answer it, or ask
+	// about it.
+	Needs []config.Grant `json:"needs,omitempty"`
+	// RaisedAt is when a proposed change was raised or a question asked, where
+	// the record says.
 	RaisedAt *time.Time `json:"raised_at,omitempty"`
 	// Recommendation is what the owning role argued on a recurring pass, where
 	// it argued about a proposed change.
@@ -159,6 +175,19 @@ type OperatorDecision struct {
 	// Answer is the command that answers a decision the operator answers
 	// rather than approves or declines.
 	Answer string `json:"answer,omitempty"`
+}
+
+// NeededGrants is every grant a person needs to decide this, answer it, or ask
+// about it first, which is the first half of deciding it.
+func (d OperatorDecision) NeededGrants() []config.Grant {
+	if d.Kind != DecisionAmendment {
+		return []config.Grant{config.GrantOwnIntent}
+	}
+	needed := []config.Grant{config.GrantDecideAmendments}
+	if d.Owner == domain.RoleProductManager {
+		needed = append(needed, config.GrantOwnIntent)
+	}
+	return needed
 }
 
 // Key names one decision across its kind, the way the dashboard addresses it.
@@ -204,6 +233,7 @@ func (reading amendmentReading) operatorDecisions(line []Attention) ([]OperatorD
 			continue
 		}
 		decision.Account, _ = entry.Account()
+		decision.Needs = decision.NeededGrants()
 		decisions = append(decisions, decision)
 	}
 	if reading.problem != "" {
@@ -227,6 +257,7 @@ func (reading amendmentReading) operatorDecisions(line []Attention) ([]OperatorD
 		}
 		decision := amendmentDecision(proposal)
 		decision.Account, _ = entry.Account()
+		decision.Needs = decision.NeededGrants()
 		if each, found := recommended[proposal.ID]; found {
 			decision.Recommendation = &each
 		}
@@ -249,7 +280,8 @@ func documentDecision(document DocumentApproval) OperatorDecision {
 		Digest:  document.Digest,
 		Subject: subject, Detail: document.Body, Why: document.Reason,
 		AskRole: document.Owner, AskAgent: document.Agent,
-		Says: document.Says(),
+		Says:      document.Says(),
+		WorkItems: document.Answers,
 	}
 }
 
@@ -264,14 +296,23 @@ func concernDecision(concern ConcernWait) OperatorDecision {
 	for index, option := range concern.Options {
 		detail += fmt.Sprintf("\n%d. %s", index+1, strings.TrimSpace(option))
 	}
-	return OperatorDecision{
+	decision := OperatorDecision{
 		Kind: DecisionConcern, ID: concern.ConcernID, Label: DecisionConcern.Label(),
 		Role: concern.Role, Agent: concern.Agent, ConversationID: concern.ConversationID,
+		Digest:  concern.Digest,
 		Subject: concern.Subject, Detail: detail, Why: concern.headline(),
+		AskedBy: concern.Role.Title(), Question: concern.Question, Options: concern.Options, LetsGo: concern.letsGo(),
 		AskRole: concern.Role, AskAgent: concern.Agent,
 		Says:   concern.Says(),
 		Answer: concern.answerCommand(),
 	}
+	if concern.WorkItemID != "" {
+		decision.WorkItems = []string{concern.WorkItemID}
+	}
+	if !concern.RaisedAt.IsZero() {
+		decision.RaisedAt = &concern.RaisedAt
+	}
+	return decision
 }
 
 // FindOperatorDecision is one decision by its kind, the agent whose
@@ -312,6 +353,12 @@ func amendmentDecision(proposal amendment.Proposal) OperatorDecision {
 		AskRole:            proposal.Role,
 		AskAgent:           agent,
 		DeclineNeedsReason: true,
+		Digest: runstate.DigestOfShown(struct {
+			Artifact, Change, Why string
+		}{proposal.Artifact, proposal.Change, proposal.Why}),
+	}
+	if proposal.WorkItemID != "" {
+		decision.WorkItems = []string{proposal.WorkItemID}
 	}
 	decision.Says = fmt.Sprintf("the %s proposes a change to %s, decided under the %s's authority", proposal.Role.Title(), proposal.Artifact, proposal.Owner.Title())
 	return decision

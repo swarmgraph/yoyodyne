@@ -137,3 +137,50 @@ func TestAnUnreadableSourceOfDecisionsIsSaid(t *testing.T) {
 		t.Fatalf("decisions = %+v, problem = %q", decisions, problem)
 	}
 }
+
+// A decision is tied to work items by its own record alone: a document to the
+// ones it is the design or ruling for, a proposed change to the one its
+// proposer was working on, and a question to the one its role named. An item
+// only mentioned in a decision's words ties it to nothing, and it is listed
+// all the same. Each carries a digest of what is shown and the grants it needs.
+func TestADecisionIsTiedOnlyToTheItemsItsRecordNames(t *testing.T) {
+	t.Parallel()
+
+	change := goalsProposal(2, time.Hour)
+	change.WorkItemID = "yoyodyne-prop"
+	asked := moment.Add(-time.Hour)
+	sources := Sources{
+		Now:        func() time.Time { return moment },
+		Amendments: fakeAmendments{records: []amendment.Record{{Proposal: &change}}},
+		Conversations: fakeConversations{recorded: []runstate.Conversation{{
+			ConversationID: "chat-1", Agent: "product-manager", Role: domain.RoleProductManager,
+			PendingWrites: []runstate.PendingWrite{{ID: "document-4.1", Turn: 4, Action: "revise", Artifact: "v1-non-goals", Kind: "non-goals", Body: "It also names yoyodyne-mentioned.", Reason: "why", Answers: []string{"yoyodyne-ruled"}}},
+			PendingConcerns: []runstate.PendingConcern{
+				{ID: "c4.1", Turn: 4, Kind: "unplaceable", Subject: "billing", Detail: "seen", Question: "Is it ours?", Options: []string{"Yes", "No"}, WorkItemID: "yoyodyne-asked", RaisedAt: asked},
+				{ID: "c4.2", Turn: 4, Kind: "unplaceable", Subject: "yoyodyne-mentioned", Detail: "seen", Question: "Is yoyodyne-mentioned ours?"},
+			},
+		}}},
+	}
+	listed, _ := ReadOperatorDecisions(sources)
+	tied, digests := map[string]string{}, map[string]bool{}
+	for _, decision := range listed {
+		tied[decision.ID] = strings.Join(decision.WorkItems, ",")
+		digests[decision.Digest] = decision.Digest != ""
+		if len(decision.Needs) == 0 {
+			t.Errorf("%s names no grant it needs", decision.ID)
+		}
+	}
+	want := map[string]string{change.ID: "yoyodyne-prop", "document-4.1": "yoyodyne-ruled", "c4.1": "yoyodyne-asked", "c4.2": ""}
+	for id, items := range want {
+		if got, found := tied[id]; !found || got != items {
+			t.Errorf("%s is tied to %q (listed %v), want %q", id, got, found, items)
+		}
+	}
+	if len(listed) != len(want) || len(digests) != len(want) || digests[""] {
+		t.Errorf("listed %d with digests %v, want %d, each with its own", len(listed), digests, len(want))
+	}
+	question, ok, _ := FindOperatorDecision(sources, DecisionConcern, "product-manager", "chat-1", "c4.1")
+	if !ok || question.Question != "Is it ours?" || len(question.Options) != 2 || question.RaisedAt == nil || !question.RaisedAt.Equal(asked) || !strings.Contains(question.LetsGo, "goes on to propose: billing") {
+		t.Errorf("the question is listed as %+v", question)
+	}
+}

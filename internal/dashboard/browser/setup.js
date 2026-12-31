@@ -23,6 +23,11 @@ module.exports = async function setup() {
   const go = process.env.YOYODYNE_GO || "go";
   execFileSync(go, ["build", "-o", binary, "./internal/dashboard/fixtureserver"], { cwd: checkout, stdio: "inherit" });
 
+  // The questions sample is in the server package's test binary
+  // (fixtureserver/questions_test.go); tests/questions.spec.js starts one for
+  // each of its tests.
+  execFileSync(go, ["test", "-c", "-o", path.join(output, "questions-sample"), "./internal/dashboard/fixtureserver"], { cwd: checkout, stdio: "inherit" });
+
   const args = ["-json"];
   for (const name of samples) {
     args.push("-scenario", name);

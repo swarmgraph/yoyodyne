@@ -232,6 +232,7 @@
     {
       "kind": "amendment",
       "id": "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d",
+      "digest": "sha256:7c2b01",
       "label": "proposed document change",
       "role": "developer",
       "owner": "product-manager",

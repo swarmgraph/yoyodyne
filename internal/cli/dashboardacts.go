@@ -13,7 +13,10 @@ package cli
 // session methods, which record the operator's approval exactly as they do for
 // a message typed at a terminal. A document is decided only as the page showed
 // it: in the conversation it was shown from, and only while the text waiting
-// under its number is the text shown (chat.Session.DecideShownWrite). Unlike that command, a message here that
+// under its number is the text shown (chat.Session.DecideShownWrite). A
+// question a role asked is answered the same way (chat.Session.AnswerShownConcern),
+// with the record "answer c5.1 <answer>" makes and where it was given beside
+// it. Unlike that command, a message here that
 // turns out to decide nothing is refused rather than said to the agent, so a
 // decision made elsewhere in the meantime never becomes a provider turn.
 //
@@ -63,6 +66,9 @@ type dashboardActor struct {
 	// decideInConversation carries out one decision in an agent's
 	// conversation; it is decideInConversation everywhere but a test.
 	decideInConversation func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error)
+	// answerInConversation gives one answer in an agent's conversation; it is
+	// answerInConversation everywhere but a test.
+	answerInConversation func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, answer, givenOn string, stderr io.Writer) (string, error)
 	// records opens what keeps the messages sent from a document's page; it is
 	// openPageMessageRecords everywhere but a test.
 	records func() (pageMessageRecords, error)
@@ -73,8 +79,9 @@ var _ dashboard.Actor = (*dashboardActor)(nil)
 func newDashboardActor(lifetime context.Context, configPath string, stderr io.Writer) *dashboardActor {
 	return &dashboardActor{
 		configPath: configPath, lifetime: lifetime, stderr: stderr, asking: map[string]bool{},
-		converse: converse,
-		records:  func() (pageMessageRecords, error) { return openPageMessageRecords(configPath) },
+		converse:             converse,
+		answerInConversation: answerInConversation,
+		records:              func() (pageMessageRecords, error) { return openPageMessageRecords(configPath) },
 		decideInConversation: func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error) {
 			return decideInConversation(ctx, lifetime, configPath, decision, approve, reason, stderr)
 		},
@@ -112,6 +119,54 @@ func (a *dashboardActor) Decide(ctx context.Context, decision readmodel.Operator
 		noteActThroughMachine(ctx, a.configPath, a.stderr, kind, decision.Label+" "+decision.ID, verb+" "+decision.Label+" "+decision.ID)
 	}
 	return done, err
+}
+
+// Answer gives a role's question the person's answer.
+func (a *dashboardActor) Answer(ctx context.Context, decision readmodel.OperatorDecision, answer string) (string, error) {
+	givenOn := "the dashboard"
+	if acting, ok := dashboard.ActingFrom(ctx); ok {
+		givenOn = acting.Via()
+	}
+	done, err := a.answerInConversation(ctx, a.configPath, decision, answer, givenOn, a.stderr)
+	if err == nil {
+		noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, decision.Label+" "+decision.ID, "answered the "+decision.Role.Title()+"'s question "+decision.ID)
+	}
+	return done, err
+}
+
+// answerInConversation opens the agent's conversation and answers the question
+// there, as the message "answer c5.1 <answer>" does, and starts no turn. Like a
+// decision, it does not wait for a conversation taking one.
+func answerInConversation(ctx context.Context, configPath string, decision readmodel.OperatorDecision, answer, givenOn string, stderr io.Writer) (string, error) {
+	prepared, err := prepareChat(ctx, decision.Role, decision.Agent, configPath, stderr)
+	if err != nil {
+		return "", err
+	}
+	hold, err := prepared.store.TryClaim(prepared.identity)
+	if errors.Is(err, runstate.ErrConversationHeld) {
+		return "", fmt.Errorf("the %s's conversation is taking a turn right now; send it again once it has ended", decision.Role.Title())
+	}
+	if err != nil {
+		return "", err
+	}
+	defer hold.Release()
+	session, err := prepared.open(ctx, hold, false, true, stderr)
+	if err != nil {
+		return "", err
+	}
+	return answerInSession(session, decision, answer, givenOn)
+}
+
+// answerInSession answers the question in an open conversation, only as the
+// page showed it, and says what was answered and what happens next.
+func answerInSession(session *chat.Session, decision readmodel.OperatorDecision, answer, givenOn string) (string, error) {
+	outcome, err := session.AnswerShownConcern(chat.ShownConcern{
+		ConversationID: decision.ConversationID, ConcernID: decision.ID, Digest: decision.Digest,
+	}, answer, givenOn)
+	if err != nil {
+		return "", err
+	}
+	return readmodel.AnsweredSays(decision, outcome.Answer), nil
 }
 
 // decisionMessage is the message the conversation's own verb reads for a
