@@ -287,6 +287,8 @@ type WorkItemList struct {
 	Priorities []WorkItemPriorityCount `json:"priorities"`
 	Steps      []WorkItemStep          `json:"steps"`
 	StepsSay   string                  `json:"steps_say"`
+	// Moves is every way an item may go from one state or detail to another.
+	Moves []WorkItemMove `json:"moves"`
 	// Items is the rows sent; WithFinished says the closed ones are among them.
 	Items        []WorkItemRow `json:"items"`
 	WithFinished bool          `json:"with_finished"`

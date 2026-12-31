@@ -259,7 +259,9 @@ what it found:
   row at the top of the window and the focus where they were; and that an item
   that needs a decision says who decides and the question on its row, and what
   happened, the choices and since when on its card; that a run's row says when it
-  entered its phase, in local time, or that this is not recorded; and the
+  entered its phase, in local time, or that this is not recorded; that What the
+  states mean has every step, detail and move in words, and its picture at its
+  own size in light and dark colours; and the
   documents being published below the rows, with a link, without one, with none
   to list, with some that could not be read, and with more than ten.
 - `tests/page-style.spec.js`: in both windows, that Waiting on a decision has
