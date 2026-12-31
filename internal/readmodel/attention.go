@@ -272,8 +272,13 @@ type Attention struct {
 
 	// Amendment is the proposed change whole, on an AttentionAmendment entry:
 	// the target document, its kind and owner, the proposer's role, agent,
-	// run, and work item, the change, and why.
+	// where it was proposed, and work item, the change, and why.
 	Amendment *amendment.Proposal `json:"amendment,omitempty"`
+	// ProposedInConversation is the conversation an AttentionAmendment entry's
+	// change was proposed in, and empty where it was proposed in a run: the
+	// proposal's own run_id holds either (amendment.Proposal.RaisedIn), and no
+	// surface tells the two apart for itself.
+	ProposedInConversation string `json:"proposed_in_conversation,omitempty"`
 	// Directive is the unresolved directive whole, on an AttentionDirective
 	// entry.
 	Directive *directive.Directive `json:"directive,omitempty"`
@@ -1380,11 +1385,13 @@ func directiveAttention(paused directive.Directive) Attention {
 // proposal is carried whole so a surface can show what was proposed and why,
 // and act on it by id.
 func amendmentAttention(proposal amendment.Proposal) Attention {
+	_, conversation := proposal.RaisedIn()
 	return resolved(Attention{
-		Kind:       AttentionAmendment,
-		ID:         proposal.ID,
-		WorkItemID: proposal.WorkItemID,
-		Amendment:  &proposal,
+		Kind:                   AttentionAmendment,
+		ID:                     proposal.ID,
+		WorkItemID:             proposal.WorkItemID,
+		Amendment:              &proposal,
+		ProposedInConversation: conversation,
 	})
 }
 

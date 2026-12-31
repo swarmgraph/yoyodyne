@@ -91,7 +91,9 @@ places for waiting documents and how many of its bytes the documents there
 waiting on a person take, beside how many are taken in all and the limits), and for a hold `operator_hold`, `intake_hold`, or
 `capacity_hold`, whichever switch the `id` names. An `amendment` carries the
 target document, the proposer's role, agent, run, and work item, the proposed
-change, and why, none of it cut to a line. An entry about one admitted work
+change, and why, none of it cut to a line. One proposed from a conversation has
+that conversation's identifier under `proposed_in_conversation` beside it, and
+the same identifier in the proposal's `run_id`. An entry about one admitted work
 item — the carried item, the item a run was carrying, the item an amendment's
 proposer was working on — names it under `work_item_id` as well; a carried
 item carries its `executor` marker rather than a record of its own. A
