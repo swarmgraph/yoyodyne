@@ -293,8 +293,11 @@ what it found:
   as already true names, one since taken out, and one in words; an edit refused,
   lost and taken after another passage was clicked, with what is said and where;
   a lost one submitted again, whose thread is read first;
-  and the mark of an edit not submitted, over a reload, by keyboard and in both
-  colour schemes.
+  the mark of an edit not submitted, over a reload, by keyboard and in both
+  colour schemes; what the editor says of changes already waiting to the passage,
+  opened whole, with none waiting and with some or all unread, the edit taken each
+  time, and a list of twelve folded by its heading and showing ten; and one title shown, whatever the text opens with, with a link to the
+  heading left out going to the top.
 
 `lists.js` says how each test finds a list (its part of the page, its heading
 and its rows) and how many entries the long sample gives it, so a change that

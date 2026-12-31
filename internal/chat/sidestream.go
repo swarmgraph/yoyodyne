@@ -86,6 +86,7 @@ func (a Authority) OnSideStream() Authority {
 	narrowed.LandedDefects = a.LandedDefects && sidestream.Permits(capability.RunRecordLandedDefect)
 	narrowed.ConfigurationWrites = a.ConfigurationWrites && sidestream.Permits(capability.ConfigurationWriteRoleKey)
 	narrowed.PassRequests = a.PassRequests && sidestream.Permits(capability.PassRequest)
+	narrowed.Amendments = a.Amendments && sidestream.Permits(capability.AmendmentPropose)
 	narrowed.StopCauses = a.StopCauses && sidestream.Permits(capability.StopCauseRecord)
 	narrowed.Interventions = a.Interventions && sidestream.Permits(capability.ReportFile)
 	return narrowed

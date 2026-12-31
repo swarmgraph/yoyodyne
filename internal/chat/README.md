@@ -148,7 +148,7 @@ a defect after landing on a run of the cheaper-model trial) →
 `performConfigWrite` (`configwrite.go`: the development manager's request to
 set one key of the project's configuration, checked by `config.WriteRoleKey`
 through `Options.ConfigurationWrites` and handed back within the message) →
-`performStopCauses` → `performPassRequest` → `performObserved`, each result
+`performStopCauses` → `performPassRequest` → `proposeAmendments` → `performObserved`, each result
 put beside what the round hands back or written down for the next turn by
 `handBackOrCarry` → `continueMessage`, which hands a refused question back or
 asks another role with `conductAsk` (`exchange.go`) and decides the next
@@ -470,6 +470,7 @@ every role is told about both is `surveyClause`, carried in `itemReadClause`.
 | `cleanupdecision.go` | the development manager's `retry-cleanup` and `stop-cleanup` on a clean-up of a finished run the maintenance pass handed her, recorded through `Options.Cleanups` (`runstate.MaintenanceTaskStore`) |
 | `proposal.go`, `admission.go`, `resemblance.go`, `condition.go`, `conflictsurface.go`, `concern.go`, `decision.go`, `withdraw.go` | proposals, admission without asking, duplicates, the words a conflict-surface line leaves out, concerns, the grammar a single message decides proposals in |
 | `askone.go` | the console's one-at-a-time question about each proposal and document: `readOneAnswer` (approve, decline, ask first, or leave waiting), what deciding it unblocks, the question asked before deciding (`followUp`, taken by `converse` as the next message) and the items put again after the next message (`putAgain`) |
+| `amendmentpropose.go` | changes this role proposes to documents other roles own: recorded on the amendment log, joined to its own undecided proposal that already asks for the same, or refused, with what the role is told of each |
 | `amendment.go`, `amendmentdecision.go`, `amendmentread.go` | changes other roles proposed to this role's documents, delivered into its turns, the `amendment` tracker action that decides one under the owner's authority, and the `read` action naming an `amendment` that returns one proposal whole, at most 8 KiB, in any turn or pass (both carried out without a tracker, from `applyTrackerAction`) |
 | `finished.go` | the `finished` tracker action, by which the architect or the development manager records an item carried in her own conversation as finished (`recordFinished`, through `internal/finishedwork.Record` and `Options.FinishedWork`), and `send-back` on such an item, which closes its follow-up as the Lead Product Manager's with her reason (`sendBackFinishedWork`, asked before the epic send-back in `epicsendback.go`) |
 | `raised.go` | the `operator_raised` tracker action: checks the quoted turn is a message the operator sent himself and holds his words, then writes the `raised-by-operator` label and its fixed-form note (`domain.OperatorRaising`) in one write; `raisedOrderRefusal`, which `reprioritize`, `place` and `unplace` ask before moving work ahead of a raised item |

@@ -3362,7 +3362,11 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Document kind", proposal.kind);
         add("Owner", proposal.owner);
         add("Proposed by", proposal.role + (proposal.agent ? " (agent " + proposal.agent + ")" : ""));
-        add("In run", proposal.run_id, "card-field-id");
+        if (entry.proposed_in_conversation) {
+          add("In conversation", entry.proposed_in_conversation, "card-field-id");
+        } else {
+          add("In run", proposal.run_id, "card-field-id");
+        }
         if (proposal.work_item_id) {
           addItem("Working on", proposal.work_item_id);
         }

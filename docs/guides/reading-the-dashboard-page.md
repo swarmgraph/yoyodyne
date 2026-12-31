@@ -507,8 +507,10 @@ whole, under plain labels:
 
 - an amendment's card shows the **Document**, its **Document kind** and
   **Owner**, who it was **Proposed by** (the role, and the agent), **In run**
-  which run, **Working on** which item, the **Proposed change** and **Why** in
-  full with their line breaks kept, when it was **Raised**, and its **Id**;
+  which run, or **In conversation** which conversation where a role proposed it
+  from one, **Working on** which item where there is one, the **Proposed change**
+  and **Why** in full with their line breaks kept, when it was **Raised**, and its
+  **Id**;
 - an owed step's card shows the **Run**, its **Work item**, and where it
   stopped — **Ended** with the run's recorded status, and its **Phase** — and
   the command that settles it is in the *Waiting on* sentence above them,
@@ -602,6 +604,7 @@ raised on purpose, and `card`, `card-loading`,
 `card-moves-on`, `on-item-rows`, `grouping-landed`, `grouping-card`,
 `closed`, and `closed-after-poll` for the pop-ups on work items, and
 `attention`, `attention-empty`, `attention-error`, `attention-amendment`,
+`attention-amendment-conversation`,
 `attention-owed-step`, `attention-carried-item`,
 `attention-carried-item-card`, `attention-settled`, `attention-unreadable`,
 and `attention-closed` for the list of what is waiting, and on whom, and the cards

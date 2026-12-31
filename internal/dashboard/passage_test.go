@@ -92,6 +92,47 @@ func TestAnAskForNewsOfAnOpenEditGoesToTheRoleThatMovesItNext(t *testing.T) {
 	}
 }
 
+// The message an edit is sent as names a change already waiting to the passage,
+// by its identity where the page's address has moved, and the edit is taken
+// whether or not what waits could be read. A question's message says nothing of it.
+func TestAnEditIsSentWithWhatAlreadyWaitsToItsPassage(t *testing.T) {
+	t.Parallel()
+
+	const now = "# One pass\n\n## 17. The tree page\n\nEvery branch opens and closes with a caret.\n"
+	reader := stubReader{standing: standingWith("title"),
+		documents: readmodel.DesignDocuments{Commit: "abc", Tree: []readmodel.TreeDocument{{ID: "documents-pass", Kind: "design", Path: "docs/designs/documents-pass.md"}}},
+		texts:     map[string]string{"abc:docs/designs/documents-pass.md": now},
+		overlaps: map[string]readmodel.WaitingOverlaps{"documents-pass": {Waiting: 1, Changes: []readmodel.WaitingChange{{ID: "document-4.1", WriteID: "document-4.1",
+			By: "architect", Action: "revise", Text: strings.Replace(now, "a caret", "an arrow", 1)}}}}}
+	unread := reader
+	unread.texts = nil
+	for name, test := range map[string]struct {
+		reader stubReader
+		body   string
+		says   string
+	}{
+		"an edit":                {reader, passageEdit, `Already waiting to this passage: document-4.1, a revision written by the architect, which would make it read: "Every branch opens and closes with an arrow."`},
+		"an edit, text unread":   {unread, passageEdit, "not everything that waits could be read"},
+		"a question":             {reader, passageQuestion, ""},
+		"an edit, nothing waits": {stubReader{standing: standingWith("title"), documents: reader.documents, texts: reader.texts}, passageEdit, ""},
+	} {
+		w := serve(t, test.reader)
+		actor := &recordingActor{}
+		w.server.SetActor(actor)
+		if err := w.server.BindPerson(ownerToken, Person{Name: "mason", Grants: []config.Grant{config.GrantOwnIntent}}); err != nil {
+			t.Fatal(err)
+		}
+		if response, said := w.act(askPath, test.body, bearer(ownerToken)); response.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %d %s", name, response.StatusCode, said)
+		}
+		actor.mu.Lock()
+		if len(actor.asked) != 1 || !strings.Contains(actor.asked[0], test.says) || test.says == "" && strings.Contains(actor.asked[0], "waiting to this passage") {
+			t.Errorf("%s: sent\n%s", name, actor.asked)
+		}
+		actor.mu.Unlock()
+	}
+}
+
 // A question about highlighted words reaches her with the words exactly as
 // the page sent them, beside the document, revision and passage.
 func TestAQuestionAboutHighlightedWordsCarriesThemExactly(t *testing.T) {

@@ -33,6 +33,7 @@ const (
 	blockConfigWrite    = "configuration write"
 	blockPostMortem     = "post-mortem"
 	blockPassRequest    = "pass request"
+	blockAmendment      = "proposed change to a document"
 	blockHandStep       = "hand step"
 	blockDocument       = "document"
 	// blockEscalation is one escalation in a tracker block, refused alone while
@@ -98,6 +99,8 @@ func blockRefusal(authority Authority, kind string) *AuthorityError {
 		return refused("stopped runs to be counted against their causes", "the post-mortem of stopped runs is the program manager's, and this role says what it found in prose instead")
 	case blockPassRequest:
 		return refused("a program manager instance to be asked for a pass", "asking a program manager for a pass is the operator's and the Lead Product Manager's, and this role asks the Lead Product Manager for one instead")
+	case blockAmendment:
+		return refused("a change to a document to be proposed", "this role holds no amendment.propose grant, and says in prose what it thinks a document should say")
 	case blockHandStep:
 		return refused("a hand step to be recorded", "writing down a hand step the operator took outside the harness is the program manager's, and this role says what it noticed in prose instead")
 	case blockDocument:
@@ -147,6 +150,8 @@ func (s *Session) refusedBlockAuthority(authority Authority, kind string) error 
 		held = authority.StopCauses
 	case blockPassRequest:
 		held = authority.PassRequests
+	case blockAmendment:
+		held = authority.Amendments
 	case blockHandStep:
 		held = authority.Interventions
 	case blockDocument:

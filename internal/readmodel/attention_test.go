@@ -382,6 +382,20 @@ func TestAnAmendmentEntryCarriesTheProposalInFull(t *testing.T) {
 	}
 }
 
+// An amendment entry says which conversation a change was proposed in, and names
+// none for one proposed in a run, so a card never calls a conversation a run.
+func TestAnAmendmentEntrySaysWhichConversationItWasProposedIn(t *testing.T) {
+	t.Parallel()
+	proposal := proposedChange()
+	if entry := amendmentAttention(proposal); entry.ProposedInConversation != "" {
+		t.Errorf("a change proposed in a run names the conversation %q", entry.ProposedInConversation)
+	}
+	proposal.RunID, proposal.WorkItemID = "chat-0123456789abcdef0123456789abcdef", ""
+	if entry := amendmentAttention(proposal); entry.ProposedInConversation != proposal.RunID {
+		t.Errorf("conversation = %q, want %q", entry.ProposedInConversation, proposal.RunID)
+	}
+}
+
 // The intake hold's mover is read off the same record its sentence is worded
 // from, in every state the brake's record can be in, so the two cannot name
 // different people: the sentence is the hold's own wherever that names the

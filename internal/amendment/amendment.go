@@ -212,10 +212,12 @@ type Proposal struct {
 	// developer said this".
 	Role  domain.AgentRole `json:"role"`
 	Agent string           `json:"agent,omitempty"`
-	// RunID is the invocation the proposal came out of, and WorkItemID the item
-	// its proposer was working on. They are what a proposal leads back to once
-	// the run that raised it is long over, which is the whole reason it is
-	// written down rather than left in a summary.
+	// RunID is the run the proposal came out of, or the conversation where a role
+	// proposed it from one, and WorkItemID the item its proposer was working on.
+	// They are what a proposal leads back to once what raised it is long over,
+	// which is the whole reason it is written down rather than left in a summary.
+	// Whatever tells a reader where a proposal came from asks RaisedIn which of
+	// the two RunID is.
 	RunID        string           `json:"run_id"`
 	WorkItemID   string           `json:"work_item_id,omitempty"`
 	ProductID    domain.ProductID `json:"product_id"`
@@ -241,6 +243,19 @@ type Proposal struct {
 	// Impact is the account of what the change affects, exactly as Entry.Impact.
 	Impact   *artifact.Impact `json:"impact,omitempty"`
 	RaisedAt time.Time        `json:"raised_at"`
+}
+
+// conversationIDPrefix is how a conversation's identifier starts
+// (runstate.NewConversationID), and no run's does.
+const conversationIDPrefix = "chat-"
+
+// RaisedIn is where the proposal was raised: a run or a conversation, and the
+// other of the two is empty.
+func (p Proposal) RaisedIn() (run, conversation string) {
+	if strings.HasPrefix(p.RunID, conversationIDPrefix) {
+		return "", p.RunID
+	}
+	return p.RunID, ""
 }
 
 // ReservedForOperator reports whether this proposal is the operator's to decide

@@ -100,6 +100,10 @@ func bundles() []Bundle {
 				// does not say it is consistent with their intent is refused at the act,
 				// because a change of fundamental intent stays the operator's.
 				capability.AmendmentDecide,
+				// Proposing a change to a document that is not hers, a design or a
+				// decision record, to the role that owns it. It changes no document
+				// and decides nothing.
+				capability.AmendmentPropose,
 				// Reading the repository's settings on the forge, so a setting the
 				// harness can read is never put to the operator to confirm. The
 				// three management roles that name the operator for a repository
@@ -348,7 +352,7 @@ type Ahead struct {
 	Reason     string
 }
 
-// declaredAhead is every capability the program manager's bundle holds whose
+// declaredAhead is every capability a bundle holds whose
 // enforcement site is not built yet, and why.
 //
 // The bundle is the design's set, whole, because the design fixes it in one
@@ -363,10 +367,6 @@ func declaredAhead() []Ahead {
 		{
 			Capability: capability.MCPRead,
 			Reason:     "a developer run carries out no MCP block until the build piece for developer runs in docs/designs/mcp-tools-through-the-harness.md lands; until then a developer's bundle names the read it will hold, and no run asks for it",
-		},
-		{
-			Capability: capability.AmendmentPropose,
-			Reason:     "proposals are read from a developer run's reply today and from no conversation, and no site asks for this yet; the developer's bundle now names its existing run proposal permission, and the program manager's conversation proposal block arrives in the later speech migration",
 		},
 	}
 }

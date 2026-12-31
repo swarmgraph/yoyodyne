@@ -258,7 +258,7 @@ about this check, and this document does not answer it.
 A role that may not edit a document and has no way to say it is wrong has two
 moves left, and both are bad: build against intent it believes is wrong, or edit
 the document anyway. So there is a third: one block, in the contract, carried by
-every role that has it. Today that is the developer, which is the role that meets
+every role that has it. In a run that is the developer, which is the role that meets
 the boundary while implementing against a document — a developer that finds the
 design contradicts the goal it serves ends its reply with it:
 
@@ -282,9 +282,19 @@ interim reply earns — opens with it in the harness's own words: nothing was
 recorded, nobody was asked, do not describe the proposal as raised, take the
 claim back out of anything already written, and propose it again if it is still
 worth proposing. That role's next reply spends it, so an agent is told once, and
-a refusal is only ever shown to the role that earned it. Since the developer is
-the only role carrying the block today, the developer is the only role that earns
-one.
+a refusal is only ever shown to the role that earned it. The developer is the
+only role whose run reply is read for the block, so it is the only one that earns
+one there.
+
+The Lead Product Manager and a program manager send the same block from a
+conversation, for a document that is not theirs: this is how an edit you ask her
+for to a design reaches the architect. They are told in the conversation whether
+each proposal was recorded and why one was not. A proposal that asks for what one
+of the same role's undecided proposals to that document already asks for is not
+recorded a second time. The two are compared by the words they share, as a run
+compares what its developer proposes again. The role is told in the same message
+which proposal it joined, with its words, and where its own is a different change
+it sends it again naming that proposal in its reason, and both are kept.
 
 The condition is the whole of it, and it is worth reading plainly: **a
 developer invoked once, whose only reply carried the refused block, is never
@@ -404,19 +414,19 @@ given no list of proposals at all:
 `amendment` replaces the work item's `id`, and names the proposal by its whole
 id or by at least eight characters of it that name exactly one, as a decision
 does. The read returns the document the change is to and the revision of it the
-change was written against, who proposed it and from which run and work item,
-who decides it, whether it has been decided and by whom, whether an approved
-change has been written yet, and the whole change and reasoning. It returns at
-most 8 KiB and says where it was cut. It decides nothing and changes nothing. A
-proposal raised before the harness recorded the revision says so, and names the
-time it was raised so the document's own revision list shows which revision
-stood then.
+change was written against, who proposed it, from which run or conversation, and
+for which work item where there is one, who decides it, whether it has been
+decided and by whom, whether an approved change has been written yet, and the
+whole change and reasoning. It returns at most 8 KiB and says where it was cut.
+It decides nothing and changes nothing. A proposal raised before the harness
+recorded the revision says so, and names the time it was raised so the
+document's own revision list shows which revision stood then.
 
 The reviewer is deliberately not given this block. What it finds wrong with a
 change is a finding, which decides whether the change is repaired; a reviewer
-that could also propose amendments would have two ways to say one thing. The
-Lead Product Manager raises what it cannot place under a goal as a concern, which
-stops and asks you, for the same reason.
+that could also propose amendments would have two ways to say one thing. Work the
+Lead Product Manager cannot place under a goal is not a proposed change to a
+document either: she raises it as a concern, which stops and asks you.
 
 A developer that could not be talked out of its argument makes it again on every
 repair attempt, and the second and later copies within one run are dropped: one
@@ -459,7 +469,7 @@ find. `yoyo status <beads-id>` prints each drop under the run as
 the likeness, and the change as it was written, and `--json` carries the whole
 list. The record holds 32 proposals; past that a restatement is raised rather
 than dropped, because a drop the record cannot hold is exactly the lost argument
-it exists to prevent. Nothing compares a proposal against one an earlier run
+it exists to prevent. No run compares a proposal against one an earlier run
 raised.
 
 **This is a second proposal path rather than a reuse of the one the conversation

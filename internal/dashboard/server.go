@@ -235,6 +235,11 @@ type Reader interface {
 	// account of what a change to a passage would affect. An error costs the
 	// answer that work, which it then says.
 	WaitingOverlaps(ctx context.Context, document string) (readmodel.WaitingOverlaps, error)
+	// WaitingChanges lists the same changes to one document, and the changes
+	// proposed to it, without the work they overlap, for the message an edit
+	// from that page is sent as. What could be read comes back beside an error,
+	// which the message says rather than refusing the edit.
+	WaitingChanges(ctx context.Context, document string) ([]readmodel.WaitingChange, error)
 	// WorkItemTitles lists every work item's title, closed work included, for
 	// the work an account of what a change affects names. It is asked for only
 	// where one names work whose title is not already read.

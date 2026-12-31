@@ -326,6 +326,14 @@ func (f *fakeAmendmentLog) List() ([]amendment.Record, error) {
 	return f.records, nil
 }
 
+func (f *fakeAmendmentLog) Append(proposal amendment.Proposal) error {
+	if err := proposal.Validate(); err != nil {
+		return err
+	}
+	f.records = append(f.records, amendment.Record{Proposal: &proposal})
+	return nil
+}
+
 // Decide records a decision the way the store does, refusing what the store
 // refuses, so a conversation test exercises the same boundary the durable log
 // holds.

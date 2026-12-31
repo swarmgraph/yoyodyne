@@ -134,6 +134,10 @@ func (r stubReader) DocumentLandings(_ context.Context, _, path string, _ int) (
 	return r.landings[path], r.failure
 }
 
+func (r stubReader) WaitingChanges(_ context.Context, document string) ([]readmodel.WaitingChange, error) {
+	return r.overlaps[document].Changes, r.failure
+}
+
 func (r stubReader) WaitingOverlaps(_ context.Context, document string) (readmodel.WaitingOverlaps, error) {
 	return r.overlaps[document], r.failure
 }

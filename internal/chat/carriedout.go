@@ -57,6 +57,14 @@ func (r *Reply) notePassRequest(outcome PassRequestOutcome) {
 	}
 }
 
+func (r *Reply) noteProposedAmendments(outcomes []ProposedAmendment) {
+	for _, outcome := range outcomes {
+		if outcome.Recorded {
+			r.noteCarriedOut("change to %s proposed as %s", outcome.Artifact, outcome.ID)
+		}
+	}
+}
+
 func (r *Reply) noteLandedDefect(outcome LandedDefectOutcome) {
 	if outcome.Recorded {
 		r.noteCarriedOut("defect after landing recorded on run %s", outcome.Ask.Run)
