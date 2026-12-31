@@ -346,6 +346,34 @@ func TestAReadingGivesAWordForEachAgreedPassage(t *testing.T) {
 	}
 }
 
+// A design that records no identities names its passages by address, which a
+// long heading makes long, and a line too long for the record would end the pass.
+func TestAReadingOfManyPassagesUnderALongHeadingFitsTheRecord(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	rulings := "\n## The ruling\n\n### " + strings.Repeat("what a neighbour is told ", 6) + "\n\n" + strings.Repeat("- It says who waits.\n", 290)
+	header, _, _ := strings.Cut(w.text("queue", "proposed", 0, 0, ""), "passages:")
+	w.lands(map[string]string{pathOf("queue"): header + "status: active\n---\n# The queue\n" + rulings})
+	w.reads = func(request Request) string {
+		var out strings.Builder
+		long := strings.Repeat("Nobody sends a letter. ", 100)
+		fmt.Fprintf(&out, "Built: partly built\nNot built: %s\nUntrue: %s\n", long, long)
+		_, listed, _ := strings.Cut(request.Prompt, "# Its agreed passages\n\n")
+		listed, _, _ = strings.Cut(listed, "\n\n")
+		for _, line := range strings.Split(listed, "\n") {
+			name, _, _ := strings.Cut(strings.TrimPrefix(line, "- "), ":")
+			fmt.Fprintf(&out, "Passage %s: partly built\n", name)
+		}
+		return out.String()
+	}
+	if read := w.run().Read; len(read) != 1 || len(read[0].Passages) == 0 || len(read[0].Passages) >= 290 {
+		t.Fatalf("read = %+v", read)
+	}
+	if kept, err := w.pass.Record.Readings(); err != nil || len(kept) != 1 {
+		t.Fatalf("kept = %+v, %v", kept, err)
+	}
+}
+
 func TestABuiltDesignGivenANewPieceReadsBuiltOnlyAfterANewAnswer(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

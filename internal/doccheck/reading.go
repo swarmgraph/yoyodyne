@@ -46,9 +46,12 @@ const (
 	maxReadingFiles       = 12
 	maxReadingFileBytes   = 48 << 10
 	maxReadingPromptBytes = 512 << 10
-	// maxReadingPassages bounds the agreed passages a reading is asked about, so
-	// its line stays under maxRecordLineBytes.
-	maxReadingPassages = 300
+	// maxReadingPassages and maxReadingPassageBytes bound the agreed passages a
+	// reading is asked about, by number and by what their names and answers take
+	// in its line, so the line stays under maxRecordLineBytes. A name is long
+	// where it is an address under a long heading.
+	maxReadingPassages     = 300
+	maxReadingPassageBytes = 10 << 10
 	// maxPassageOpeningBytes bounds how much of a passage names it in the list
 	// of them. The document above the list holds the whole.
 	maxPassageOpeningBytes = 160
@@ -309,7 +312,7 @@ func (r *readingTurns) ask(ctx context.Context, permit budget.Permission, docume
 type agreedPassage struct{ name, words string }
 
 // agreedPassages is the document's agreed passages in reading order, each named
-// as Reading.Passages names it.
+// as Reading.Passages names it, and as many of them as its line has room for.
 func agreedPassages(document doccoverage.Document, text string) []agreedPassage {
 	body, err := artifact.DocumentBody([]byte(text))
 	if err != nil {
@@ -324,10 +327,17 @@ func agreedPassages(document doccoverage.Document, text string) []agreedPassage 
 		plain = artifact.WithIdentities(plain, recorded.Passages, recorded.RevisionNumber())
 	}
 	var agreed []agreedPassage
+	room := maxReadingPassageBytes
 	for i, passage := range plain {
-		if passage.Agreed && len(agreed) < maxReadingPassages {
-			agreed = append(agreed, agreedPassage{name: cmp.Or(passage.ID, passage.Address), words: found[i].Words})
+		if !passage.Agreed {
+			continue
 		}
+		name := cmp.Or(passage.ID, passage.Address)
+		room -= len(name) + len(`"":"",`) + len(artifact.BuiltPartly)
+		if room < 0 || len(agreed) == maxReadingPassages {
+			break
+		}
+		agreed = append(agreed, agreedPassage{name: name, words: found[i].Words})
 	}
 	return agreed
 }
