@@ -570,6 +570,13 @@ func prompt(given Given, results []Results, environments []givenEnvironment, ran
 			}
 			change += ". The role that closed it judged that change did this member's work, saying: " + by.Reason
 		}
+		if work := member.NoFile; work != nil {
+			change = fmt.Sprintf("none. This member's work changes no file, so no commit holds it: it was done in the %s's own conversation, and that role recorded it finished", work.FinishedBy.Title())
+			if work.Finished != "" {
+				change += ", saying: " + work.Finished
+			}
+			change += fmt.Sprintf("\nThe %s closed it as done and recorded that it changes no file, saying: %s\nNo reviewer judged this work before you: judge from what is said here whether it delivers what the description asks of it.", work.ClosedBy.Title(), work.Reason)
+		}
 		fmt.Fprintf(&said, "\n## %s, %s\n\nChange: %s\nReview: %s\n", member.WorkItemID, member.Title, change, member.Review)
 	}
 	if given.HandedOver {

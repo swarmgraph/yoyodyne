@@ -62,7 +62,8 @@ func (e epicChecks) Owed(ctx context.Context) (bool, error) {
 }
 
 // dueCheck is an epic whose check is owed, and each member status counted done
-// by a tie to the item that delivered it, at the same reading.
+// by what its close recorded, a tie to the item that delivered it or that its work
+// changes no file, at the same reading.
 type dueCheck struct {
 	epicscope.Epic
 	delivered map[string]readmodel.EpicLandedCommit
@@ -96,7 +97,7 @@ func (e epicChecks) due(ctx context.Context) ([]dueCheck, error) {
 		if epic, named := record.Named(open.WorkItemID); named && epic.Open() && open.CheckDue() {
 			owed := dueCheck{Epic: epic, delivered: map[string]readmodel.EpicLandedCommit{}}
 			for _, landed := range open.Landed {
-				if landed.DeliveredBy != "" {
+				if landed.DeliveredBy != "" || landed.NoFile != nil {
 					owed.delivered[landed.WorkItemID] = landed
 				}
 			}
@@ -383,7 +384,8 @@ func (e epicChecks) runChecks(ctx context.Context, commit string, commands []str
 // member's landed change (epiccheck.Absent), or a new one reading the target
 // branch's head, or each approved head where changes were handed over.
 // delivered is each member counted done by its tie, which is given that tie with
-// the tied item's landed change as its own.
+// the tied item's landed change as its own, or because its work changes no file,
+// which is given that record.
 func (e epicChecks) given(ctx context.Context, epic epicscope.Epic, delivered map[string]readmodel.EpicLandedCommit) (epiccheck.Given, string, error) {
 	record, err := epicscope.Read(e.parts.stateRoot, e.parts.config.Product.ID)
 	if err != nil {
@@ -427,6 +429,7 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic, delivered ma
 			if err := e.tiedChange(view, delivered[part], &member); err != nil {
 				return epiccheck.Given{}, "", err
 			}
+			noFileWork(view, delivered[part], &member)
 			given.Members = append(given.Members, member)
 			given.Environments = append(given.Environments, epiccheck.EnvironmentsPassed(part, runs)...)
 			if handed {
@@ -490,6 +493,16 @@ func (e epicChecks) tiedChange(view epicprogress.View, counted readmodel.EpicLan
 		member.Sessions = append(member.Sessions, run.ProviderSessionID, run.ReviewSessionID)
 	}
 	return nil
+}
+
+// noFileWork gives a member counted done because its close recorded that its work
+// changes no file that record: which role finished it and what each role said.
+func noFileWork(view epicprogress.View, counted readmodel.EpicLandedCommit, member *epiccheck.Member) {
+	recorded, found := view.NoFileClose(member.WorkItemID)
+	if counted.NoFile == nil || !found {
+		return
+	}
+	member.NoFile = &epiccheck.NoFile{FinishedBy: recorded.FinishedBy, Finished: recorded.Finished, ClosedBy: recorded.Role, Reason: recorded.Reason}
 }
 
 // takenOutEnvironments adds the environments that passed where the harness runs

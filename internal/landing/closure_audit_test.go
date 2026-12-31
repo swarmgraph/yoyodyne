@@ -146,6 +146,11 @@ var auditedClosures = []closureSite{
 		Why: "the product manager closing an epic member as delivered by another item, in conversation. The close is the role's act, as for carryOutTrackerAction; the run that landed the change was the other item's and settled that item, and this closes the member only after checking that item's own change is on the target branch and recording the tie.",
 	},
 	{
+		File: "internal/chat/epicnofile.go", Declaration: "(*Session) closeChangesNoFile", Calls: 1,
+		ConsultsDischarge: false, Kind: kindHuman,
+		Why: "the product manager closing an epic member whose work changes no file, in conversation. The close is the role's act, as for carryOutTrackerAction; it refuses an item a developer run carries, so there is no landing claim or review to read, and it closes only where the role whose conversation carries the item has a standing record that it finished it.",
+	},
+	{
 		File: "internal/chat/trackerrecovery.go", Declaration: "(recoveringTracker) Complete", Calls: 1,
 		ConsultsDischarge: false, Kind: kindHuman,
 		Why: "the conversation's tracker with the recovery rule around it, forwarding the one closure above to the configured tracker and asking again while it fails recoverably. It decides nothing: the only route that reaches it is carryOutTrackerAction, so what authorizes the closure is the role that asked for it there, and what this adds is the wait.",

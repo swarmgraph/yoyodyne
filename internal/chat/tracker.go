@@ -359,7 +359,7 @@ var trackerActionArguments = map[string][]string{
 	actionLink:           {"depends_on"},
 	actionUnlink:         {"depends_on"},
 	actionRepair:         {"state", "depends_on", "goal"},
-	actionClose:          {"delivered_by"},
+	actionClose:          {"delivered_by", "changes_no_file"},
 	actionRetire:         {},
 	actionTriage:         {"run", "decision", "stop", "attempts", "budget", "superseded_by", "waits_on", "to", "operator_reason", "credential", "hand", "pull_request", "feedback"},
 	actionInFlight:       {"decision", "superseded_by"},
@@ -704,6 +704,12 @@ type TrackerAction struct {
 	// the member, or records it alone where the member is already closed
 	// (epictie.go).
 	DeliveredBy string `json:"delivered_by,omitempty"`
+	// ChangesNoFile says a member's whole work was done in the conversation that
+	// carries it and changes no file, and is taken by a close and by nothing else.
+	// The harness checks that the carrying role recorded it finished, and records
+	// it with the close, or alone where the member is already closed
+	// (epicnofile.go).
+	ChangesNoFile bool `json:"changes_no_file,omitempty"`
 	// Proposal names the undecided proposal a withdrawal takes back, exactly as
 	// it was listed, and is taken by a withdrawal and by nothing else.
 	Proposal string `json:"proposal,omitempty"`
@@ -1665,6 +1671,7 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.buildsProblems()...)
 	case actionClose:
 		problems = append(problems, a.deliveredByProblems()...)
+		problems = append(problems, a.changesNoFileProblems()...)
 	case actionWithdraw:
 		problems = append(problems, proposalReferenceProblems(a.Proposal)...)
 	case actionAgree:
@@ -1990,6 +1997,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.DeliveredBy) != "" {
 		carried = append(carried, "delivered_by")
+	}
+	if a.ChangesNoFile {
+		carried = append(carried, "changes_no_file")
 	}
 	if strings.TrimSpace(a.Proposal) != "" {
 		carried = append(carried, "proposal")
@@ -2448,7 +2458,7 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 	// refused for the item being closed (runstate.Store.CheckStopDecision
 	// refuses it on an open one).
 	clearsKeptChange := outcome.Action.Action == actionTriage && strings.TrimSpace(outcome.Action.Decision) == decisionRetireKeptChange
-	if outcome.Action.readsTargetFirst() && !outcome.Action.tiesClosed() && !clearsKeptChange {
+	if outcome.Action.readsTargetFirst() && !outcome.Action.recordsOnClosed() && !clearsKeptChange {
 		if refusal := refuseWhenClosed(outcome.Action.Action, strings.TrimSpace(outcome.Action.ID), outcome.TargetStatus); refusal != "" {
 			outcome.Failure = refusal
 			return
@@ -3123,6 +3133,10 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 	case actionClose:
 		if strings.TrimSpace(action.DeliveredBy) != "" {
 			s.closeDeliveredBy(ctx, outcome)
+			return
+		}
+		if action.ChangesNoFile {
+			s.closeChangesNoFile(ctx, outcome)
 			return
 		}
 		if _, err := s.options.Tracker.Complete(ctx, id, s.trackerProvenance("Closed as done", action.Reason)); err != nil {

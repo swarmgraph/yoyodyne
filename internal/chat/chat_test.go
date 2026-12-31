@@ -1482,7 +1482,9 @@ func (f *fakeBackend) Run(_ context.Context, request backendapi.RunRequest) (bac
 // only for the items it holds, so an unknown identifier fails the way bd fails
 // one; err fails every change, which is how a tracker that refuses is tested.
 type fakeTracker struct {
-	items map[string]beads.WorkItem
+	// closedAt is when it says a close was made, and zero says nothing.
+	closedAt time.Time
+	items    map[string]beads.WorkItem
 	// open is what a survey of the open queue answers with, and listed is the
 	// status each survey asked for, so a survey that read the wrong slice of the
 	// tracker is visible rather than merely plausible.
@@ -1717,7 +1719,7 @@ func (f *fakeTracker) Complete(_ context.Context, id, reason string) (beads.Work
 		return beads.WorkItem{}, f.err
 	}
 	f.closed = append(f.closed, [2]string{id, reason})
-	return beads.WorkItem{ID: id, Status: "closed"}, nil
+	return beads.WorkItem{ID: id, Status: "closed", ClosedAt: f.closedAt}, nil
 }
 
 type fixedClock struct{}
