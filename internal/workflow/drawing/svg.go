@@ -32,6 +32,18 @@ func drawn(picture readmodel.WorkflowPicture, placed layout) string {
 	for _, box := range picture.Boxes {
 		called[box.ID] = box.Called
 	}
+	return asSVG(title, placed, func(arrow placedArrow) string {
+		lines := make([]string, len(arrow.words))
+		for i, words := range arrow.words {
+			lines[i] = "takes from " + called[arrow.from] + ": " + words
+		}
+		return called[arrow.to] + "\n" + strings.Join(lines, "\n")
+	})
+}
+
+// asSVG writes what has been placed. told is what a pointer resting on an
+// arrow's line is told, which is everything the line stands for.
+func asSVG(title string, placed layout, told func(placedArrow) string) string {
 	var out strings.Builder
 	say := func(format string, arguments ...any) { fmt.Fprintf(&out, format+"\n", arguments...) }
 	text := func(lines []textLine) {
@@ -47,13 +59,7 @@ func drawn(picture readmodel.WorkflowPicture, placed layout) string {
 	text(placed.lines)
 	for _, arrow := range placed.arrows {
 		say(`<g class="arrow" data-from="%s" data-to="%s" data-handoffs="%s">`, html.EscapeString(arrow.from), html.EscapeString(arrow.to), html.EscapeString(strings.Join(arrow.ids, " ")))
-		// What a pointer resting on the line is told, which is every handoff it
-		// stands for.
-		lines := make([]string, len(arrow.words))
-		for i, words := range arrow.words {
-			lines[i] = "takes from " + called[arrow.from] + ": " + words
-		}
-		say("<title>%s</title>", html.EscapeString(called[arrow.to]+"\n"+strings.Join(lines, "\n")))
+		say("<title>%s</title>", html.EscapeString(told(arrow)))
 		say(`<path d="%s" marker-end="url(#head)"/>`, arrow.route())
 		say("</g>")
 	}

@@ -47,6 +47,12 @@ func (c CIChecks) IsZero() bool {
 		(c.WaitLimit == 0 || c.WaitLimit == DefaultCIWaitLimit)
 }
 
+// WaitsOnForge reports that a developer's run does only the Local checks on this
+// machine and waits for the Required ones on the forge before its review. What
+// approvals.publishing says does not come into it: the run opens a draft pull
+// request for these checks either way.
+func (c CIChecks) WaitsOnForge() bool { return c.Enabled }
+
 // WaitLimitInForce is the wait limit a run uses: the configured one, or the
 // default where none is configured.
 func (c CIChecks) WaitLimitInForce() time.Duration {

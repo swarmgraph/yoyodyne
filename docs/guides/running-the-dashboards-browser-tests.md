@@ -316,6 +316,8 @@ what it found:
     over a reload, and offers no path the configuration has nothing on;
   - Next, Back and Reset follow a path, by mouse or touch and by the keyboard;
   - Tab reaches every box and arrow in the order it is drawn;
+  - the steps of a run stand below the roles under a heading that can be linked to,
+    follow the configuration, and are reached in order by the keyboard;
   - the picture can be read in the light and the dark colours, the chosen arrow is
     told apart by more than colour, and nothing goes off the side at 390 pixels.
 - `tests/document-page.spec.js`: the page for one document, as [the next

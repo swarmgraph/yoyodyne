@@ -918,6 +918,7 @@ yoyo config baseline                      # record one where there is none
 yoyo workflow draw                        # who hands work to whom, as an outline
 yoyo workflow draw --format svg           # the same as a picture, on standard output
 yoyo workflow draw --path Delivery        # only the arrows of one path
+yoyo workflow draw run                    # the steps of a run, and who does each
 ```
 
 `workflow draw` shows each agent with its model, every handoff of work this
@@ -925,8 +926,9 @@ configuration makes possible, and how an approved change lands. It reads the
 configuration file as it is now, which is not always what a running service has
 loaded, and the output says so. It starts no AI session and writes nothing, so
 redirect the SVG to a file to open it in a browser. `--narrow` draws the SVG in
-one column. The dashboard's Workflow page shows the same picture, and [its
-guide](../reading-the-workflow-page.md) describes both. A box that says "and others,
+one column. `workflow draw run` draws the steps of a run instead. The dashboard's
+Workflow page shows both, and [its
+guide](../reading-the-workflow-page.md) describes them. A box that says "and others,
 not shown yet" is an agent with another model set for some of its work;
 `config show --effective` lists them. Accounts, tokens, channels and people are
 left out.

@@ -72,6 +72,17 @@ func TestDrawingTheWorkflowWritesNothing(t *testing.T) {
 			}
 		}
 	}
+	for _, format := range []string{"text", "svg"} {
+		var stdout, stderr bytes.Buffer
+		if code := Run([]string{"workflow", "draw", "run", "--format", format}, &stdout, &stderr, "test"); code != 0 || stderr.Len() != 0 {
+			t.Fatalf("the steps, %s: exit %d, %s", format, code, stderr.String())
+		}
+		for _, want := range []string{"The steps of a run", "Step 1: claim", "done by the harness", "End: blocked"} {
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("the steps, %s, do not say %q", format, want)
+			}
+		}
+	}
 	if after := heldUnder(t, root); !reflect.DeepEqual(after, before) {
 		t.Errorf("drawing changed the files: before %d, after %d", len(before), len(after))
 	}
@@ -79,7 +90,7 @@ func TestDrawingTheWorkflowWritesNothing(t *testing.T) {
 
 func TestWorkflowDrawRefusesWhatItDoesNotTake(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{"workflow", "paint"}, {"workflow", "draw", "--format", "png"}, {"workflow", "draw", "run"}, {"workflow", "draw", "--narrow"}} {
+	for _, args := range [][]string{{"workflow", "paint"}, {"workflow", "draw", "--format", "png"}, {"workflow", "draw", "walk"}, {"workflow", "draw", "run", "run"}, {"workflow", "draw", "run", "--path", "Repair"}, {"workflow", "draw", "run", "--narrow"}, {"workflow", "draw", "--narrow"}} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, &stdout, &stderr, "test"); code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "yoyo workflow draw") {
 			t.Errorf("%q: exit %d, %q, %q", args, code, stdout.String(), stderr.String())
@@ -110,6 +121,12 @@ func TestThePageAndTheCommandGiveTheSameOutline(t *testing.T) {
 		}
 		if page := drawing.ForPage(picture); page.Outline != drawn() {
 			t.Errorf("%s: the page says\n%s\nand the command\n%s", name, page.Outline, drawn())
+		}
+		if page := drawing.ForPage(picture); page.Steps.Outline != drawn("run") {
+			t.Errorf("%s: the page says of the steps\n%s\nand the command\n%s", name, page.Steps.Outline, drawn("run"))
+		}
+		if got := drawn("run", "--format", "svg", "--narrow"); got != drawing.StepsNarrowSVG(picture.Steps) {
+			t.Errorf("%s: run --narrow does not draw the one column", name)
 		}
 		if got := drawn("--format", "svg", "--narrow"); got != drawing.NarrowSVG(picture) {
 			t.Errorf("%s: --narrow does not draw the one column", name)

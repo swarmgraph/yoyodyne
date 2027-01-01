@@ -38,6 +38,10 @@ const (
 	PictureAgent          PictureBoxKind = "agent"
 	PictureProgramManager PictureBoxKind = "program-manager"
 	PictureLanding        PictureBoxKind = "landing"
+	// PictureStep and PictureEnd are the steps of a run and the ways it can end
+	// (RunSteps), which stand in a picture of their own.
+	PictureStep PictureBoxKind = "step"
+	PictureEnd  PictureBoxKind = "end"
 )
 
 // PictureModel is one model a box's agent is served by.
@@ -61,10 +65,12 @@ type PictureBox struct {
 	Called string `json:"called"`
 	// Name is an agent's configured name, Definition the role definition of the
 	// project's own it fills, and Lane a program manager's lane.
-	Name       string         `json:"name,omitempty"`
-	Definition string         `json:"definition,omitempty"`
-	Lane       string         `json:"lane,omitempty"`
-	Models     []PictureModel `json:"models,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Definition string `json:"definition,omitempty"`
+	Lane       string `json:"lane,omitempty"`
+	// By says who does a step.
+	By     string         `json:"by,omitempty"`
+	Models []PictureModel `json:"models,omitempty"`
 	// OtherModels says the configuration names another model for this agent,
 	// for some of its work, which Models does not list.
 	OtherModels bool `json:"other_models,omitempty"`
@@ -100,6 +106,9 @@ type WorkflowPicture struct {
 	DrawnFrom string `json:"drawn_from"`
 	// Notes are said about the picture as a whole.
 	Notes []string `json:"notes"`
+	// Steps is the steps of a run, drawn below the roles. ReadRunSteps reads
+	// them, because only the code that runs work holds their definition.
+	Steps RunSteps `json:"steps"`
 }
 
 // MayGive is whether a configured agent may hand work over by an act. The
