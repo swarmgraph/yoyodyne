@@ -1236,7 +1236,7 @@ func evidenceAsked(check epicprogress.Check) *EpicWait {
 // correctionOwed is who owes the next step of the correction a check owes: the
 // development manager writes the piece, a reviewer session judges whether it
 // joins, and a piece judged anything but inside is a question about scope. A
-// piece closed, or gone from the tracker, before it joined asks nothing more
+// piece closed, gone from the tracker or left out by a role before it joined asks nothing more
 // (piecesAsked), so the correction is owed again, for the evidence the check
 // asked for, and the development manager writes another piece in its place
 // (epicprogress.Store.Correcting).

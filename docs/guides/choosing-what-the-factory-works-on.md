@@ -434,7 +434,9 @@ decided is out, and no role can let in a piece you took out.
 Deciding out a piece that had joined stops it. It starts no further session, a run under
 way waits before its next one with its work kept, and the epic can be delivered without
 it. It still counts toward the most that may join. Stopping is refused once the piece's
-change has landed or is in the merge queue. The Lead Product Manager may let it back in
+change has landed, is being landed, is in the merge queue, or is on a pull request GitHub
+still has to merge. A pull request handed back for a fresh run, or one whose merge GitHub
+dropped, landed nothing and refuses nothing. The Lead Product Manager may let it back in
 later, and its run then goes on; the check of the whole epic is owed again. A piece is let in only
 while its epic is open, what it was made from is still in the epic, no open work outside
 the epic could block it, and there is room. A refusal says which of these stopped it, and
@@ -570,13 +572,14 @@ development manager's step: she writes the piece with a `create` whose `parent` 
 epic and whose `epic_comment` names the comment as status shows it. The harness refuses
 that creation, saying why, where no correction is owed for the comment or a piece was
 already written for it. It writes the piece's identifier into the comment's entry
-first and then a note of fixed form on the piece, and the piece joins the epic only
-once a reviewer session that did not write it, given the epic's description, the member
-and the comment, judges it inside. Judged outside, or where the session cannot tell, it
-is a question about scope for the Lead Product Manager. Once that piece is closed, or
-is no longer in the tracker, before it joined, it asks her nothing more: status names
+first and then a note of fixed form on the piece, and the piece joins the epic once
+a reviewer session that did not write it, given the epic's description, the member
+and the comment, judges it inside, or once the Lead Product Manager or the development
+manager decides it is in. Judged outside, or where the session cannot tell, it
+is a question about scope for the Lead Product Manager. Once that piece is closed, is
+no longer in the tracker, or is decided out by either role, before it joined, it asks her nothing more: status names
 a piece in its place as the development manager's step, and the harness lets her
-write one, keeping the closed piece's identifier in the comment's entry.
+write one, keeping the earlier piece's identifier in the comment's entry.
 
 A comment read once the epic is delivered, integrated or handed over, becomes one
 parked work item that starts nothing, for the Lead Product Manager. The comment is

@@ -18,7 +18,8 @@ import (
 // landed design or ruling names: the open epic, the member, the document by its
 // identifier, and the build piece by its name as the document writes it. A
 // reviewer session that wrote neither the item nor the document judges whether
-// the epic already asks for it, and it joins only where it does
+// the epic already asks for it, and it joins where it does or where she
+// decides it in
 // (docs/designs/epic-mode-design.md, section 5, "A build piece a member's design
 // names").
 type EpicBuildPiece struct {

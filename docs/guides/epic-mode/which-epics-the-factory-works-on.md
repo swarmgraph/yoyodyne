@@ -437,8 +437,8 @@ is the one shown:
   pull request still open for a person to merge.
 - **Working:** a member is running or ready, the check of the whole epic is owed, or
   a role owes a step. Each step is named with the role that owes it. A piece that has
-  not been judged, or is a question about scope, is one, until it joins, you add it or
-  it is closed.
+  not been judged, or is a question about scope, is one, until it joins, you add it, a
+  role decides it is out, or it is closed.
 - **Out of budget:** nothing is under way and the epic's budget refuses the next
   start. A member that is ready only because the budget refuses it does not count as
   ready for Working.
@@ -505,14 +505,17 @@ piece starts from the failure. The files of the checks run for a check of the wh
 epic are in `epic-check-output` under the product's state directory, and only the latest
 20 are kept. Only that link in
 `epic-progress.json` makes a piece a correction: a note in the same words that no
-owed correction names makes nothing join. The piece then joins only once a reviewer
-session that did not write it judges it inside the epic's description, and the check
-is owed again once it lands. A piece that is closed, or is no longer in the tracker,
+owed correction names makes nothing join. The piece then joins once a reviewer
+session that did not write it judges it inside the epic's description, or once the
+Lead Product Manager or the development manager decides with `epic-piece` that it is
+in, which needs no judgment; [What joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic)
+has the whole rule. The check is owed again once the piece lands. A piece that is
+closed, is no longer in the tracker, or is decided out by either role
 before it joined gives nothing the correction owes, so it is no longer a question
 about scope for anyone: status says the development manager owes a piece in its
 place, for the same missing thing or evidence, and wakes nobody else for it. The
-harness then lets her write one, keeps the closed piece's identifier in the
-correction, and never takes that closed piece for it again. Two rounds of correction start this way. A third answer
+harness then lets her write one, keeps the earlier piece's identifier in the
+correction, and never takes that piece for it again. Two rounds of correction start this way. A third answer
 of not met owes no correction: it waits on the Lead Product Manager, who decides on
 one more round or asks you about scope. What status says she owes names that check,
 the commit it read and what it found missing. The pass that wakes her for it is given,
@@ -533,7 +536,7 @@ names the step as hers. A handling that records that only you can act, for a rea
 your closed list, makes the epic wait on you for that step, and no correction is owed.
 Any other handling owes one correction, naming the evidence as her handling's reason
 states it and when the handling was recorded, and the development manager's piece
-giving it joins the same way. A member that was closed with nothing landed, or whose pull
+giving it joins in either of the same two ways. A member that was closed with nothing landed, or whose pull
 request a person closed unmerged, waits on the Lead Product Manager until it is
 admitted again, replaced by a piece that is done, or taken out with `yoyo epic remove`.
 A member whose run ended complete with no change, and whose summary the reviewer

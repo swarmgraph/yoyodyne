@@ -92,8 +92,12 @@ func (l ItemLandings) LandedChange(ctx context.Context, item beads.WorkItem) (Ep
 }
 
 // PastStopping is why an item's change can no longer be stopped, as words that
-// follow "its change", and empty where it can: it has landed, its run recorded its
-// landing, or it is in the merge queue.
+// follow "its change", and empty where it can: it has landed, it is being landed,
+// it is in the merge queue, or GitHub still has to merge it. A promotion through
+// a pull request moves no branch until GitHub merges the request, so one GitHub
+// will not merge, because it was handed back for a fresh run, its merge was
+// dropped or nothing asked for it, says nothing of the item: its other runs and
+// the target branch answer instead.
 func (l ItemLandings) PastStopping(ctx context.Context, item beads.WorkItem) (string, error) {
 	if l.Sources == nil {
 		return "", errors.New("nothing was wired to read an item's runs")
@@ -112,9 +116,12 @@ func (l ItemLandings) PastStopping(ctx context.Context, item beads.WorkItem) (st
 		case run.Retirement != nil || closedUnmerged(run) != nil:
 		case run.MergeQueue != nil && run.Integration == nil && (run.AwaitingMergeQueue() || run.Status == runstate.StatusRunning):
 			return "is in the merge queue, from run " + run.RunID, nil
-		case run.AwaitingForge():
+		case run.Integration == nil:
+		case run.PullRequest != nil && run.PullRequest.MergeQueued, run.PublicationUnrecorded():
 			return "is waiting for GitHub to merge it, from run " + run.RunID, nil
-		case run.Integration != nil:
+		case run.Integration.ThroughPullRequest && !run.Status.Terminal():
+			return "is being landed, by run " + run.RunID, nil
+		case !run.Integration.ThroughPullRequest || run.PullRequest != nil && run.PullRequest.Merged:
 			return "has landed, in run " + run.RunID, nil
 		}
 	}

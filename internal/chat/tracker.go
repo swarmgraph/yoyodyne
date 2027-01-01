@@ -698,13 +698,13 @@ type TrackerAction struct {
 	// EpicFinding names the one open epic a finding the Lead Product Manager admits
 	// from a report may belong to, while epic mode is on, and is taken by a creation
 	// alone. A reviewer session then judges whether that epic already asks for it,
-	// and it joins only where it does (epicfinding.go).
+	// and it joins where it does or where she decides it in (epicfinding.go).
 	EpicFinding string `json:"epic_finding,omitempty"`
 	// EpicBuildPiece names the one build piece of a member's landed design or
 	// ruling an item the Lead Product Manager admits carries out, while epic mode is
 	// on, and is taken by a creation alone. A reviewer session then judges whether
-	// the epic already asks for it, and it joins only where it does
-	// (epicbuildpiece.go).
+	// the epic already asks for it, and it joins where it does or where she decides
+	// it in (epicbuildpiece.go).
 	EpicBuildPiece *EpicBuildPiece `json:"epic_build_piece,omitempty"`
 	// DeliveredBy names the one work item whose own landed change did a member's
 	// work, and is taken by a close and by nothing else. The harness checks that

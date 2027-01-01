@@ -59,6 +59,21 @@ func TestAChangeInTheMergeQueueOrLandedIsPastStopping(t *testing.T) {
 		"working":     {func(run *runstate.State) { run.Status = runstate.StatusRunning }, ""},
 		"merge queue": {func(run *runstate.State) { run.MergeQueue = &runstate.MergeQueueAdmissionRecord{} }, "is in the merge queue"},
 		"landed":      {func(run *runstate.State) { run.Integration = &runstate.Integration{} }, "has landed"},
+		"landed here, its merge dropped": {func(run *runstate.State) {
+			run.Integration, run.PullRequest, run.MergeDrop = &runstate.Integration{}, &runstate.PullRequest{Number: 7}, &runstate.MergeDrop{}
+		}, "has landed"},
+		"GitHub has it queued": {throughPullRequest(runstate.PullRequest{MergeQueued: true}), "is waiting for GitHub to merge it"},
+		"GitHub merged it":     {throughPullRequest(runstate.PullRequest{Merged: true}), "has landed"},
+		"being landed": {func(run *runstate.State) {
+			throughPullRequest(runstate.PullRequest{})(run)
+			run.Status = runstate.StatusRunning
+		}, "is being landed"},
+		"handed back for a fresh run": {throughPullRequest(runstate.PullRequest{HandedBack: &runstate.PublicationHandBack{At: hours(1)}}), ""},
+		"its merge was dropped": {func(run *runstate.State) {
+			throughPullRequest(runstate.PullRequest{})(run)
+			run.MergeDrop = &runstate.MergeDrop{}
+		}, ""},
+		"nothing asked for its merge": {throughPullRequest(runstate.PullRequest{}), ""},
 	} {
 		b := newStateBench(t)
 		b.sources.Remains = targetBranch{}
@@ -69,5 +84,30 @@ func TestAChangeInTheMergeQueueOrLandedIsPastStopping(t *testing.T) {
 		if err != nil || (said == "") != (test.want == "") || !strings.Contains(said, test.want) {
 			t.Errorf("%s: %q, %v; want %q", name, said, err, test.want)
 		}
+	}
+}
+
+// A pull request handed back gives the item to a fresh run, and that run's own
+// place in the merge queue is what then refuses the stopping.
+func TestAFreshRunOfAHandedBackChangeAnswersForIt(t *testing.T) {
+	t.Parallel()
+	b := newStateBench(t)
+	b.sources.Remains = targetBranch{}
+	b.run(statePiece, 1, throughPullRequest(runstate.PullRequest{HandedBack: &runstate.PublicationHandBack{At: hours(1)}}))
+	b.run(statePiece, 2, func(run *runstate.State) { run.MergeQueue = &runstate.MergeQueueAdmissionRecord{} })
+	b.standing()
+	sources := b.sources
+	said, err := ItemLandings{Sources: func() Sources { return sources }}.PastStopping(context.Background(), b.items[statePiece])
+	if err != nil || !strings.Contains(said, "is in the merge queue") {
+		t.Errorf("%q, %v", said, err)
+	}
+}
+
+// throughPullRequest is a run whose change lands only by GitHub merging its pull
+// request, which stands as given.
+func throughPullRequest(published runstate.PullRequest) func(*runstate.State) {
+	return func(run *runstate.State) {
+		published.Number = 7
+		run.Integration, run.PullRequest = &runstate.Integration{ThroughPullRequest: true}, &published
 	}
 }
