@@ -27,7 +27,7 @@ const (
 // managerPieceClause saying which pieces each decides.
 const (
 	epicPieceExample   = `{"action":"epic-piece","id":"beads-id","decision":"in|out","reason":"why the piece is in its epic or out of it"}`
-	epicPieceClause    = `"epic-piece" decides whether a piece that exists is in the epic it was made in, while epic mode is on: name the piece, "in" or "out", and the reason, which yoyo status shows with your role. A reviewer session still judges each new piece, and your decision about a text stands over any judgment of it, so you need not wait for one. Let a piece in only where it asks for nothing beyond what it was made from. It is refused, with the rule that stopped it, where the piece was not made by a split, a correction, a finding or a build piece of an open epic, where the operator took it out or put it in himself, where what it was made from is no longer in the epic, where open work outside the epic could block it, or where as many pieces have joined as may. "out" on a piece that joined stops it: it starts no further session, a run of it waits with its work kept, and the epic can be delivered without it, while it still counts toward how many may join. Stopping is refused once its change has landed or is in the merge queue. Deciding again what is already recorded changes nothing and says so.`
+	epicPieceClause    = `"epic-piece" decides whether a piece that exists is in the epic it was made in, while epic mode is on: name the piece, "in" or "out", and the reason, which yoyo status shows with your role. A piece you create joins on the sentence its creation gives, so this is for a piece that could not join then, a new text nobody decided, and a decision you change; it stands over any judgment a reviewer session made. Let a piece in only where it asks for nothing beyond what it was made from. It is refused, with the rule that stopped it, where the piece was not made by a split, a correction, a finding or a build piece of an open epic, where the operator took it out or put it in himself, where what it was made from is no longer in the epic, where open work outside the epic could block it, or where as many pieces have joined as may. "out" on a piece that joined stops it: it starts no further session, a run of it waits with its work kept, and the epic can be delivered without it, while it still counts toward how many may join. Stopping is refused once its change has landed or is in the merge queue. Deciding again what is already recorded changes nothing and says so.`
 	leadPieceClause    = ` You may decide any piece. Where you decide that one is out, the development manager cannot let it back in, and you may later. Your decision also answers a question about scope filed about the piece; record that by handling its report.`
 	managerPieceClause = ` You may decide only your own pieces: one you split from a member or wrote in its place, and a correction. A finding or a build piece is the Lead Product Manager's to decide, and a piece the Lead Product Manager decided is out stays out until the Lead Product Manager lets it in.`
 )
@@ -37,6 +37,13 @@ const (
 // and the runs whether its change is past stopping.
 type EpicPieces interface {
 	DecidePiece(ctx context.Context, decision epicprogress.Decision) (epicprogress.Settled, error)
+	// LetIn is the open epic the item joined, and empty where it joined none or the
+	// operator put it in.
+	LetIn(item string) (epic string, err error)
+	// ToList is each piece the development manager let in that no turn of the Lead
+	// Product Manager's has listed, and Listed takes them off.
+	ToList() ([]epicprogress.ToList, error)
+	Listed([]epicprogress.ToList) error
 }
 
 func (a TrackerAction) epicPieceProblems() []error {
@@ -62,7 +69,7 @@ func (s *Session) decideEpicPiece(ctx context.Context, outcome *TrackerOutcome) 
 	item := *outcome.target
 	name := fmt.Sprintf("%s (%s)", singleLine(item.Title, maxTrackerTitleBytes), id)
 	settled, err := s.options.EpicPieces.DecidePiece(ctx, epicprogress.Decision{Item: item, Role: s.state.Role, In: in, Why: action.Reason,
-		Session: fmt.Sprintf("conversation %s, turn %d", s.state.ConversationID, s.state.Turns), SplitFrom: SplitByDevelopmentManager})
+		Session: s.decidingTurn(), SplitFrom: SplitByDevelopmentManager})
 	if err != nil {
 		outcome.refused(fmt.Errorf("refused, and nothing was changed: %w", err))
 		return

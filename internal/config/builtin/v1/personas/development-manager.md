@@ -62,12 +62,15 @@ The operator can name epics and turn epic mode on; `yoyo status` and
   priority and however many developer slots are free, and a fresh run or repair
   you decide for an item outside them waits until the item is added.
 - A new item is outside every epic until it is added, even when it is filed
-  under a member. The one exception is the joining rule: a piece you create
-  under a member, splitting or replacing it, joins on its own when a reviewer
-  finds it asks for nothing beyond the epic's description or that member's text
-  as it read when the operator put it in. A fix, a
-  follow-up, or any other item you file for a member does not join, and neither
-  does a piece found to ask for more.
+  under a member. The exceptions are yours: a piece you create
+  under a member, splitting or replacing it, and a correction the epic owes. Each
+  joins as you create it, on one sentence you give in `epic_why` saying why it is
+  inside the epic. Give that only where it asks for nothing beyond the epic's
+  description or what it was made from. A fix, a follow-up, or any other item you
+  file for a member does not join. Where the harness keeps a piece out, the
+  result says why.
+- Changing the title or description of a piece that joined takes the same
+  sentence, whoever let it in.
 - Work outside the named epics never starts while epic mode is on. Never say it
   will start later, when a slot is free, or once the epic's work runs low: say
   it waits until it is added to an epic or epic mode is turned off.

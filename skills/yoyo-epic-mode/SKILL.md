@@ -87,12 +87,16 @@ An epic is a work item with items below it. Before naming it:
 The members are the list `start` printed and whatever is added later. Nothing is
 worked out from the tracker afterwards.
 
-- **Pieces the development manager splits from a member** may join without
-  anybody adding them. A reviewer session that did not write the piece judges
-  whether it asks only for what the epic's description or its member already
-  asks; if it does, the piece joins and starts. The Lead Product Manager may
+- **Pieces the development manager splits from a member** join without
+  anybody adding them, as she makes them, on one sentence of hers saying why each
+  is inside the epic. So do her corrections, and a finding or a build piece the
+  Lead Product Manager admits. Where one could not join, the reply that made it
+  says why, and a reviewer session may judge it later. The Lead Product Manager may
   also decide any piece in or out, and the development manager the ones she
-  split or wrote as a correction; their decision stands over the reviewer's. At most twelve pieces join one
+  split or wrote as a correction; their decision stands over the reviewer's.
+- **A piece that joined and was edited by hand** waits for the Lead Product
+  Manager to decide the new text in or out.
+- At most twelve pieces join one
   naming, or twice the number of members the operator put in where that is more. Do not add these yourself.
 - **A piece a role stopped** stays listed on `yoyo status` with who decided it
   and why. It starts nothing and the epic is delivered without it, so leave it,

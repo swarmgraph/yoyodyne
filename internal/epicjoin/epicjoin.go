@@ -22,15 +22,20 @@
 // of session before the existing repair from pull request feedback answers it
 // (comment.go).
 //
-// It also judges again a piece whose title, description or acceptance criteria
-// changed since it was judged, and puts each judgment of outside or cannot tell
-// to the Lead Product Manager as a report, whose handling is her answer. The
-// rule is the design's "A piece edited after it joined" and "What records the
-// answer on scope". The code that starts a developer reads the same record
-// (epicprogress.View.TextWait). A piece turned away only because as many had joined
-// as may is judged once there is room, oldest first
-// (docs/decisions/how-many-pieces-may-join-an-epic.md). Where her handling names the operator, the
-// harness puts its own one question to him (operator.go).
+// A piece made by one of those acts is let in by the role that made it, in that
+// act, so what is judged here is a piece no role let in. One that joined is never
+// judged again: a new text of it is the Lead Product Manager's to decide, or is
+// decided by the role that edits it (epicprogress.Decision.Edit). The code that
+// starts a developer reads the same record (epicprogress.View.TextWait).
+//
+// It also judges again a piece that did not join whose title, description or
+// acceptance criteria changed since it was judged, and puts each judgment of
+// outside or cannot tell to the Lead Product Manager as a report, whose handling is
+// her answer. The rule is the design's "What records the answer on scope". A piece
+// turned away only because as many had joined as may is judged once there is room,
+// oldest first (docs/decisions/how-many-pieces-may-join-an-epic.md). Where her
+// handling names the operator, the harness puts its own one question to him
+// (operator.go).
 package epicjoin
 
 import (
@@ -61,6 +66,11 @@ const (
 	// decides. A call the provider refused costs nothing and is not one.
 	RetryAfter  = 30 * time.Minute
 	maxFailures = 6
+
+	// SettlesWithin is how long after an item is made its first judgment waits, so
+	// that the role making it lets it in within its own act and no session is paid
+	// for to say the same.
+	SettlesWithin = 2 * time.Minute
 
 	maxWhyBytes = 2 << 10
 	source      = "harness.epic-join"
@@ -333,6 +343,9 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 				continue
 			}
 			piece, asked := entry.Asked(item.ID)
+			if age := j.Now().Sub(item.CreatedAt); (!asked || piece.Outcome == nil) && age >= 0 && age < SettlesWithin {
+				continue
+			}
 			if !asked {
 				if piece, comment, may := view.MadeFrom(epic, item, j.SplitFrom); may {
 					found = append(found, owed{epic, piece, item, false, judgeIt, comment})
@@ -445,10 +458,10 @@ func joinedHere(view epicprogress.View, epic epicscope.Epic, item string) bool {
 }
 
 // next is what a piece that was asked about owes now, if anything. A text a
-// judgment answered inside goes on. A new text of a piece judged inside is judged
-// again. One judged outside, or that could not be told, is first put to the Lead
-// Product Manager, and a new text is judged only where it was first seen after
-// her recorded handling of that question, which is written into the piece first,
+// judgment answered inside goes on, and a new text of a piece that joined is a
+// role's to decide. One judged outside, or that could not be told, is first put to
+// the Lead Product Manager, and a new text is judged only where it was first seen
+// after her recorded handling of that question, which is written into the piece first,
 // and where her handling does not leave the piece to the operator. One judged
 // outside or cannot tell before the text of what it came from was given, with no
 // handling of its question, is judged once more where rereads says that text can
@@ -501,8 +514,8 @@ func (j Joiner) next(entry epicprogress.Entry, piece epicprogress.Piece, item be
 	if _, judged := piece.JudgedAs(digest); judged {
 		return 0, false, nil
 	}
-	if piece.Outcome.Answer == epicprogress.AnswerInside {
-		return judgeAgain, true, nil
+	if entry.Has(piece.WorkItemID) || piece.Outcome.Answer == epicprogress.AnswerInside {
+		return 0, false, nil
 	}
 	seenAt, seen := piece.SeenAt(digest)
 	switch answer := piece.Answered; {

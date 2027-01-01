@@ -94,10 +94,16 @@ func TestAPieceThatNeverJoinedIsOfferedTheAddAndTheKeepOutOnce(t *testing.T) {
 	}
 }
 
+// An edited text of a joined piece was judged by an earlier build. Its question
+// stands, and is settled as any is.
 func TestAJoinedPieceJudgedOutsideAfterAnEditIsOfferedTheAddAndTheRemove(t *testing.T) {
 	t.Parallel()
 	b := joinedInside(t)
 	b.edit(piece, func(item *beads.WorkItem) { item.Description = "a wider text" })
+	store, err := b.store()
+	b.must(err)
+	b.must(store.Rejudge(b.entry().Naming, piece, "judge-2", epicprogress.TextDigest(b.read(piece))))
+	b.must(store.Judged(b.entry().Naming, piece, epicprogress.Outcome{Answer: epicprogress.AnswerOutside, Why: "it is wider", Session: "session-2"}))
 	b.outsideAndAnswered(piece, true)
 	questions := b.operatorQuestions()
 	if len(questions) != 1 {
@@ -115,11 +121,11 @@ func TestAJoinedPieceJudgedOutsideAfterAnEditIsOfferedTheAddAndTheRemove(t *test
 		t.Errorf("it waits saying %q", why)
 	}
 	// His add keeps it as it reads, and it is never compared again.
-	_, err := b.operator().Add(epic, piece, b.now)
+	_, err = b.operator().Add(epic, piece, b.now)
 	b.must(err)
 	b.edit(piece, func(item *beads.WorkItem) { item.Description = "edited after he added it" })
 	b.round()
-	if why := b.waits(piece); why != "" || len(b.requests) != 2 || len(b.operatorQuestions()) != 1 {
+	if why := b.waits(piece); why != "" || len(b.requests) != 1 || len(b.operatorQuestions()) != 1 {
 		t.Errorf("after his add it waits (%q), with %d calls and %d questions", why, len(b.requests), len(b.operatorQuestions()))
 	}
 }

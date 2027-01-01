@@ -38,7 +38,7 @@ func (f *fakeCorrections) Noted(epic, check string) error {
 	return nil
 }
 
-const correctingAction = `{"action":"create","kind":"feature","title":"Read the new file","description":"Make something read it.","goal":"` + theGoal + `","parent":"yoyodyne-ep","epic_check":"check-1","reason":"the check found it missing"}`
+const correctingAction = `{"action":"create","kind":"feature","title":"Read the new file","description":"Make something read it.","goal":"` + theGoal + `","parent":"yoyodyne-ep","epic_check":"check-1","epic_why":"the epic asks for it","reason":"the check found it missing"}`
 
 // createCorrecting runs one creation in a conversation of the role, with the
 // corrections given.

@@ -13,6 +13,10 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
@@ -369,6 +373,75 @@ type unreachableTracker struct{ *orchestratortest.Tracker }
 
 func (unreachableTracker) Show(context.Context, string) (beads.WorkItem, error) {
 	return beads.WorkItem{}, errors.New("the tracker could not be reached")
+}
+
+// A piece stopped after its change was set aside keeps the change out of the queue,
+// by the decision every run asks, until it is let in again.
+func TestASetAsideChangeOfAStoppedPieceGoesBackOnlyOnceItIsLetInAgain(t *testing.T) {
+	t.Parallel()
+
+	f, _, _, _ := setAsideFixture(t)
+	f.Run.AdmittedRun.State.ProviderSessionID = "developer-session"
+	root, at, item := t.TempDir(), time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC), f.Entry.WorkItemID
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	must(err)
+	_, err = operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", From: "terminal", Members: []string{"yoyodyne-ep.1"}}, at)
+	must(err)
+	progress, err := epicprogress.Open(root, "yoyodyne")
+	must(err)
+	decide := func(in bool, why string) {
+		t.Helper()
+		piece := beads.WorkItem{ID: item, Title: f.Entry.WorkItemTitle, Status: "in_progress", CreatedAt: at.Add(time.Minute)}
+		_, err := progress.DecidePiece(epicprogress.Decision{Item: piece, Role: domain.RoleProductManager, In: in, Why: why, Session: "conversation chat-9, turn 4",
+			SplitFrom: func(string) (string, bool) { return "yoyodyne-ep.1", true }, Items: func() ([]beads.WorkItem, error) { return []beads.WorkItem{piece}, nil },
+			Landed: func() (string, error) { return "", nil }})
+		must(err)
+	}
+	unread := false
+	f.Promoter.Pipeline.MayStart = func(start maystart.Start) maystart.Decision {
+		if unread {
+			return maystart.Decision{Answer: maystart.CouldNotTell, Why: "the record of the named epics cannot be read"}
+		}
+		return maystart.Decide(root, "yoyodyne", start)
+	}
+	decide(true, "the member asks for it")
+	if _, err := f.Release(orchestrator.MergeQueueRelease{EntryID: f.Entry.EntryID, SetAside: true, Reason: "cannot be handed back"}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := f.Queue.Entries(testharness.QueueKey)
+	must(err)
+	refused := func(says ...string) {
+		t.Helper()
+		var refusal orchestrator.MergeQueueEntryRefusal
+		_, err := f.Readmit(orchestrator.MergeQueueReadmission{EntryID: f.Entry.EntryID, Reason: "mended"})
+		if !errors.As(err, &refusal) {
+			t.Fatalf("ReadmitSetAside() error = %v, want it refused", err)
+		}
+		for _, say := range append(says, item, "Nothing was admitted and its change is kept") {
+			if !strings.Contains(refusal.Reason, say) {
+				t.Errorf("the refusal does not say %q: %s", say, refusal.Reason)
+			}
+		}
+		if after, err := f.Queue.Entries(testharness.QueueKey); err != nil || len(after) != len(entries) {
+			t.Errorf("%d entries, %v; want the queue unchanged at %d", len(after), err, len(entries))
+		}
+	}
+	decide(false, "the epic is delivered without it")
+	refused(f.Entry.WorkItemTitle, "decided out by the Lead Product Manager in conversation chat-9, turn 4", "the epic is delivered without it")
+	unread = true
+	refused("cannot be read")
+	unread = false
+	decide(true, "the epic needs it after all")
+	done, err := f.Readmit(orchestrator.MergeQueueReadmission{EntryID: f.Entry.EntryID, Reason: "mended"})
+	if err != nil || done.Entry.Supersedes != f.Entry.EntryID || done.Entry.ApprovedHead != f.Entry.ApprovedHead {
+		t.Fatalf("ReadmitSetAside() once it was let in again = %#v, %v; want the same change admitted", done, err)
+	}
 }
 
 // After a set-aside, her "readmit" answer puts the same approved commit back in

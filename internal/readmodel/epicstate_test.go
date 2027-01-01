@@ -1011,7 +1011,7 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 			b.join(statePiece, stateOne, hours(1))
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerInside, Why: "it is asked for"}
 			b.entry.Pieces[0].Digest = epicprogress.TextDigest(beads.WorkItem{Title: "the text it was judged on"})
-		}, "starts no developer: its title, description or acceptance criteria changed since a reviewer judged it inside epic " + stateEpic, EpicWorking},
+		}, "starts no developer: its title, description or acceptance criteria changed since it was let into epic " + stateEpic, EpicWorking},
 		"joined and its new text judged outside": {func(b *stateBench) {
 			b.join(statePiece, stateOne, hours(1))
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}
@@ -1059,8 +1059,9 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 				t.Errorf("it says\n%s\nwant %q", standing.render(), test.says)
 			}
 			operator := resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{Needs: "x", Reason: ownership.OperatorOwnHold}}).Ownership.Owner
-			for answered, owner := range map[string]Mover{"joined, judged outside, and answered that only the operator can take it out": operator, "judged outside and answered with a rewrite": MoverDevelopmentManager} {
-				if name == answered && (len(standing.Waits) != 1 || standing.Waits[0].Owner != owner || owner == MoverProductManager) {
+			for answered, owner := range map[string]Mover{"joined, judged outside, and answered that only the operator can take it out": operator, "judged outside and answered with a rewrite": MoverDevelopmentManager,
+				"joined and its text changed since": MoverProductManager} {
+				if name == answered && (len(standing.Waits) == 0 || standing.Waits[len(standing.Waits)-1].Owner != owner || operator == MoverProductManager) {
 					t.Errorf("waits = %+v, want one owed by %v", standing.Waits, owner)
 				}
 			}
@@ -1071,6 +1072,35 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 				t.Errorf("waits = %+v, want the reviewer's", standing.Waits)
 			}
 		})
+	}
+}
+
+// That the Lead Product Manager's next turn is to list a piece is nothing anybody
+// owes, so it is no wait, and no pass starts for it.
+func TestAPieceToBeListedStartsNoPass(t *testing.T) {
+	t.Parallel()
+	b := newStateBench(t)
+	b.landed(stateOne, stateTwo)
+	b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1), Digest: epicprogress.TextDigest(b.items[statePiece]),
+		Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerInside, Why: "it is asked for", Role: domain.RoleDevelopmentManager, Session: "conversation chat-1, turn 2"}}}
+	b.join(statePiece, stateOne, hours(1))
+	b.entry.Joined[0].ToList = true
+	b.ready = []string{statePiece}
+	waits := b.read().Open[0].EpicStanding.Waits
+	record, view := wakeRecords(t)
+	for _, event := range EpicWakeEvents(wakeEpics(waits, true), record, view, nil, nil) {
+		if !strings.HasPrefix(event.Key, "feedback:") {
+			t.Errorf("a pass starts for %+v", event)
+		}
+	}
+	// A new text of the same piece is the Lead Product Manager's step, and wakes them.
+	b.set(statePiece, func(item *beads.WorkItem) { item.Description = "edited by hand" })
+	woken := false
+	for _, event := range EpicWakeEvents(wakeEpics(b.read().Open[0].EpicStanding.Waits, true), record, view, nil, nil) {
+		woken = woken || event.Role == domain.RoleProductManager && strings.Contains(event.Says, "waits for the Lead Product Manager to decide it in or out")
+	}
+	if !woken {
+		t.Error("an edit by hand wakes nobody")
 	}
 }
 

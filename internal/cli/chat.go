@@ -2425,15 +2425,23 @@ func conversationEpicPieces(parts components) chat.EpicPieces {
 	if err != nil {
 		return nil
 	}
-	return epicPieces{parts, store.DecidePiece}
+	return epicPieces{store, parts}
 }
 
 // epicPieces answers what a decision asks beside the record: what the piece waits
 // on, from every item the tracker holds, and whether its change is past stopping,
 // from its runs.
 type epicPieces struct {
-	parts  components
-	decide func(epicprogress.Decision) (epicprogress.Settled, error)
+	epicPieceRecord
+	parts components
+}
+
+// epicPieceRecord is the epics' progress as a role's decisions about pieces use it.
+type epicPieceRecord interface {
+	DecidePiece(epicprogress.Decision) (epicprogress.Settled, error)
+	LetIn(item string) (epic string, err error)
+	ToList() ([]epicprogress.ToList, error)
+	Listed([]epicprogress.ToList) error
 }
 
 func (e epicPieces) DecidePiece(ctx context.Context, decision epicprogress.Decision) (epicprogress.Settled, error) {
@@ -2446,7 +2454,7 @@ func (e epicPieces) DecidePiece(ctx context.Context, decision epicprogress.Decis
 	decision.Landed = func() (string, error) {
 		return readmodel.ItemLandings{Sources: func() readmodel.Sources { return standingSources(e.parts.configPath) }}.PastStopping(ctx, decision.Item)
 	}
-	return e.decide(decision)
+	return e.epicPieceRecord.DecidePiece(decision)
 }
 
 // conversationEpicTies is the epics' progress, where a tie of a member to the

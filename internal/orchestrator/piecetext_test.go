@@ -20,7 +20,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-const textWaits = "its title, description or acceptance criteria changed since a reviewer judged it inside epic yoyodyne-epic, so it waits for the new text to be judged"
+const textWaits = "its title, description or acceptance criteria changed since it was let into epic yoyodyne-epic, so it waits for the Lead Product Manager to decide it in or out"
 
 // judgedTexts answers as the records would for a piece judged inside on the text
 // "judged", and counts what it was asked.
@@ -68,7 +68,7 @@ func TestAPieceWhoseTextWasNotJudgedInsideStartsNoRun(t *testing.T) {
 			if !errors.As(err, &refused) || refused.Decision.Answer != test.answer || tracker.Claimed || len(provider.Requests) != 0 {
 				t.Fatalf("Run() = %v, claimed %t, %d calls; want it refused before anything is claimed", err, tracker.Claimed, len(provider.Requests))
 			}
-			if test.answer == maystart.MayNot && !strings.Contains(err.Error(), "waits for the new text to be judged") {
+			if test.answer == maystart.MayNot && !strings.Contains(err.Error(), "waits for the Lead Product Manager to decide it") {
 				t.Errorf("the refusal says %q", err)
 			}
 			// The reading compared is the one the run was about to use.
@@ -109,7 +109,7 @@ func TestARunUnderWayWaitsForItsTextToBeJudgedWithItsWorkKept(t *testing.T) {
 		return texts.wait(item)
 	}
 	paused, err := pipeline.Run(context.Background(), "yoyodyne-task")
-	if err != nil || paused.PausedByEpic == nil || !strings.Contains(paused.PausedByEpic.Error(), "waits for the new text") || len(provider.Requests) != 0 || !tracker.Claimed {
+	if err != nil || paused.PausedByEpic == nil || !strings.Contains(paused.PausedByEpic.Error(), "waits for the Lead Product Manager") || len(provider.Requests) != 0 || !tracker.Claimed {
 		t.Fatalf("Run() = %#v, %v; want it waiting before its developer session with its item claimed", paused, err)
 	}
 	waiting := waitsForEpic(t, store, paused.RunID)

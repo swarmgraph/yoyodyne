@@ -126,10 +126,10 @@ func (t PieceTexts) refuse(item beads.WorkItem, runID string) *OutsideNamedEpics
 	switch {
 	case err != nil:
 		return &OutsideNamedEpicsError{WorkItemID: item.ID, RunID: runID, Decision: maystart.Decision{Answer: maystart.CouldNotTell,
-			Why: fmt.Sprintf("whether its text was judged inside its epic could not be read (%v)", err)}}
+			Why: fmt.Sprintf("whether its text was decided inside its epic could not be read (%v)", err)}}
 	case why != "":
 		return &OutsideNamedEpicsError{WorkItemID: item.ID, RunID: runID, Decision: maystart.Decision{Answer: maystart.MayNot, Why: why,
-			Clears: "a reviewer session judges its text as it reads now inside the epic, or its text is put back to one judged inside"}}
+			Clears: "the Lead Product Manager decides with the `epic-piece` action that it is in the epic as it reads now, or its text is put back to one decided or judged inside"}}
 	}
 	return nil
 }

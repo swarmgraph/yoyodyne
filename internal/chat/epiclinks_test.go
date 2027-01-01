@@ -44,8 +44,8 @@ func epicLinkTracker() placingTracker {
 // its epic, and a move of open outside work under a member, are refused when
 // written, naming the member, the item and the add that brings it in. A link to
 // closed work, to another member, or between items outside every epic is carried
-// out, and so is the development manager's split of a member, which is judged
-// for joining in the same act.
+// out, and so is the development manager's split of a member, which joins
+// in the same act.
 func TestALinkFromANamedEpicToOpenWorkOutsideItIsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -57,7 +57,7 @@ func TestALinkFromANamedEpicToOpenWorkOutsideItIsRefused(t *testing.T) {
 			`{"action":"link","id":"yoyodyne-e.1","depends_on":"yoyodyne-old","reason":"it built on finished work"}`,
 			`{"action":"link","id":"yoyodyne-e.1","depends_on":"yoyodyne-e.2","reason":"members in order"}`,
 			`{"action":"link","id":"yoyodyne-out","depends_on":"yoyodyne-old","reason":"outside work in order"}`,
-			`{"action":"create","kind":"feature","title":"Half of the member","description":"The first half.","goal":"`+recordedGoal+`","parent":"yoyodyne-e.1","reason":"too large for one change"}`),
+			`{"action":"create","kind":"feature","title":"Half of the member","description":"The first half.","goal":"`+recordedGoal+`","parent":"yoyodyne-e.1","epic_why":"the member asks for it","reason":"too large for one change"}`),
 		"Sequenced.")
 	session.options.EpicLinks = namedEpic{epic: "yoyodyne-e", items: []string{"yoyodyne-e.1", "yoyodyne-e.2"}}
 
@@ -252,7 +252,7 @@ func TestADevelopmentManagersCreationUnderTheEpicItselfIsRefused(t *testing.T) {
 	session := developmentManagerSession(t, tracker,
 		trackerReply("Filing it.",
 			`{"action":"create","kind":"feature","title":"A fix under the epic","description":"The fix.","goal":"`+recordedGoal+`","parent":"yoyodyne-e","reason":"it was found during the epic"}`,
-			`{"action":"create","kind":"feature","title":"Half of the member","description":"The first half.","goal":"`+recordedGoal+`","parent":"yoyodyne-e.1","reason":"too large for one change"}`),
+			`{"action":"create","kind":"feature","title":"Half of the member","description":"The first half.","goal":"`+recordedGoal+`","parent":"yoyodyne-e.1","epic_why":"the member asks for it","reason":"too large for one change"}`),
 		"Filed.")
 	session.options.EpicLinks = namedEpic{epic: "yoyodyne-e", items: []string{"yoyodyne-e.1", "yoyodyne-e.2"}}
 
