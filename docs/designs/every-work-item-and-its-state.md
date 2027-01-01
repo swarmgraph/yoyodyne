@@ -11,25 +11,28 @@ covers:
     - internal/readmodel/notstarted.go
     - internal/readmodel/workitemplaces.go
     - internal/readmodel/workitemstates.go
+    - internal/readmodel/workitemmoves.go
+    - internal/readmodel/workitemmoved.go
     - internal/dashboard/assets/dashboard.js
     - internal/dashboard/assets/shell.html
     - internal/dashboard/assets/work-items.js
-checked_at: 61bb563644ec3ae0fb30676d4b7b6e2f86f84a51
+    - internal/dashboard/assets/states.svg
+checked_at: e56068fceff74ece0152c02788405f7651152ea9
 built: partly built
 parent: dashboard-design
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T18:33:36.858424Z
-    reason: Carries two approved changes. The list of moves gains an item opened again while its stopped run or its approved change still holds it, and says that a change which lands without finishing its item, in a project with no merge queue, takes the item from being worked on to held back; both were read in the code of the piece that builds the moves (yoyodyne-8a8zs.2) at 32950cc4e. Piece 7a (yoyodyne-hc6st) is marked built. The section on answering a decision on its item becomes a summary with a link, because its own design is on main at 8f2e44e62 and rules differently on where who took an act is kept; its checks and rejected alternatives are in that design and leave this one. What is built is now said only in the section on build pieces. The diagram and the moves stay marked as not built until that piece is on main. No test was run.
+    at: 2027-01-01T05:33:37.931188Z
+    reason: 'Marks build piece 2 as built, now that the moves, the diagram, the two tests and the comparison in the maintenance pass (yoyodyne-8a8zs.2) are on main, and adds the two files of the read model and the picture to the files covered. Carries the approved change that asked for this, with one difference: internal/maintain/itemmoves.go is not added, because a design may cover only files its parent covers and the dashboard design does not cover that folder. It also records three details of what was built that the other sections do not give. No rule changes. Read on main at e56068fce. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-31T18:33:36.858424Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 420, for document-420.1 under the automatic approval policy
+    at: 2027-01-01T05:33:37.931188Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 488, for document-488.1 under the automatic approval policy
 ---
 Part of: overview > dashboard > dashboard-design
 
@@ -360,10 +363,13 @@ The view is served at `/api/work-items` under the dashboard's existing token rul
 
 ## Build pieces
 
-The view came first, on what the records already gave, as the operator asked for the document pages and his assistant suggested here. It needed no sample data, because its rows were real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: what is left is built as 7b, 6 and 8, with 2 whenever it is reached. A piece not marked as built here is not built.
+The view came first, on what the records already gave, as the operator asked for the document pages and his assistant suggested here. It needed no sample data, because its rows were real from the start: anything not worked out yet says so in the row. Each piece can be used when it lands. They belong to the dashboard epic the operator asked for (yoyodyne-8a8zs). The numbers are names and not an order: of what is left, 7b is built before 6 and 8. A piece not marked as built here is not built.
 
 1. **The view on a page of its own. Built** (yoyodyne-8a8zs.1). The list of states, details and sentences; the reading, with its tests; and the page with its rows, filter, search, priority order and count of hidden items. The choice of order by state, priority or time in state followed it (yoyodyne-8a8zs.16). So did the correction of what needs a decision, which also wrote the question and the choices for each kind of stop (yoyodyne-15vri). Both are built.
-2. **The moves, the diagram and what keeps it true** (yoyodyne-8a8zs.2). The moves in the list, the diagram's page, the two tests, and the comparison in the maintenance pass with its report. Follows piece 1.
+2. **The moves, the diagram and what keeps it true. Built** (yoyodyne-8a8zs.2). The moves in the list, the diagram, the two tests, and the comparison in the maintenance pass with its report. Read on main at e56068fce on December 31, 2026, it has three details the sections above do not give:
+   - What the section on the state diagram calls a page opens as a window over the front page, and has an address of its own.
+   - The comparison is of main states, with cannot be read counted as a place of its own. Moves between the details of one state are listed and drawn but not compared, because a run passes through its steps faster than anybody reads them. An item one of whose runs cannot be read is left out of the comparison.
+   - The small file of last states also keeps each item's detail. It is replaced only once what it showed has been reported, so a pass that could not file its report makes the same comparison again at the next one. That step is in `internal/maintain/itemmoves.go`, which this design does not list among the files it covers, because its parent does not cover that folder.
 3. **One reason for each ready item, and what counts as a stall. Built** (yoyodyne-s1x5e).
 4. **The times. Built** (yoyodyne-8a8zs.3). The run record says when the run entered its current phase, and a run started before the field existed says not recorded until its phase next changes. Documents being published are listed below the view, each with its title, its step and since when. The two other orders and `yoyo status --items`, which prints the unfinished items by state, or every item with `--all`, and gives the reading whole with `--json`, are an item of their own that follows piece 5 (yoyodyne-8a8zs.15), and are not built.
 5. **The view on the front page. Built** (yoyodyne-8a8zs.4). It took its place there, the replaced sections went, Roles at work was added, the run's details moved to the card, and the recorded order of sections changed with it.
