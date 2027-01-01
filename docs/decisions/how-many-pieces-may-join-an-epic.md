@@ -4,7 +4,7 @@ kind: decision
 title: How many pieces may join an epic without the operator grows with the members he put in it
 supports:
     - v1-goals
-built: built
+built: partly built
 parent: epic-mode-design
 passages:
     - id: p0.1
@@ -26,56 +26,66 @@ passages:
     - id: p0.5
       at: decision/5
       words: A piece turned away for the limit alone
-      changed: 2
+      changed: 3
     - id: p0.6
       at: decision/6
       words: Status says how many have joined and how
       changed: 0
-    - id: p0.7
+    - id: p3.1
       at: decision/7
+      words: A piece that depends on another piece waiting
+      changed: 3
+    - id: p0.7
+      at: decision/8
       words: Every other rule on what may join is
       changed: 2
+open_edits:
+    - revision: 3
+      passage: p3.1
+      next: product-manager
+      opened: 2027-01-01T22:47:18.695769Z
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T20:13:01.399525Z
-    reason: The record still said a separate reviewer judges each piece, and judges one turned away for the limit again once there is room. The change that ends those judgments (yoyodyne-ifd.428.252) lets such a piece in on the judgment it already has, and leaves every undecided piece to the Lead Product Manager. The limit itself does not change. Read from that change's commit 020de8f0f; no test was run.
+    at: 2027-01-01T23:12:19.037922Z
+    reason: Two reports on the change that asks the operator one question about room in an epic (yoyodyne-ifd.428.254). Point 5 and the section on where it is built would have been untrue once that change lands (report-5a509fadfc4dfd4e800110c8fead4d74). A piece that depends on another piece waiting for room is refused and its decision lost (report-0fe0419fc05345ace4c54201c2dcd039), so point 7 rules that it waits too and names one build piece. Read at that change's commit d70c96415; no test was run.
     outcomes:
         - passage: p0.5
           outcome: existing-work
-          names: yoyodyne-ifd.428.252
-        - passage: p0.7
-          outcome: existing-work
-          names: yoyodyne-ifd.428.252
+          names: yoyodyne-ifd.428.254
+        - passage: p3.1
+          outcome: open
+          names: product-manager
     impact:
         passages:
             - passage: p0.5
               answers:
                 - item: yoyodyne-ifd.428.252
-                  why: None applies. This is the change that builds what the passage now says, so the two agree.
+                  why: None applies. That change is on main. It made a waiting piece join on the judgment it already has, and this keeps that.
                 - item: yoyodyne-ifd.428.254
-                  why: None applies. It replaces the question about each waiting piece with one question for the epic. The passage does not say how many questions there are, and the document names that as a later build piece.
+                  why: None applies. This is the change that builds what the passage now says, and the text was read from its approved commit.
                 - item: yoyodyne-8a8zs.17
                   why: None applies. The operator still adds an item to an epic or keeps it out with the same two acts, and what each does is unchanged.
                 - item: yoyodyne-l9py6
                   why: None applies. It is about answering document approvals, proposed changes and a role's questions on the item, and no rule on what joins an epic bears on how those are answered.
-            - passage: p0.7
+            - passage: p3.1
         follows:
-            - A piece waiting for room joins with no paid session once the operator adds members, and one that nobody decided is the Lead Product Manager's step.
+            - A decision to let a piece in is kept while the epic is full, so nobody makes it twice.
+            - Once point 7 is built, a member split into dependent steps shows the operator every step that needs room in one question.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2027-01-01T20:13:01.399525Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 541, for document-541.1 under the automatic approval policy
+    at: 2027-01-01T23:12:19.037922Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 586, for document-586.1 under the automatic approval policy
 ---
 # How many pieces may join an epic without the operator grows with the members he put in it
 
 Part of: overview > epic-mode > epic-mode-design
 
-Decided on December 27, 2026 by the architect, from a report by the developer of the change that lets split pieces join on their own (yoyodyne-xr97r). Built on December 28, 2026 by the change that makes the limit grow with the members (yoyodyne-gyhky). Revised on January 1, 2027 for the change after which no reviewer judges whether a piece belongs (yoyodyne-ifd.428.252), and read from that change's commit 020de8f0f. No test was run for this revision.
+Decided on December 27, 2026 by the architect, from a report by the developer of the change that lets split pieces join on their own (yoyodyne-xr97r). Built on December 28, 2026 by the change that makes the limit grow with the members (yoyodyne-gyhky). Revised on January 1, 2027 for two changes: the one after which no reviewer judges whether a piece belongs (yoyodyne-ifd.428.252), and the one that asks the operator a single question when an epic is full (yoyodyne-ifd.428.254), read from its commit d70c96415. Point 7 was added in the same revision and is not built. No test was run for this revision.
 
 ## What was wrong
 
@@ -89,8 +99,9 @@ The epic on working from the document tree (yoyodyne-k6p43) had reached twelve. 
 2. **Only his own acts raise it.** A piece that joined is not a member he put in, so joining never raises the limit. The rule is held in code and no setting changes it.
 3. **What counts as joined does not change.** A piece he took out still counts, and an item he adds never does.
 4. **A limit that falls takes nothing out.** Where he removes members and the limit drops below what has joined, those pieces stay and no more join until there is room.
-5. **A piece turned away for the limit alone is not judged again.** One that a reviewer had already judged inside joins once there is room, oldest first, where its text is still the text that was judged. Any question filed about it is recorded as answered by that. One whose text has changed since, or that nobody decided, is the Lead Product Manager's to decide. Where a role would let a piece in and there is no room, the harness refuses and says so, and the piece starts nothing. The Lead Product Manager lets it in when there is room, or files the command with which the operator adds it. A piece he kept out does not join, and neither does one split from a member he has taken out.
+5. **A piece turned away for the limit alone is not judged again.** Where a role lets a piece in and there is no room, the harness records the decision, and the piece waits and starts nothing. It joins on that decision once there is room, oldest first, where its text is still the text that was decided. One that a reviewer had already judged inside, in an earlier build, joins the same way. While any piece needs room, the operator is asked one question for the epic, and the question ends when none does. One whose text has changed since, or that nobody decided, is the Lead Product Manager's to decide. A piece he kept out does not join, and neither does one split from a member he has taken out.
 6. **Status says how many have joined and how many may**, with the number worked out for that epic.
+7. **A piece that depends on another piece waiting for room waits with it.** Open work outside the epic still stops a piece from being let in. A piece that a role has let into the same epic, and that waits only for room, is not counted as such work. So the decision about the later piece is recorded, and the operator's question names both. The later piece joins only once every piece it depends on is in the epic or closed, even where it has waited longer. Where a piece it depends on is then decided out, or kept out by the operator, the later piece is the Lead Product Manager's to decide again.
 
 Every other rule on what may join is unchanged: the acts that may make a piece, and the refusal of anything he took out. Who decides whether a piece belongs is settled by [the decision that the role making a piece decides](roles-decide-what-joins-an-epic.md).
 
@@ -98,15 +109,31 @@ Every other rule on what may join is unchanged: the acts that may make a piece, 
 
 The limit is there so that decisions that are each a little generous cannot add up to an epic he did not name. Twelve does that for a small epic. In a large one it stops ordinary splitting instead. Twice the members lets each member be split into about three, which is what the work item size range leads to, and keeps the total tied to what he chose.
 
+## Why a dependent piece waits rather than being refused
+
+One member is often split into steps that depend on one another. Refusing the later steps would show the operator only the first, so he would make room for one piece when four need it. The Lead Product Manager would also have to decide each later step again after the one before it joined. Waiting widens nothing, because every one of the pieces has been decided and each still takes a place under the limit.
+
 ## Where it is built
 
-- `MayJoin` in `internal/epicprogress/epicprogress.go` works out the limit.
-- `DecidePiece` in `internal/epicprogress/decide.go` refuses to let in a piece there is no room for. It asks again while it holds the operator's record still, so two pieces cannot take one last place.
-- `HasRoomAgain` in `internal/epicprogress/epicprogress.go` says whether a piece judged inside and turned away may join now. `JoinForRoom` in `internal/epicprogress/store.go` lets it in, and writes nothing where the last place has just been taken or its text has changed.
-- `internal/epicjoin/pieces.go` puts the waiting pieces in order, oldest first. It calls no AI provider for any of them.
-- Status shows both numbers under an epic once a piece has joined it. While a finding or a build piece that was judged inside waits only for room, the operator is asked about it once. That question gives both numbers too, worked out as things stand when it is shown.
+Points 1 to 6 are built:
 
-One question for the whole epic, in place of one for each such piece, is a later build piece of [the decision on who decides](roles-decide-what-joins-an-epic.md).
+- `MayJoin` in `internal/epicprogress/epicprogress.go` works out the limit.
+- `DecidePiece` in `internal/epicprogress/decide.go` records a role's decision, and says that the piece waits where there is no room. It works that out again while it holds the operator's record still, so two pieces cannot take one last place.
+- `HasRoomAgain` in `internal/epicprogress/epicprogress.go` says whether a waiting piece may join now. `JoinForRoom` in `internal/epicprogress/store.go` lets it in, and writes nothing where the last place has just been taken or its text has changed.
+- `internal/epicjoin/pieces.go` puts the waiting pieces in order, oldest first. It calls no AI provider for any of them.
+- `internal/epicprogress/room.go` works out which pieces need room, at each reading, and keeps the identifier of the question that stands. `internal/epicjoin/room.go` files the question, with one command that adds every piece it names. A piece turned away later is shown in the question that stands, and no second one is sent.
+- Status shows both numbers under an epic once a piece has joined it.
+
+Point 7 is not built. Until it is, a piece that depends on one waiting for room is refused as blocked by open work outside the epic, and its decision is not recorded.
+
+### The build piece for point 7
+
+One piece, about 200 to 350 changed lines with its tests, after the change that asks the one question:
+
+- The check of outside work in `internal/epicprogress/decide.go` leaves out a blocking item that is itself decided in and waiting for room in the same epic. It looks past such an item to what that one depends on, as it does for a piece in the epic.
+- A piece is not let in for room while anything it depends on is open and outside the epic. The next one that may join is taken instead.
+- A waiting piece that depends on one decided out, kept out, or no longer waiting for room is a step the Lead Product Manager owes, and the operator's question leaves it out.
+- Nothing new is kept in the record. All of this is worked out at each reading from the decisions and from the links in the tracker.
 
 [The epic mode design](../designs/epic-mode-design.md) states the rest of what may join.
 
@@ -118,13 +145,22 @@ One question for the whole epic, in place of one for each such piece, is a later
 - **Counting joined pieces as members.** The limit would rise each time a piece joined, and so would hold nothing.
 - **Asking the operator to raise it each time.** It asks him to approve work already found to be inside what he named.
 - **Judging a waiting piece again once there is room.** Its text has not changed, so a second judgment could only repeat the first or contradict it, and reviewers no longer decide what belongs in an epic.
+- **Letting a dependent piece join before the one it depends on.** It would hold a place in a full epic while able to start nothing.
 
 ## How it is checked
 
-The tests in `internal/epicprogress/epicprogress_test.go` and `internal/epicjoin/room_test.go` show that:
+The tests in `internal/epicprogress/epicprogress_test.go`, `internal/epicprogress/decide_test.go` and `internal/epicjoin/room_test.go` show that:
 
 - the limit is twelve for an epic with few members, and twice the members for a larger one;
+- a decision to let a piece in while there is no room is recorded, and the piece waits;
 - pieces waiting for room join oldest first once he has added enough members, only as many as there is room for, and with no call to a provider;
 - a piece rewritten while it waited does not join, and the Lead Product Manager decides it;
 - a piece he kept out does not join;
-- he is asked once about a finding there is no room for, and its joining answers that question.
+- three pieces turned away make one question naming all three, a fourth is shown in it with no second question sent, and it ends when none needs room.
+
+The build piece for point 7 adds tests that show:
+
+- of two pieces where the second depends on the first, both decisions are recorded in a full epic, and one question names both;
+- with room for one, the first joins, even where the second was decided earlier;
+- where the first is decided out, the second leaves the question and is the Lead Product Manager's step;
+- a piece that depends on open work nobody let in is still refused.
