@@ -10,11 +10,15 @@ import (
 )
 
 // Page is what the dashboard's Workflow page shows: the picture along each path
-// it offers, in both arrangements, and the whole outline. Every position and
-// every word is worked out here, and the page places them.
+// it offers, in both arrangements, what opening each box says, and the whole
+// outline. Every position and every word is worked out here, and the page
+// places them.
 type Page struct {
 	DrawnFrom string     `json:"drawn_from"`
 	Paths     []PagePath `json:"paths"`
+	// Panels is what opening each box says, by the box's identifier. It is the
+	// same whichever path is shown.
+	Panels map[string]Panel `json:"panels"`
 	// Outline is what `yoyo workflow draw` prints.
 	Outline string `json:"outline"`
 	// Steps is the steps of a run, which stand below the roles.
@@ -84,7 +88,7 @@ const AllHandoffs = "All handoffs"
 
 // ForPage is the page of a picture.
 func ForPage(picture readmodel.WorkflowPicture) Page {
-	page := Page{DrawnFrom: picture.DrawnFrom, Outline: Text(picture), Steps: stepsForPage(picture.Steps)}
+	page := Page{DrawnFrom: picture.DrawnFrom, Outline: Text(picture), Panels: panels(picture), Steps: stepsForPage(picture.Steps)}
 	for _, name := range Offered(picture) {
 		along, says, _ := Along(picture, name)
 		page.Paths = append(page.Paths, PagePath{Name: name, Says: says,

@@ -3687,8 +3687,19 @@ span.tree-caret {
 }
 
 .workflow-picture .line,
+.workflow-picture .box,
 .workflow-picture .arrow {
   cursor: pointer;
+}
+
+.workflow-picture .box:hover rect {
+  fill: var(--accent-paper);
+}
+
+/* The box the panel is open on has a thicker edge, and the panel its name. */
+.workflow-picture .box[aria-expanded="true"] rect {
+  stroke: var(--accent);
+  stroke-width: 3;
 }
 
 .workflow-picture .arrow rect {
@@ -3722,14 +3733,72 @@ span.tree-caret {
 
 /* The steps of a run are read and not pressed. */
 .workflow-still .line,
+.workflow-still .box,
 .workflow-still .arrow {
   cursor: auto;
+}
+
+.workflow-still .box:hover rect {
+  fill: var(--panel-inset);
 }
 
 .workflow-still .arrow:hover rect {
   fill: var(--panel);
 }
 
+/* What a box says when it is opened: beside the wide picture, below the bar
+   and scrolling by itself, and under the box in the one column. */
+.workflow-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: var(--gap-16);
+  align-items: start;
+}
+
+.workflow-panel {
+  margin-top: var(--gap-4);
+  padding: var(--gap-12);
+  background: var(--panel-inset);
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.workflow-beside .workflow-panel {
+  position: sticky;
+  top: 9rem;
+  max-height: calc(100vh - 10rem);
+  overflow-y: auto;
+  margin: var(--gap-16) 0;
+}
+
+.workflow-panel:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.workflow-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--gap-8);
+}
+
+#workflow .workflow-panel h3 {
+  margin: 0;
+}
+
+.workflow-panel ul {
+  margin: 0;
+  padding-left: var(--gap-16);
+  font-size: var(--size-14);
+}
+
+.workflow-panel li {
+  margin-bottom: var(--gap-4);
+}
+
+.workflow-panel h4,
 .workflow-list h4 {
   margin: var(--gap-12) 0 var(--gap-4);
   font-size: var(--size-14);

@@ -231,6 +231,12 @@ the pair, each attempt's endpoint and how it ended; for a merge queue candidate,
 the candidate's record and its review show the endpoint that served it. A
 project without `failover` enabled on the reviewer is reviewed as before.
 
+A run whose change no developer made, such as one that publishes a document,
+does not use the pair: its review is made on the reviewer's own provider, on the
+model [its kind of change](#the-reviewers-model-by-kind-of-change) names, and
+waits out a usage limit there. The merge queue's review of the same change does
+use the pair.
+
 ### Seeing which endpoint served a run
 
 `yoyo status <item>` prints, under each of the item's runs, the lines the

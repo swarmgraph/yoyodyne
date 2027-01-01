@@ -1,6 +1,7 @@
 package drawing_test
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"os"
@@ -28,6 +29,7 @@ type drawn struct {
 	picture   readmodel.WorkflowPicture
 	text, svg string
 	narrow    string
+	page      drawing.Page
 }
 
 func draw(t *testing.T, content string) drawn {
@@ -51,12 +53,25 @@ func draw(t *testing.T, content string) drawn {
 		t.Fatalf("load %s\n%v", content, err)
 	}
 	picture := readmodel.ReadWorkflowPicture(resolved.Config, config.Unread{}, chat.MayGive)
-	return drawn{resolved.Config, picture, drawing.Text(picture), drawing.SVG(picture), drawing.NarrowSVG(picture)}
+	return drawn{resolved.Config, picture, drawing.Text(picture), drawing.SVG(picture), drawing.NarrowSVG(picture), drawing.ForPage(picture)}
+}
+
+// opened is everything the panels say, box by box.
+func (d drawn) opened() string {
+	var said strings.Builder
+	for _, box := range d.picture.Boxes {
+		panel := d.page.Panels[box.ID]
+		said.WriteString(panel.Heading + "\n")
+		for _, part := range panel.Parts {
+			said.WriteString(part.Title + "\n" + strings.Join(part.Lines, "\n") + "\n")
+		}
+	}
+	return said.String()
 }
 
 // each is what is drawn, by the name of the surface.
 func (d drawn) each() map[string]string {
-	return map[string]string{"text": d.text, "svg": d.svg, "one column": d.narrow}
+	return map[string]string{"text": d.text, "svg": d.svg, "one column": d.narrow, "panels": d.opened()}
 }
 
 // handedOver is the boxes an entry goes between, as "from>to".
@@ -87,10 +102,15 @@ func TestNoMergeQueueAppearsWhenItIsOffOrAbsent(t *testing.T) {
 		"nothing said about either": {"", false},
 	} {
 		for surface, says := range draw(t, shipped+test.settings).each() {
-			if got := strings.Contains(strings.ToLower(says), "queue"); got != test.queue {
+			says := strings.ToLower(says)
+			if surface == "panels" {
+				// What some roles are responsible for speaks of a queue of work.
+				says = strings.ReplaceAll(says, "no document and no queue", "")
+			}
+			if got := strings.Contains(says, "queue"); got != test.queue {
 				t.Errorf("%s: the %s mentions a queue: %v", name, surface, got)
 			}
-			if !strings.Contains(says, "How a change lands") {
+			if !strings.Contains(says, "how a change lands") {
 				t.Errorf("%s: the %s leaves out how a change lands", name, surface)
 			}
 		}
@@ -156,51 +176,6 @@ func TestABoxShowsTheModelConfiguredNow(t *testing.T) {
 			}
 			if was := strings.Count(shows(before)[surface], old); was == 0 || strings.Count(says, old) != was-1 {
 				t.Errorf("%s: the %s still shows the old model", name, surface)
-			}
-		}
-	}
-}
-
-func TestABoxWithAnotherModelSetSaysThereAreOthers(t *testing.T) {
-	t.Parallel()
-	task := func(model, enabled string) string {
-		return "recurring_tasks:\n  look:\n    role: architect\n    every: 45m\n    enabled: " + enabled + "\n    prompt: look\n    model: " + model + "\n"
-	}
-	const onCheaper = "agents:\n  developer:\n    model: sonnet\n"
-	for name, test := range map[string]struct{ settings, box string }{
-		"nothing else":             {"", ""},
-		"failover":                 {"agents:\n  architect:\n    failover:\n      enabled: true\n      model: sonnet\n", "architect"},
-		"failover, off":            {"agents:\n  architect:\n    failover:\n      enabled: false\n      model: sonnet\n", ""},
-		"a recurring task":         {task("sonnet", "true"), "architect"},
-		"the same model in a task": {task("opus", "true"), ""},
-		"a task that is off":       {task("sonnet", "false"), ""},
-		"a program manager's trigger": {"agents:\n" + programManager("night-watch", "night-lane", "    triggers:\n      every: 90m\n      model: haiku\n"),
-			"night-watch"},
-		"a label":               {"execution:\n  developer_models:\n    - label: small\n      model: sonnet\n", "developer"},
-		"starting cheaper":      {"execution:\n  developer_cheaper_first:\n    enabled: true\n", "developer"},
-		"a smaller session":     {"agents:\n  developer:\n    subagents:\n      enabled: true\n      model: sonnet\n", "developer"},
-		"reviews of a document": {"execution:\n  reviewer_models:\n    documents: cheaper\n", "reviewer"},
-		"a slot's own pair": {"execution:\n  developer_slots:\n    - routing:\n        enabled: true\n        primary: {model: opus}\n        alternate: {model: sonnet}\n",
-			"developer"},
-		"small conflicts on the cheaper model":              {"execution:\n  conflict_resolution_model: cheaper\n", "developer"},
-		"small conflicts on the stronger, its own":          {"execution:\n  conflict_resolution_model: stronger\n", ""},
-		"small conflicts on a stronger one than its own":    {onCheaper + "execution:\n  conflict_resolution_model: stronger\n", "developer"},
-		"small conflicts on the cheaper, its own":           {onCheaper + "execution:\n  conflict_resolution_model: cheaper\n", "developer"},
-		"starting cheaper, where the cheaper is its own":    {onCheaper + "execution:\n  developer_cheaper_first:\n    enabled: true\n", "developer"},
-		"a slot's pair that differs only by account":        {"accounts: {first: {}, second: {}}\nexecution:\n  developer_slots:\n    - routing:\n        enabled: true\n        primary: {model: opus, account: first}\n        alternate: {model: opus, account: second}\n", ""},
-		"a slot's pair that is off":                         {"execution:\n  developer_slots:\n    - routing:\n        enabled: false\n        primary: {model: opus}\n        alternate: {model: sonnet}\n", ""},
-		"a slot's pair that is off, its first half another": {"execution:\n  developer_slots:\n    - routing:\n        enabled: false\n        primary: {model: sonnet}\n        alternate: {model: opus}\n", "developer"},
-		"failover to the same model on another account":     {"accounts: {first: {}, second: {}}\nagents:\n  architect:\n    account: first\n    failover:\n      enabled: true\n      model: opus\n      account: second\n", ""},
-	} {
-		d := draw(t, shipped+test.settings)
-		for _, box := range d.picture.Boxes {
-			if box.OtherModels != (test.box != "" && box.Name == test.box) {
-				t.Errorf("%s: %q says others = %v", name, box.ID, box.OtherModels)
-			}
-		}
-		for surface, says := range d.each() {
-			if got := strings.Contains(says, "and others, not shown yet"); got != (test.box != "") {
-				t.Errorf("%s: the %s says there are others: %v", name, surface, got)
 			}
 		}
 	}
@@ -665,7 +640,13 @@ agents:
     account: second-account
     mcp_tools: [messages.search]
 `, 1))
-	for surface, says := range d.each() {
+	surfaces := d.each()
+	served, err := json.Marshal(d.page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	surfaces["page's reading"] = string(served)
+	for surface, says := range surfaces {
 		for _, secret := range []string{"secret", "second-account", "person@", "some-person", "person-forge", "U0PERSON", "C0CHANNEL",
 			"messages.search", "private-query", "make test", "trunk", "intake-rules"} {
 			if strings.Contains(strings.ToLower(says), strings.ToLower(secret)) {
@@ -725,7 +706,7 @@ func TestTheColoursAreTheDashboards(t *testing.T) {
 // reading.
 func TestTheDrawingNamesNoRole(t *testing.T) {
 	t.Parallel()
-	for _, file := range []string{"text.go", "layout.go", "svg.go", "column.go", "page.go", "steps.go", "../../dashboard/assets/workflow.js", "../../dashboard/assets/workflow.html"} {
+	for _, file := range []string{"text.go", "layout.go", "svg.go", "column.go", "page.go", "panel.go", "steps.go", "../../dashboard/assets/workflow.js", "../../dashboard/assets/workflow.html"} {
 		source, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

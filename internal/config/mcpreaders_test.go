@@ -50,6 +50,11 @@ import (
 // login keychain as the product's supervisor starts and named by `yoyo
 // doctor` while one is still there; it reaches no launch or prompt.
 //
+// internal/readmodel/workflowpicturemay.go reads whether an agent's list holds
+// a tool that reads and one that acts, so the picture of the workflow says an
+// agent may have such a tool called only where it has one. It passes on no
+// tool's name, server or credential, and it reaches no launch or prompt.
+//
 // A later piece that hands any of this to a launch or a prompt adds its file
 // here, which is where a reviewer sees that it does.
 var mcpReaders = map[string]bool{
@@ -72,6 +77,7 @@ var mcpReaders = map[string]bool{
 	"internal/orchestrator/mcpask.go":           true,
 	"internal/config/reviewthreads.go":          true,
 	"internal/harnesssecrets/harnesssecrets.go": true,
+	"internal/readmodel/workflowpicturemay.go":  true,
 }
 
 func TestNothingOnTheLaunchOrInstructionPathReadsTheMCPConfiguration(t *testing.T) {
