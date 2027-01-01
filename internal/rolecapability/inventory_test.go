@@ -232,6 +232,16 @@ var expresses = map[string]expression{
 		asks:     []capability.Capability{capability.WorkItemFinishedNote},
 		gap:      "which role's conversation carries an item, and whether it is closed or already waits to be closed, is state read off the item and the follow-ups as the act runs, and no bundle carries state",
 	},
+	"epic.piece-decided-by-role": {
+		question: "does the role break work down?",
+		asks:     []capability.Capability{capability.WorkDecompose},
+		gap:      "whether the piece's change has landed and what the piece waits on are state read as the act runs, and no bundle carries state",
+	},
+	"epic.piece-decided-own": {
+		question: "does the role hold admission, which decides a finding and a build piece and stands over the other role's decision?",
+		asks:     []capability.Capability{capability.BacklogAdmit, capability.WorkDecompose},
+		gap:      "which act made a piece and who decided it before are state read from the epics' progress as the act runs, and no bundle carries state",
+	},
 	"conversation.observed-own-evidence": {
 		question: "does the role hold the right to record what it observed for evidence outside the repository?",
 		asks:     []capability.Capability{capability.OutsideObserve},

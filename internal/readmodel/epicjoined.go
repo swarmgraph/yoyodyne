@@ -24,6 +24,48 @@ type EpicJoined struct {
 	At         time.Time `json:"at"`
 	// Title is the item's title, as the epic card names it.
 	Title string `json:"title,omitempty"`
+	// DecidedBy is the role that decided it in or out and where, with Reason and At
+	// its reason and time, where a role did; empty for a reviewer's judgment.
+	DecidedBy string `json:"decided_by,omitempty"`
+	// Stopped is a piece that had joined and a role then decided is out. It starts
+	// nothing, the epic is delivered without it, and it still counts.
+	Stopped bool `json:"stopped,omitempty"`
+	// How is the words status and the epic card say all that in (how).
+	How string `json:"how,omitempty"`
+}
+
+// how says whether the piece joined, was let in or was stopped, and by whom.
+func (j EpicJoined) how() string {
+	switch {
+	case j.Stopped:
+		return "stopped, so it starts nothing, the epic is delivered without it and it still counts, " + j.DecidedBy
+	case j.DecidedBy != "":
+		return j.DecidedBy
+	}
+	return "joined"
+}
+
+// decidedBy puts a role's decision about the piece, where one was made, in place
+// of the judgment that let it join.
+func (j EpicJoined) decidedBy(piece epicprogress.Piece) EpicJoined {
+	if decided, made := piece.Decided(); made {
+		j.DecidedBy, j.Reason, j.At = decided.Says(), singleLine(decided.Why, maxEpicReasonBytes), decided.At
+	}
+	return j
+}
+
+// leftOutOf is each piece a role decided is out that never joined. One closed
+// since, or that the operator has decided, is no longer said.
+func (s *epicStandings) leftOutOf(epic epicscope.Epic, entry epicprogress.Entry) []EpicJoined {
+	var left []EpicJoined
+	for _, piece := range entry.Pieces {
+		id := piece.WorkItemID
+		if !entry.LeftOut(id) || entry.Has(id) || epic.Has(id) || epic.TakenOut(id) || s.done(id) || s.gone(id) {
+			continue
+		}
+		left = append(left, EpicJoined{WorkItemID: id, Act: joinedAct(entry, epicprogress.Joined{From: piece.From}, piece)}.decidedBy(piece))
+	}
+	return left
 }
 
 // EpicFindingQuestion is a finding or a build piece admitted naming the epic that
@@ -53,7 +95,9 @@ func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) 
 	var joined []EpicJoined
 	for _, piece := range entry.Joined {
 		asked, _ := entry.Asked(piece.WorkItemID)
-		joined = append(joined, EpicJoined{WorkItemID: piece.WorkItemID, Act: joinedAct(entry, piece, asked), Reason: singleLine(piece.Reason(), maxEpicReasonBytes), At: piece.At})
+		one := EpicJoined{WorkItemID: piece.WorkItemID, Act: joinedAct(entry, piece, asked), Reason: singleLine(piece.Reason(), maxEpicReasonBytes), At: piece.At}.decidedBy(asked)
+		one.Stopped = entry.LeftOut(piece.WorkItemID) && !epic.Has(piece.WorkItemID)
+		joined = append(joined, one)
 	}
 	var findings []EpicFindingQuestion
 	for _, piece := range entry.Pieces {
@@ -93,7 +137,10 @@ func (s EpicStanding) renderJoined(rendered *strings.Builder) {
 		fmt.Fprintf(rendered, "    Joined without you: %d of the %d that may\n", len(s.Joined), s.JoinedMay)
 	}
 	for _, joined := range s.Joined {
-		fmt.Fprintf(rendered, "      %s, %s, joined at %s: %s\n", joined.WorkItemID, joined.Act, localMoment(joined.At), joined.Reason)
+		fmt.Fprintf(rendered, "      %s, %s, %s at %s: %s\n", joined.WorkItemID, joined.Act, joined.how(), localMoment(joined.At), joined.Reason)
+	}
+	for _, left := range s.LeftOut {
+		fmt.Fprintf(rendered, "    Left out of the epic, so it starts nothing: %s, %s, %s at %s: %s\n", left.WorkItemID, left.Act, left.DecidedBy, localMoment(left.At), left.Reason)
 	}
 	for _, finding := range s.Findings {
 		fmt.Fprintf(rendered, "    %s\n", finding.Line())

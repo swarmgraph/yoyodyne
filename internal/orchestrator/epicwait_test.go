@@ -17,6 +17,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -699,5 +700,68 @@ func TestAnUpdateThatWaitedForItsEpicAtItsReviewIsNotSaidToHaveLostItsHost(t *te
 	}
 	if said := fixture.tracker.Record().Notes; strings.Contains(said, "the process hosting") {
 		t.Fatalf("notes:\n%s\nwant no lost process named", said)
+	}
+}
+
+// A piece that joined and is stopped while its developer works: the run finishes
+// that step, waits before its review with its claim, branch and checkout kept, and
+// starts no further session until the piece is let back in.
+func TestARunOfAStoppedPieceWaitsWithItsWorkKept(t *testing.T) {
+	t.Parallel()
+	epics := newEpicSwitch(t)
+	harness := newRealScheduleHarness(t, 1, "yoyodyne-task")
+	progress, err := epicprogress.Open(epics.root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(epics.on(), progress.Join(namedEpic, epicprogress.Joined{WorkItemID: "yoyodyne-task", From: blockedMember, Judgment: "inside", Session: "session-1", At: baseTime})); err != nil {
+		t.Fatal(err)
+	}
+	decide := func(in bool) error {
+		_, err := progress.DecidePiece(epicprogress.Decision{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "A page", Status: "in_progress"}, Role: domain.RoleProductManager, In: in,
+			Why: "not worth a run", Session: "conversation chat-1, turn 2", Items: func() ([]beads.WorkItem, error) { return nil, nil }, Landed: func() (string, error) { return "", nil }})
+		return err
+	}
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		if request.Role != domain.RoleDeveloper {
+			return nil
+		}
+		return errors.Join(decide(false), os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600))
+	}, approveVerdict)
+	start := func(ctx context.Context, id string, selection runstate.Selection) (Outcome, error) {
+		pipeline := automatic(newSharedPipeline(t, harness.repository, harness.worktreeRoot, harness.store, harness, provider, []string{"exit 0"}), provider)
+		pipeline.Config.Execution.MaxConcurrentDevelopers = 1
+		pipeline.Selection, pipeline.MayStart = selection, epics.decide
+		return pipeline.Run(ctx, id)
+	}
+	schedule := func() Schedule {
+		t.Helper()
+		made, err := Scheduler{Open: func(ctx context.Context) (Pull, error) {
+			pull, err := harness.open(ctx)
+			pull.Continuations, pull.Start, pull.MayStart = harnessContinuations{harness: harness}, start, epics.decide
+			return pull, err
+		}}.Schedule(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return made
+	}
+	first := schedule()
+	if len(first.Started) != 1 || first.Started[0].Outcome.PausedByEpic == nil {
+		t.Fatalf("pass = %s, want the run paused", first.Render())
+	}
+	runID := first.Started[0].Outcome.RunID
+	waitsForEpic(t, harness.store, runID)
+	if again := schedule(); len(again.Started) != 0 || len(provider.RequestsForRole(domain.RoleDeveloper)) != 1 || len(provider.RequestsForRole(domain.RoleReviewer)) != 0 {
+		t.Fatalf("pass while it is stopped = %s, want no further session", again.Render())
+	}
+	if item, err := harness.Show(context.Background(), "yoyodyne-task"); err != nil || item.Status != "in_progress" {
+		t.Fatalf("item = %+v, %v; want its claim kept", item, err)
+	}
+	if err := decide(true); err != nil {
+		t.Fatal(err)
+	}
+	if resumed := schedule(); len(resumed.Started) != 1 || resumed.Started[0].Outcome.RunID != runID || resumed.Started[0].Outcome.Integration == nil {
+		t.Fatalf("pass once it is let back in = %s, want the same run finished", resumed.Render())
 	}
 }

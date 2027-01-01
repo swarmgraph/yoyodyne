@@ -20,6 +20,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/console"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/evaluation"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/logread"
@@ -1143,6 +1144,8 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// And where a build piece of a member's landed design she admits naming
 		// the epic is, beside the document read from the target branch.
 		EpicBuildPieces: conversationEpicBuildPieces(parts),
+		// Where whether a piece made in a named epic is in it or out is recorded.
+		EpicPieces: conversationEpicPieces(parts),
 		// Where a close naming the item that delivered a member checks that item's
 		// own landed change, as epic status reads it, and records the tie.
 		EpicTies: conversationEpicTies(parts),
@@ -2413,6 +2416,37 @@ func conversationEpicBuildPieces(parts components) chat.EpicBuildPieces {
 		return nil
 	}
 	return store
+}
+
+// conversationEpicPieces is the epics' progress, where a role's decision about a
+// piece is recorded, or nil where it cannot be opened, which refuses each.
+func conversationEpicPieces(parts components) chat.EpicPieces {
+	store, err := parts.epicProgress()
+	if err != nil {
+		return nil
+	}
+	return epicPieces{parts, store.DecidePiece}
+}
+
+// epicPieces answers what a decision asks beside the record: what the piece waits
+// on, from every item the tracker holds, and whether its change is past stopping,
+// from its runs.
+type epicPieces struct {
+	parts  components
+	decide func(epicprogress.Decision) (epicprogress.Settled, error)
+}
+
+func (e epicPieces) DecidePiece(ctx context.Context, decision epicprogress.Decision) (epicprogress.Settled, error) {
+	decision.Items = func() ([]beads.WorkItem, error) {
+		if err := e.parts.tracker().RefreshExport(ctx); err != nil {
+			return nil, fmt.Errorf("refresh the tracker's item export: %w", err)
+		}
+		return beads.ReadExport(e.parts.repository, nil)
+	}
+	decision.Landed = func() (string, error) {
+		return readmodel.ItemLandings{Sources: func() readmodel.Sources { return standingSources(e.parts.configPath) }}.PastStopping(ctx, decision.Item)
+	}
+	return e.decide(decision)
 }
 
 // conversationEpicTies is the epics' progress, where a tie of a member to the

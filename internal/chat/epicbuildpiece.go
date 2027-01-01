@@ -126,5 +126,5 @@ func (s *Session) linkBuildPiece(action TrackerAction, created beads.WorkItem, p
 	if err := s.options.EpicBuildPieces.AdmitBuildPiece(epic, created.ID, epicprogress.TextDigest(authored), piece); err != nil {
 		return fmt.Sprintf(", and it was NOT recorded as %s, so it starts nothing and nobody is asked: %s", piece.Describe(), singleLine(err.Error(), maxTrackerFailureBytes))
 	}
-	return fmt.Sprintf(", as %s in epic %s: a reviewer session that wrote neither it nor the document judges whether the epic already asks for it, and it joins only then; otherwise the harness asks the operator whether to add it", piece.Describe(), epic)
+	return fmt.Sprintf(", as %s in epic %s: a reviewer session that wrote neither it nor the document judges whether the epic already asks for it, and it joins only then or where the Lead Product Manager decides it in with \"epic-piece\"; otherwise the harness asks the operator whether to add it", piece.Describe(), epic)
 }

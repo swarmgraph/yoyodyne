@@ -91,6 +91,40 @@ func (l ItemLandings) LandedChange(ctx context.Context, item beads.WorkItem) (Ep
 	return landedChangeOf(ctx, l.Sources(), item)
 }
 
+// PastStopping is why an item's change can no longer be stopped, as words that
+// follow "its change", and empty where it can: it has landed, its run recorded its
+// landing, or it is in the merge queue.
+func (l ItemLandings) PastStopping(ctx context.Context, item beads.WorkItem) (string, error) {
+	if l.Sources == nil {
+		return "", errors.New("nothing was wired to read an item's runs")
+	}
+	sources := l.Sources()
+	reader, _ := sources.Runs.(itemRuns)
+	if reader == nil {
+		return "", errors.New("nothing was wired to read one item's runs")
+	}
+	runs, err := reader.Runs(item.ID)
+	if err != nil {
+		return "", fmt.Errorf("the runs of %s could not be read: %w", item.ID, err)
+	}
+	for _, run := range runs {
+		switch {
+		case run.Retirement != nil || closedUnmerged(run) != nil:
+		case run.MergeQueue != nil && run.Integration == nil && (run.AwaitingMergeQueue() || run.Status == runstate.StatusRunning):
+			return "is in the merge queue, from run " + run.RunID, nil
+		case run.AwaitingForge():
+			return "is waiting for GitHub to merge it, from run " + run.RunID, nil
+		case run.Integration != nil:
+			return "has landed, in run " + run.RunID, nil
+		}
+	}
+	change, landed, err := landedChangeOf(ctx, sources, item)
+	if err != nil || !landed {
+		return "", err
+	}
+	return fmt.Sprintf("has landed on %s as commit %s", change.Branch, shortCommit(change.Commit)), nil
+}
+
 func landedChangeOf(ctx context.Context, sources Sources, item beads.WorkItem) (EpicLandedCommit, bool, error) {
 	s := &epicStandings{epicFacts: epicFacts{items: map[string]beads.WorkItem{item.ID: item}}, ctx: ctx, conversations: sources.Conversations,
 		recorded: map[string][]runstate.State{}, carried: map[[2]string]bool{}}

@@ -100,6 +100,7 @@ var actHandoffs = map[string]crossing.Member{
 	actionAmendment:      crossing.Nothing(answersAsking),
 	actionIntakeTest:     crossing.Nothing(answersAsking),
 	actionIntakeAnswer:   crossing.Nothing("the harness starts or ends the message by it, and the work it starts is handed over as any a rule admits"),
+	actionEpicPiece:      crossing.Nothing("it puts a piece in its epic or stops it, and the work itself is handed over as it was"),
 	actionSendBack:       crossing.Nothing("it gives an item back to the role that already carries it"),
 }
 

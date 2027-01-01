@@ -512,6 +512,9 @@ func decideRun(view epicprogress.View, item string) Decision {
 		return decision
 	}
 	decision := mayNot("%s is not in an open epic the operator named", item)
+	if epic, decided, left := view.LeftOutOf(item); left {
+		decision.Why += fmt.Sprintf("; whether it is in epic %s was %s: %s", epic, decided.Says(), decided.Why)
+	}
 	decision.Outside = true
 	for _, epic := range record.Epics {
 		if epic.Open() {

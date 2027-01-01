@@ -313,6 +313,11 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // Who takes work next is ordering, so it is held under backlog.order, which only
 // she holds, with no lane-scoped name.
 //
+// The product manager's and the development manager's `epic-piece` decides
+// whether a piece made in a named epic is in it or out of it
+// (docs/decisions/roles-decide-what-joins-an-epic.md, points 1 and 4). It is held
+// under work.decompose, which only the two hold.
+//
 // The product manager's `intake.test` and `intake.answer` test and answer a
 // question about an intake message, section 7 of the scheduled message intake
 // design (yoyodyne-ifd.435.55): whether a message falls under the intake rules
@@ -334,9 +339,9 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // evidence entry that names it as the reader (docs/designs/verification-made-real.md,
 // ruling 3). It is held under outside.observe and writes nothing in the tracker.
 var grantedSinceTheConversion = map[domain.AgentRole][]string{
-	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer", "serves", "observed"},
+	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "epic-piece", "intake.test", "intake.answer", "serves", "observed"},
 	domain.RoleArchitect:          {"handle", "amendment", "agree", "finished", "observed"},
-	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle", "finished", "serves", "observed"},
+	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "epic-piece", "handle", "finished", "serves", "observed"},
 }
 
 func TestConversationAuthorityDecidesWhatItDecidedBeforeTheConversion(t *testing.T) {
