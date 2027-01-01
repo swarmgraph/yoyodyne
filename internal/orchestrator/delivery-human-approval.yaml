@@ -28,7 +28,7 @@
 # pricing what the run spent is the whole of what is left to do.
 schema: 1
 id: delivery-human-approval
-summary: claim a work item, develop a change, gate it on the checks and an independent verdict, and open its pull request for the person who merges it
+summary: claim a work item, develop a change, hold it to the checks and an independent review, and leave it approved for the person who merges it
 initial: claim
 states:
   claim:
@@ -89,6 +89,6 @@ terminals:
   preserved:
     summary: the change passed its checks and was approved by the reviewer, and is on its branch -- and in an open pull request where the project publishes -- with the outcome recorded on the item for the person who merges it
   blocked:
-    summary: the run stopped on something a person has to decide, with the worktree and branch preserved and a durable blocker on the item
+    summary: the run stopped on something it could not settle itself, with the worktree and branch kept and the reason recorded as a blocker on the item
   abandoned:
-    summary: the run ended without a change that passed its checks and its review, so the person who merges was offered nothing; the failure is recorded on the item, the item is neither closed nor blocked, and the worktree and branch are left standing for reconciliation to settle
+    summary: the run stopped with nothing offered for merging and no blocker recorded on the item; the worktree and branch are left standing until the harness's regular clean-up settles them

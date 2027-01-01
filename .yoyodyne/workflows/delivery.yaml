@@ -67,7 +67,7 @@
 #     to the developer, and the same failure with the budget spent.
 schema: 1
 id: delivery
-summary: claim a work item, develop a change, gate it on the checks and an independent verdict, and promote it
+summary: claim a work item, develop a change, hold it to the checks and an independent review, and put it on the target branch
 initial: claim
 states:
   claim:
@@ -89,7 +89,7 @@ states:
       # goes back to in every one of them.
       reissued: develop
       # The relaunch budget spent. What stopped the run is the provider rather
-      # than the change, so the work is preserved and a person decides.
+      # than the change, so the work is preserved.
       relaunches-spent: blocked
       # Nothing to hand on: the operator stopped the run, or the invocation
       # failed in a way no relaunch answers.
@@ -155,6 +155,6 @@ terminals:
   delivered:
     summary: the change is on the target branch, the item is closed where the run's landing discharges it and back in the backlog where it lands evidence instead, and what the run made is gone or reported as surviving
   blocked:
-    summary: the run stopped on something a person has to decide, with the worktree and branch preserved and a durable blocker on the item
+    summary: the run stopped on something it could not settle itself, with the worktree and branch kept and the reason recorded as a blocker on the item
   abandoned:
-    summary: the run stopped with nothing promoted and no blocker for anybody to decide about; the worktree and branch are left standing for reconciliation to settle
+    summary: the run stopped with nothing put on the target branch and no blocker recorded on the item; the worktree and branch are left standing until the harness's regular clean-up settles them

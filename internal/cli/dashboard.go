@@ -1256,7 +1256,7 @@ and who filed it, at /api/backlog, which the backlog page at /backlog charts,
 and every work item with the one state it is in at /api/work-items, which the
 page at / lists as its work items, and which /work-items leads to, and the
 picture `+"`yoyo workflow draw`"+` draws at /api/workflow, which the Workflow page at
-/workflow shows; the page
+/workflow shows with the steps `+"`yoyo workflow draw run`"+` draws; the page
 shells at /, /backlog, /delivery, and /workflow and their own script and style are
 static text with nothing of the read model in them, served to the browser before
 it has a token. Everything else is refused: a request for the read model with no

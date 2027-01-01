@@ -336,6 +336,110 @@ test("Tab reaches every box and arrow in the order they are drawn", async ({ pag
   }
 });
 
+// ---- the steps of a run, below the roles ------------------------------------
+
+const stepsPicture = (page) => page.locator("#steps-picture");
+const step = (page, id) => stepsPicture(page).locator(`[data-box="${id}"]`);
+
+test("the steps of a run stand below the roles, under a heading that can be linked to", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  const { steps } = await workflow.reading();
+  const heading = page.getByRole("heading", { name: "The steps of a run", exact: true });
+  await expect(heading).toHaveAttribute("id", "steps");
+  const roles = await page.locator("#workflow").boundingBox();
+  expect((await heading.boundingBox()).y).toBeGreaterThan(roles.y + roles.height - 1);
+  await expect(heading).not.toBeInViewport();
+  await press(page.getByRole("link", { name: "The steps of a run" }));
+  await expect(heading).toBeInViewport();
+  await expect(page).toHaveURL(/#steps$/);
+  // The same address opened anew goes there once the page has been read.
+  await page.reload();
+  await ready(page);
+  await expect(heading).toBeInViewport();
+  await expect(heading).toBeFocused();
+
+  const sheet = steps[wide() ? "wide" : "narrow"];
+  await expect(stepsPicture(page).locator("[data-box]")).toHaveCount(sheet.boxes.length);
+  await expect(stepsPicture(page).locator("[data-arrow]")).toHaveCount(sheet.arrows.length);
+  await expect(page.locator("#steps-outline")).toHaveText(steps.outline, { useInnerText: false });
+  await expect(page.locator("#steps-notes p")).toHaveText(steps.notes);
+  await expect(page.locator("#steps-under p")).toHaveText(steps.under);
+  await expect(page.locator("#steps-under")).toContainText("the harness decides from the run's record whether the development manager has to decide what happens next.");
+  expect(await page.locator("html").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  if (!wide()) {
+    expect(await stepsPicture(page).evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  if (process.env.WORKFLOW_SHOTS) {
+    await page.locator("#run-steps").screenshot({ path: path.join(process.env.WORKFLOW_SHOTS, `${test.info().project.name}-steps.png`) });
+  }
+});
+
+test("the keyboard reaches every step and where each outcome goes, in the order they are drawn", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  const { steps } = await workflow.reading();
+  const sheet = steps[wide() ? "wide" : "narrow"];
+  const drawn = sheet.boxes.flatMap((each) => [each.id, ...sheet.arrows.filter((arrow) => arrow.from === each.id).map((arrow) => arrow.id)]);
+  await page.getByRole("link", { name: "The steps of a run" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#steps")).toBeFocused();
+  const reached = [];
+  // The picture takes the focus itself where it scrolls.
+  for (let tab = 0; tab < drawn.length + 1 && reached.length < drawn.length; tab++) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => [document.activeElement.getAttribute("data-box") || document.activeElement.getAttribute("data-arrow"), document.activeElement.getAttribute("aria-label")]);
+    if (at[0]) {
+      reached.push(at[0]);
+      expect(at[1]).toMatch(/\S/);
+    }
+  }
+  expect(reached).toEqual(drawn);
+  await expect(stepsPicture(page).locator('[data-arrow="step:review>step:develop"]')).toHaveAttribute("aria-label", "review goes back to develop: the reviewer asks for something to be fixed");
+  await expect(stepsPicture(page).getByRole("button")).toHaveCount(0);
+});
+
+test("the steps follow the configuration as it is now", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  // Nothing here opens a pull request.
+  expect(squeeze(await step(page, "step:publish").textContent())).toContain(squeeze("This project opens no pull requests, so the change stays on its branch."));
+  const watched = await page.locator("#run-steps").innerText();
+  await workflow.change(shipped + nightWatch);
+  await ready(page);
+  expect(await page.locator("#run-steps").innerText()).toBe(watched);
+  for (const [settings, queue] of [[lands("automatic", false), false], [lands("automatic"), false], [lands("human", true), false], [lands("automatic", true), true]]) {
+    await workflow.change(shipped + settings);
+    await ready(page);
+    expect((await page.locator("#run-steps").innerText()).toLowerCase().includes("queue"), settings).toBe(queue);
+  }
+  await expect(step(page, "step:integrate")).toBeVisible();
+  await expect(step(page, "end:delivered")).toHaveCount(0);
+  await workflow.change(shipped + "agents:\n  developer: {model: first-model, model_version: first-model-7}\n");
+  await expect(step(page, "step:develop")).toContainText("first-model");
+  await expect(step(page, "step:develop")).not.toContainText("opus");
+  await workflow.change(`version: 1
+product: {id: small, repository: .}
+checks: [make test]
+approvals: {brief: human, goals: human, designs: automatic, integration: human}
+agents:
+  builder: {role: developer, backend: claude-code, model: model-c, instances: 1}
+  judge: {role: reviewer, backend: claude-code, model: model-d, instances: 1}
+`);
+  await ready(page);
+  expect(squeeze(await step(page, "step:develop").textContent())).toContain("donebythedeveloper(builder)");
+  const words = (await page.locator("#run-steps").innerText()).toLowerCase();
+  for (const other of ["opus", "product-manager", "yoyodyne", "make test"]) {
+    expect(words).not.toContain(other);
+  }
+  // Where the steps could not be read, the page says so and the roles stay.
+  await workflow.change(shipped + "execution: {merge_queue: maybe}\n");
+  await ready(page);
+  await expect(page.locator("#steps-notes")).toContainText("Which steps a run follows is not known");
+  await expect(stepsPicture(page)).toBeHidden();
+  await expect(box(page, reviewer)).toBeVisible();
+});
+
 for (const colorScheme of ["light", "dark"]) {
   test(`the picture reads in the ${colorScheme} colours, and the chosen arrow is told apart by more than colour`, async ({ page, workflow }, info) => {
     await page.emulateMedia({ colorScheme });

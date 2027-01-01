@@ -3674,6 +3674,16 @@ span.tree-caret {
   outline-offset: 2px;
 }
 
+/* The steps of a run are read and not pressed. */
+.workflow-still .line,
+.workflow-still .arrow {
+  cursor: auto;
+}
+
+.workflow-still .arrow:hover rect {
+  fill: var(--panel);
+}
+
 .workflow-list h4 {
   margin: var(--gap-12) 0 var(--gap-4);
   font-size: var(--size-14);
@@ -3688,7 +3698,8 @@ span.tree-caret {
   list-style: none;
 }
 
-#workflow h3 {
+#workflow h3,
+#run-steps h3 {
   margin-top: var(--gap-24);
 }
 

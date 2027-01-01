@@ -215,11 +215,7 @@ func (a *activeRun) resumeDeliveryTrial() {
 // this project's integration policy binds, compiled with doors that perform
 // nothing, under the same grant a delivery run is compiled and performed under.
 func (p Pipeline) deliveryTrialOver(runID string) (*deliveryTrial, error) {
-	bound := HumanApprovalWorkflowID
-	if p.automatic() {
-		bound = DeliveryWorkflowID
-	}
-	graph, err := observedDeliveryGraph(bound, p.ConfigPath)
+	graph, err := observedDeliveryGraph(deliveryWorkflowFor(p.landing()), p.ConfigPath)
 	if err != nil {
 		return nil, err
 	}

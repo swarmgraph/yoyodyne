@@ -17,6 +17,8 @@ type Page struct {
 	Paths     []PagePath `json:"paths"`
 	// Outline is what `yoyo workflow draw` prints.
 	Outline string `json:"outline"`
+	// Steps is the steps of a run, which stand below the roles.
+	Steps PageSteps `json:"steps"`
 }
 
 // PagePath is the picture along one path, with every box.
@@ -52,6 +54,8 @@ type SheetArrow struct {
 	From     string   `json:"from"`
 	To       string   `json:"to"`
 	Handoffs []string `json:"handoffs"`
+	// Lead is where a run goes, on the arrows between its steps.
+	Lead string `json:"lead,omitempty"`
 	// Words is what is handed over, whole, where the label may be shortened.
 	Words string `json:"words"`
 	Route string `json:"route"`
@@ -80,7 +84,7 @@ const AllHandoffs = "All handoffs"
 
 // ForPage is the page of a picture.
 func ForPage(picture readmodel.WorkflowPicture) Page {
-	page := Page{DrawnFrom: picture.DrawnFrom, Outline: Text(picture)}
+	page := Page{DrawnFrom: picture.DrawnFrom, Outline: Text(picture), Steps: stepsForPage(picture.Steps)}
 	for _, name := range Offered(picture) {
 		along, says, _ := Along(picture, name)
 		page.Paths = append(page.Paths, PagePath{Name: name, Says: says,
@@ -129,14 +133,14 @@ func Along(picture readmodel.WorkflowPicture, name string) (readmodel.WorkflowPi
 }
 
 func sheetOf(placed layout) Sheet {
-	sheet := Sheet{Width: placed.width, Height: placed.height, Arrows: []SheetArrow{}}
+	sheet := Sheet{Width: placed.width, Height: placed.height, Boxes: []SheetBox{}, Arrows: []SheetArrow{}}
 	for _, box := range placed.boxes {
 		sheet.Boxes = append(sheet.Boxes, SheetBox{ID: box.box.ID, Heading: headingOf(box.box), Called: box.box.Called,
 			Says: strings.Join(append([]string{headingOf(box.box)}, facts(box.box)...), ". "), Place: placeOf(box.area, box.lines)})
 	}
 	for _, arrow := range placed.arrows {
 		sheet.Arrows = append(sheet.Arrows, SheetArrow{ID: arrow.from + ">" + arrow.to, From: arrow.from, To: arrow.to, Handoffs: arrow.ids,
-			Words: strings.Join(arrow.words, "; "), Route: arrow.route(), Place: placeOf(arrow.label, arrow.lines)})
+			Lead: arrow.lead, Words: strings.Join(arrow.words, "; "), Route: arrow.route(), Place: placeOf(arrow.label, arrow.lines)})
 	}
 	return sheet
 }

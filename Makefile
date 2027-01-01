@@ -568,7 +568,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/maystart='^(TestEveryLaunchOfADeveloperRunIsOnTheClosedList|TestEverySessionAndEveryLeaseOnARunIsOnTheClosedList)$$' \
 	./internal/mcpcall='^(TestNoOtherPackageSpeaksMCP)$$' \
 	./internal/oneline='^(TestEveryCutAgainstAValidatedByteBoundFallsOnARuneBoundary|TestNoPackageTheConversationReadsThroughCutsASingleLineOfItsOwn)$$' \
-	./internal/orchestrator='^(TestReadmeNamesOnlyFilesThatExist|TestReadmeNamesOnlySymbolsThatExist|TestTwoChangesThatEachAddAFileMergeWithoutTouchingTheReadme|TestAPassRecordsItsLanguageFindingsAndTellsTheNextPass|TestBaselineDocumentDisclosesEveryFieldNoTraceHolds|TestMeasureHeavyCheckPermits|TestPermanentCarryOutCausesAreNamedInTheRunStopInventory|TestRunEndingSitesAreInventoried|TestRunStopBoundValuesMatchInventory|TestTheModelARunStartsOnIsChosenByTheItemsLabels|TestThisRepositorysDeliveryDefinitionMatchesTheBuiltIn|TestThisRepositorysDeliveryDefinitionSaysWhereTheBuiltInIs|TestThisRepositorysOwnDeliveryDefinitionIsWhatItsRunsExecute)$$' \
+	./internal/orchestrator='^(TestReadmeNamesOnlyFilesThatExist|TestReadmeNamesOnlySymbolsThatExist|TestTwoChangesThatEachAddAFileMergeWithoutTouchingTheReadme|TestAPassRecordsItsLanguageFindingsAndTellsTheNextPass|TestBaselineDocumentDisclosesEveryFieldNoTraceHolds|TestMeasureHeavyCheckPermits|TestPermanentCarryOutCausesAreNamedInTheRunStopInventory|TestRunEndingSitesAreInventoried|TestRunStopBoundValuesMatchInventory|TestTheModelARunStartsOnIsChosenByTheItemsLabels|TestThisRepositorysDeliveryDefinitionMatchesTheBuiltIn|TestThisRepositorysDeliveryDefinitionSaysWhereTheBuiltInIs|TestThisRepositorysOwnDeliveryDefinitionIsWhatItsRunsExecute|TestThisRepositorysStepsAreRead)$$' \
 	./internal/orchestrator/orchestratortest='^(TestThePackageImportsNothingFromTheOrchestrator)$$' \
 	./internal/protectedpath='^(TestNoGrantOpensTheWholeRepository)$$' \
 	./internal/readmodel='^(TestALaneReportIsShownWithoutAWordCheckNoteAndUnchanged|TestNoWordCheckNoteIsPrintedWhereTheHarnessStands|TestADirtyPrimaryCheckoutOpensTheSummaryUntilItClears|TestTheSummaryReadsInOrdinaryWordsAndKeepsTheDetailBehindIt|TestWordingRenderIsRepeatableAndKeepsTheOriginalText|TestStatusPrintsTheGroupsAndTheOperatorsStepsInPlainWords)$$' \
@@ -578,6 +578,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/slack='^(TestEverySlackPostFlagsRetiredWordsEvenWithoutATracker)$$' \
 	./internal/toolcatalog='^(TestTheGuidesToolsExamplesLoad|TestTheToolsSectionUsesOrdinaryWords)$$' \
 	./internal/watchdog='^(TestTheStallAndStaleDerivationsReachNoProviderCall|TestTheLivenessSweepRecognisesAProviderInvocation)$$' \
+	./internal/workflow/drawing='^(TestNoEndForAStoppedRunSaysWhoDecides)$$' \
 	./internal/workflow/handoffs='^(TestEveryCallThatDeliversWorkIsNamed|TestEveryEntryIsCrossed|TestEveryCrossingReadsItsEnds)$$' \
 	./scripts/director='^(TestDirector)$$'
 
