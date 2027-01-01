@@ -578,7 +578,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/slack='^(TestEverySlackPostFlagsRetiredWordsEvenWithoutATracker)$$' \
 	./internal/toolcatalog='^(TestTheGuidesToolsExamplesLoad|TestTheToolsSectionUsesOrdinaryWords)$$' \
 	./internal/watchdog='^(TestTheStallAndStaleDerivationsReachNoProviderCall|TestTheLivenessSweepRecognisesAProviderInvocation)$$' \
-	./internal/workflow/drawing='^(TestNoEndForAStoppedRunSaysWhoDecides)$$' \
+	./internal/workflow/drawing='^(TestNoEndForAStoppedRunSaysWhoDecides|TestTheShippedSummariesUseOrdinaryWords)$$' \
 	./internal/workflow/handoffs='^(TestEveryCallThatDeliversWorkIsNamed|TestEveryEntryIsCrossed|TestEveryCrossingReadsItsEnds)$$' \
 	./scripts/director='^(TestDirector)$$'
 

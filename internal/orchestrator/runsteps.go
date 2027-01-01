@@ -117,7 +117,7 @@ var answerWordsByAction = map[string]map[string]string{
 		"stopped":    "the change could not be published",
 	},
 	"candidate.integrate": {
-		"integrated":  "the landing succeeded",
+		"integrated":  "the change landed",
 		"superseded":  "the target branch moved, and the change was brought up to date with it",
 		"contended":   "other changes landed first too many times",
 		"reconciling": "the change conflicts with the target branch, and can be sent back again",

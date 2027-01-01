@@ -90,10 +90,10 @@ func TestTheStepsAreTheOnesThisProjectsLandingGives(t *testing.T) {
 		want, not []string
 	}{
 		"the harness lands": {harnessLands, []string{"claim", "develop", "check", "review", "integrate", "complete", "clean-up"},
-			[]string{"goes on to complete: the landing succeeded", "ends as delivered"}, []string{"queue", noPullRequests}},
+			[]string{"goes on to complete: the change landed", "ends as delivered"}, []string{"queue", noPullRequests}},
 		"the merge queue lands": {queueLands, []string{"claim", "develop", "check", "review", "integrate"},
 			[]string{runEndsHere, "The definition also has clean-up, complete and delivered, which a run here does not reach"},
-			[]string{"the landing succeeded", "ends as delivered", noPullRequests, "the change conflicts"}},
+			[]string{"the change landed", "ends as delivered", noPullRequests, "the change conflicts"}},
 		"a person merges a pull request": {personMerges, []string{"claim", "develop", "check", "review", "publish", "complete"},
 			[]string{"leave it approved for the person who merges it"}, []string{"queue", noPullRequests, "integrate"}},
 		"no pull request is opened": {noRequest, []string{"claim", "develop", "check", "review", "publish", "complete"},
@@ -148,7 +148,7 @@ func TestTheStepsSayWhatRunsFollowAndWhatDiffers(t *testing.T) {
 		"a copy the same": {harnessLands, own, []string{compared}, []string{off, differs}},
 		"a copy that goes elsewhere": {harnessLands, moved,
 			[]string{compared, differs, "At the step review, when the reviewer asks for something to be fixed, the copy goes to abandoned and the built version goes to develop."}, []string{off}},
-		"a copy in other words": {harnessLands, change("the run stopped on something it could not settle itself", "the run stopped"),
+		"a copy in other words": {harnessLands, change("the run stopped on something it could not resolve itself", "the run stopped"),
 			[]string{differs, "The copy describes the end blocked in other words."}, nil},
 		"a copy that cannot be used": {harnessLands, change("initial: claim", "initial: nowhere"),
 			[]string{"This project's own copy of the steps cannot be used. A new run stops before it takes its item.", "What is wrong:"}, []string{"Step 1", compared}},
@@ -309,6 +309,79 @@ func TestTheEpicsConditionsHoldOfTheSteps(t *testing.T) {
 	_, other := stepsOf(t, elsewhere, nil)
 	wantSteps(t, "another project", other, []string{"done by the developer (builder)", "model: model-c", "done by the reviewer (judge-one)", "model: model-e"},
 		[]string{"opus", "yoyodyne", "product-manager", "drafter", "judge-two", "desk"})
+}
+
+// renamedSteps is the shipped definition for a person who merges with every step,
+// and the end for an approved change, under names of a project's own.
+func renamedSteps(t *testing.T) (string, map[string]string) {
+	t.Helper()
+	names := map[string]string{"claim": "fetch", "develop": "craft", "check": "prove", "review": "judge", "publish": "offer", "complete": "note", "preserved": "ready"}
+	own := shippedDefinition(t, "delivery-human-approval.yaml")
+	for old, name := range names {
+		own = regexp.MustCompile(`(?m)^  `+old+`:$`).ReplaceAllString(own, "  "+name+":")
+		own = regexp.MustCompile(`(?m): `+old+`$`).ReplaceAllString(own, ": "+name)
+	}
+	return own, names
+}
+
+// Nothing is written by hand: a project with agents and steps of its own is drawn
+// with exactly those, and told where they differ from the built ones.
+func TestAnotherProjectsOwnStepsAreTheOnesDrawn(t *testing.T) {
+	t.Parallel()
+	own, names := renamedSteps(t)
+	steps, surfaces := stepsOf(t, elsewhere, map[string]string{"delivery-human-approval.yaml": own})
+	want := []string{"step:fetch", "step:craft", "step:prove", "step:judge", "step:offer", "step:note", "end:abandoned", "end:blocked", "end:ready"}
+	var ids []string
+	for _, box := range slices.Concat(steps.Rows...) {
+		ids = append(ids, box.ID)
+	}
+	if !slices.Equal(ids, want) {
+		t.Errorf("the boxes are %q, want %q", ids, want)
+	}
+	for _, surface := range []string{"svg", "one column"} {
+		var drawn []string
+		for _, box := range parse(t, surfaces[surface]).boxes {
+			drawn = append(drawn, box.box)
+		}
+		if !slices.Equal(drawn, want) {
+			t.Errorf("the %s has the boxes %q, want %q", surface, drawn, want)
+		}
+	}
+	var headings []string
+	for _, match := range regexp.MustCompile(`(?m)^(?:Step \d+|End): ([a-z-]+)`).FindAllStringSubmatch(surfaces["text"], -1) {
+		headings = append(headings, match[1])
+	}
+	if !slices.Equal(headings, []string{"fetch", "craft", "prove", "judge", "offer", "note", "abandoned", "blocked", "ready"}) {
+		t.Errorf("the text has the steps and ends %q", headings)
+	}
+	said := []string{"this project's own copy, which differs from the built ones:", "The copy starts at fetch, and the built steps start at claim.",
+		"done by the developer (builder)", "done by the reviewer (judge-one)", "goes on to prove: the developer's work is ready to check", "ends as ready: the outcome is recorded"}
+	var not []string
+	for old, name := range names {
+		kind := "step "
+		if old == "preserved" {
+			kind = "end "
+		}
+		said = append(said, "The copy leaves out the "+kind+old+".", "Only the copy has the "+kind+name+".")
+		for _, goes := range []string{"goes on to ", "goes back to ", "ends as "} {
+			not = append(not, goes+old+":")
+		}
+	}
+	wantSteps(t, "a project's own steps", surfaces, said, not)
+}
+
+// The summaries are shown to people, so none uses a word that
+// docs/vocabulary-inventory.md says to replace.
+func TestTheShippedSummariesUseOrdinaryWords(t *testing.T) {
+	t.Parallel()
+	replaced := regexp.MustCompile(`(?i)\b(promot\w*|leases?|settle[sd]?|discharge[sd]?|gates?|landing)\b`)
+	for _, name := range []string{"delivery.yaml", "delivery-human-approval.yaml", "../../.yoyodyne/workflows/delivery.yaml"} {
+		for _, summary := range regexp.MustCompile(`(?m)^ *summary: .*$`).FindAllString(shippedDefinition(t, name), -1) {
+			if found := replaced.FindString(summary); found != "" {
+				t.Errorf("%s uses %q in %q", name, found, strings.TrimSpace(summary))
+			}
+		}
+	}
 }
 
 // One setting or agent that cannot be read is said where it matters.

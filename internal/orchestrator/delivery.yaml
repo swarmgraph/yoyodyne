@@ -99,7 +99,7 @@ states:
       stopped: abandoned
   integrate:
     action: candidate.integrate
-    summary: take the target branch's promotion lease and promote the approved change onto it
+    summary: land the approved change on the target branch, one change at a time, or hand it to what lands it there
     on:
       integrated: complete
       # A promotion that lost its race for the target branch is replayed onto
@@ -117,7 +117,7 @@ states:
       conflicted: blocked
   complete:
     action: run.complete
-    summary: record on the work item what this run produced, settle it now its promotion is -- closed where the run's landing discharges the item, back in the backlog where it lands evidence instead -- and price what it spent
+    summary: record on the work item what this run produced and what it spent, and close the item where the change does what it asks, or put it back in the backlog where the change is evidence instead
     on:
       completed: clean-up
   clean-up:
@@ -130,8 +130,8 @@ states:
       partial: delivered
 terminals:
   delivered:
-    summary: the change is on the target branch, the item is closed where the run's landing discharges it and back in the backlog where it lands evidence instead, and what the run made is gone or reported as surviving
+    summary: the change is on the target branch, the item is closed where the change does what it asks and back in the backlog where the change is evidence instead, and what the run made is gone or reported as still there
   blocked:
-    summary: the run stopped on something it could not settle itself, with the worktree and branch kept and the reason recorded as a blocker on the item
+    summary: the run stopped on something it could not resolve itself, with the worktree and branch kept and the reason recorded as a blocker on the item
   abandoned:
-    summary: the run stopped with nothing put on the target branch and no blocker recorded on the item; the worktree and branch are left standing until the harness's regular clean-up settles them
+    summary: the run stopped with nothing put on the target branch and no blocker recorded on the item; the worktree and branch are left standing until the harness's regular clean-up deals with them

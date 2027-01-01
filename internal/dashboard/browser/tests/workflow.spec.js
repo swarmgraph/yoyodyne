@@ -51,6 +51,11 @@ const test = base.extend({
         fs.writeFileSync(file, configuration);
         await page.reload();
       },
+      // own is the project's own copy of a definition, beside its configuration.
+      own: (name, definition) => {
+        fs.mkdirSync(path.join(path.dirname(file), "workflows"), { recursive: true });
+        fs.writeFileSync(path.join(path.dirname(file), "workflows", name), definition);
+      },
       reading: async () => (await page.request.get(new URL("/api/workflow", served.url).toString(), { headers: { Authorization: "Bearer " + served.token } })).json(),
     });
     server.stdin.end();
@@ -432,6 +437,19 @@ agents:
   for (const other of ["opus", "product-manager", "yoyodyne", "make test"]) {
     expect(words).not.toContain(other);
   }
+  // With steps of its own, the project is drawn with exactly those.
+  const drawn = () => stepsPicture(page).locator("[data-box]").evaluateAll((every) => every.map((each) => each.getAttribute("data-box")));
+  expect(await drawn()).toContain("step:claim");
+  let own = fs.readFileSync(path.join(checkout, "internal", "orchestrator", "delivery-human-approval.yaml"), "utf8");
+  for (const [old, name] of [["claim", "fetch"], ["develop", "craft"], ["check", "prove"], ["review", "judge"], ["publish", "offer"], ["complete", "note"], ["preserved", "ready"]]) {
+    own = own.replace(new RegExp(`^  ${old}:$`, "gm"), `  ${name}:`).replace(new RegExp(`: ${old}$`, "gm"), `: ${name}`);
+  }
+  workflow.own("delivery-human-approval.yaml", own);
+  await page.reload();
+  await ready(page);
+  expect(await drawn()).toEqual(["step:fetch", "step:craft", "step:prove", "step:judge", "step:offer", "step:note", "end:abandoned", "end:blocked", "end:ready"]);
+  await expect(page.locator("#steps-notes")).toContainText("Only the copy has the step fetch.");
+  await expect(page.locator("#steps-notes")).toContainText("The copy leaves out the step claim.");
   // Where the steps could not be read, the page says so and the roles stay.
   await workflow.change(shipped + "execution: {merge_queue: maybe}\n");
   await ready(page);
