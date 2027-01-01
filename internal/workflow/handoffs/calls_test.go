@@ -82,6 +82,18 @@ var deliveries = map[string]crossing.Member{
 	"internal/orchestrator/outsidefilelanding.go Pipeline.reportStoppedOutsideFile report for the development manager": crossing.Nothing(ownTrouble),
 	"internal/orchestrator/trackershare.go TrackerShare.tell report for the development manager":                       crossing.Nothing(ownTrouble),
 	"internal/orchestrator/untouchedbase.go activeRun.reportBaseFailing report for the development manager":            crossing.Nothing(ownTrouble),
+	"internal/orchestrator/mergequeueadmission.go activeRun.reportMergeQueueHeld report for the development manager":   crossing.Nothing(queueHeld),
+	// Filing a report for another role, or for one the code works out.
+	"internal/maintain/itemmoves.go Pass.fileItemMoves report for the architect":                              crossing.Nothing(ownTrouble),
+	"internal/cli/docupkeep.go refusedUpkeepReport report for the architect":                                  crossing.Nothing(epicNamed),
+	"internal/epicjoin/unknown.go Joiner.unknownReport report for a role worked out there":                    crossing.Nothing(epicNamed),
+	"internal/followup/checkrun/tell.go Teller.tell report for a role worked out there":                       crossing.Nothing("tells a role that what it was already waiting for has happened, and the work was that role's before"),
+	"internal/orchestrator/designconflict.go Pipeline.flagDesignConflicts report for a role worked out there": crossing.Nothing("the harness found a design and a work item disagreeing, and tells the owner of each; no role hands it over"),
+	"internal/releasecut/unpublished.go Cutter.fileTagReport report for a role worked out there":              crossing.Nothing("the harness found a release tag with no release, and no role's work is handed on"),
+	"internal/chat/triage.go unreportedEscalations report for a role worked out there":                        crossing.Nothing("an error saying an escalation came with no report, which files nothing"),
+	"internal/epicprogress/store.go Store.Point report for a role worked out there":                           crossing.Nothing(reservedFor),
+	"internal/epicprogress/store.go Store.ReserveRunOf report for a role worked out there":                    crossing.Nothing(reservedFor),
+	"internal/epicprogress/store.go Store.call report for a role worked out there":                            crossing.Nothing(reservedFor),
 	// Telling a document's owner.
 	"internal/orchestrator/documentpublication.go Pipeline.PublishDocument documentDelivery":  crossing.By(handoffs.DocumentToRevise, handoffs.DocumentConflict, handoffs.QueueSendsToOwner),
 	"internal/orchestrator/documentpublication.go Pipeline.DocumentStanding documentDelivery": crossing.By(handoffs.DocumentToRevise, handoffs.DocumentConflict, handoffs.QueueSendsToOwner),
@@ -101,6 +113,8 @@ const (
 	missingLink   = "the harness found a link missing between documents, and no role hands it over"
 	upkeep        = "the harness looks after its own folders and checks, and no role's work is handed on"
 	neverStarted  = "the harness could not start the item, and no role had it to hand over"
+	queueHeld     = "the harness could not read the merge queue's settings, and it still has the change and admits it by itself"
+	reservedFor   = "says what a paid call is reserved for, in a field of the same name, and files no report"
 	ownTrouble    = "the harness says something about its own running, and no role's work is handed on"
 )
 
@@ -115,17 +129,28 @@ func TestEveryCallThatDeliversWorkIsNamed(t *testing.T) {
 	}
 }
 
+const reports = "import \"x/internal/report\"\n"
+
 func TestTheSearchSeesEachCallThatDeliversWork(t *testing.T) {
 	t.Parallel()
 	for source, want := range map[string]string{
-		`func f() { a.reviewer.Review(ctx, request) }`:                                    "x.go f Review",
-		`func (t Trigger) wake() { t.Claims.Summon(ctx, name, now) }`:                     "x.go Trigger.wake Claims.Summon",
-		`func (t Trigger) fire() { t.Claims.Claim(ctx, name, every, now) }`:               "x.go Trigger.fire Claims.Claim",
-		`func f() { docket.RecordStoppedRun(state) }`:                                     "x.go f RecordStoppedRun",
-		`func f() { file(report.Entry{For: domain.RoleDevelopmentManager}) }`:             "x.go f report for the development manager",
-		`func f() { return documentDelivery(saved) }`:                                     "x.go f documentDelivery",
-		"import \"x/internal/followup\"\nfunc f() { s.Store.Add(written) }":               "x.go f Add",
-		`func f() { r.Items.Claim(ctx, id); file(report.Entry{For: domain.RoleWriter}) }`: "",
+		`func f() { a.reviewer.Review(ctx, request) }`:                                  "x.go f Review",
+		`func (t Trigger) wake() { t.Claims.Summon(ctx, name, now) }`:                   "x.go Trigger.wake Claims.Summon",
+		`func (t Trigger) fire() { t.Claims.Claim(ctx, name, every, now) }`:             "x.go Trigger.fire Claims.Claim",
+		`func f() { docket.RecordStoppedRun(state) }`:                                   "x.go f RecordStoppedRun",
+		reports + `func f() { file(report.Entry{For: domain.RoleDevelopmentManager}) }`: "x.go f report for the development manager",
+		reports + `func f() { entry.For = domain.RoleDevelopmentManager }`:              "x.go f report for the development manager",
+		reports + `func f() { entry.Message, entry.For = says, to }`:                    "x.go f report for a role worked out there",
+		reports + `func f() { file([]report.Entry{{For: to}}) }`:                        "x.go f report for a role worked out there",
+		reports + `func f() { file(report.Entry{For: whoever(item)}) }`:                 "x.go f report for a role worked out there",
+		reports + `func f() { file(report.Entry{For: domain.RoleArchitect}) }`:          "x.go f report for the architect",
+		// The Lead Product Manager handles every report, and a copy is addressed
+		// where the report it copies was.
+		reports + `func f() { file(report.Entry{For: domain.RoleProductManager}) }`:        "",
+		reports + `func f() { kept.For = entry.For; keep(report.Report{For: entry.For}) }`: "",
+		`func f() { return documentDelivery(saved) }`:                                      "x.go f documentDelivery",
+		"import \"x/internal/followup\"\nfunc f() { s.Store.Add(written) }":                "x.go f Add",
+		`func f() { r.Items.Claim(ctx, id); file(report.Entry{For: domain.RoleWriter}) }`:  "",
 	} {
 		found := deliveriesIn(t, "x.go", []byte("package planted\n"+source+"\n"))
 		if got := strings.Join(found, "; "); got != want {
@@ -150,12 +175,36 @@ var deliveryCalls = []string{
 // known by the store they are called on.
 var storeCalls = []string{"Claims.Summon", "Claims.Claim"}
 
+// reportFor says whom a report is filed for, from the value given to its For
+// field, and nothing where the report is no delivery to name. One for the Lead
+// Product Manager is none, because every report reaches that role and anyReport
+// says why that is not drawn. Nor is one that copies the For of another record,
+// because the place that set that one is found itself. Any other value is
+// found, a variable or a call included.
+func reportFor(value ast.Expr) string {
+	if copied, ok := value.(*ast.SelectorExpr); ok && copied.Sel.Name == "For" {
+		return ""
+	}
+	switch qualified(value) {
+	case "domain.RoleProductManager":
+		return ""
+	case "domain.RoleDevelopmentManager":
+		return "report for the development manager"
+	case "domain.RoleArchitect":
+		return "report for the architect"
+	}
+	return "report for a role worked out there"
+}
+
 func deliveriesIn(t *testing.T, name string, source []byte) []string {
 	t.Helper()
 	parsed, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Other records have a field called For, so it is read only in a file that
+	// knows reports.
+	knowsReports := strings.Contains(string(source), `internal/report"`) || strings.HasPrefix(name, "internal/report/")
 	var found []string
 	for _, declared := range parsed.Decls {
 		function, ok := declared.(*ast.FuncDecl)
@@ -170,6 +219,14 @@ func deliveriesIn(t *testing.T, name string, source []byte) []string {
 			place := fmt.Sprintf("%s %s %s", name, within, what)
 			if !slices.Contains(found, place) {
 				found = append(found, place)
+			}
+		}
+		addressed := func(field string, value ast.Expr) {
+			if field != "For" || !knowsReports {
+				return
+			}
+			if whom := reportFor(value); whom != "" {
+				add(whom)
 			}
 		}
 		ast.Inspect(declared, func(node ast.Node) bool {
@@ -189,8 +246,15 @@ func deliveriesIn(t *testing.T, name string, source []byte) []string {
 					add(last)
 				}
 			case *ast.KeyValueExpr:
-				if qualified(node.Key) == "For" && qualified(node.Value) == "domain.RoleDevelopmentManager" {
-					add("report for the development manager")
+				addressed(qualified(node.Key), node.Value)
+			case *ast.AssignStmt:
+				for at, set := range node.Lhs {
+					field, ok := set.(*ast.SelectorExpr)
+					if !ok {
+						continue
+					}
+					// One call may set several, and then the call is what is read.
+					addressed(field.Sel.Name, node.Rhs[min(at, len(node.Rhs)-1)])
 				}
 			}
 			return true
