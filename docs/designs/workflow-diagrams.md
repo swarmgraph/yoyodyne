@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: 96b65caf00c1998a3fd56e0c7eee4a2a7f058b5f
-built: proposed
+checked_at: faacf7c319b2815b22b5b17ff2a2a8956eb0741d
+built: partly built
 parent: configuration
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T03:10:39.193107Z
-    reason: The list of work items moved from its own page to the front page, so what is running now is on the front page alone. This corrects the one line that still named two pages; nothing else changes.
+    at: 2027-01-01T05:09:49.174336Z
+    reason: 'The first two build pieces are on main at faacf7c31: one place for each fact the running code decides, and the one list of who hands work to whom. This takes the three tables of handoffs out of the design and points to the list in the code, says what those pieces built, and answers two questions the design had left open: a comment on a document''s pull request goes to the development manager, and the weekly run that brings document headers up to date is taken up again by the harness only where its change no longer merged. It also removes the correction to another design that has since been published. No rule and no later build piece changes. Read on main at faacf7c31. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-31T03:10:39.193107Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 324, for document-324.1 under the automatic approval policy
+    at: 2027-01-01T05:09:49.174336Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 472, for document-472.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -32,21 +32,21 @@ Part of: overview > configuration
 
 On December 29, 2026 the operator asked for "a visual representation of the workflows -- for example, PM -> architect, dev manager, reviewer, developer, etc.", and said it "should be built dynamically from the configurations as they're defined." He wants to see at a glance who hands work to whom in this factory as it is set up now, and to trust the picture because nobody drew it by hand.
 
-On December 30, 2026 he added: "I'd like real attention paid to that so we avoid having having multiple sources of truth about anything, especially this." This revision answers that. It changes where each fact in the picture comes from, and it removes the parts of the earlier revision that would have been a second statement of what the code does.
+On December 30, 2026 he added: "I'd like real attention paid to that so we avoid having having multiple sources of truth about anything, especially this." The rules below answer that.
 
 The page shows the roles first and the steps of a run below them. It serves the goal that the harness's surfaces read clearly, and the brief's goal that the operator can see what the system does on their behalf. The work is the epic on a picture of the workflow (yoyodyne-7i1g6). It builds on [configurable workflows](configurable-workflows.md), which made the steps of a run a definition a person can read.
 
-What this says about how a change leaves the merge queue was read at main 67b81a843 on December 30, 2026. What it says about the other handoffs traced below, the development manager's decisions, how a role is chosen for a pass, how an agent is chosen for a role, and program managers was read at main 8e5eff38c the same day. The rest of what it says about the code was read between main 9dadde116 and da65beed1 on December 29, 2026. Nothing was run to confirm any of it.
+**What is built.** Pieces 1 and 2 of the build list are on main: one place for each fact the running code decides, and the one list of handoffs. Nothing is drawn yet. What this says about those two pieces was read at main faacf7c31 on December 31, 2026. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
 
 ## A short account for the operator
 
-The earlier design kept three tables of arrows by hand, and a file describing the merge queue, with tests to compare them with the code. Tests of that kind find a difference after somebody has made one. They do not stop there being two statements.
+The first design kept three tables of arrows by hand, and a file describing the merge queue, with tests to compare them with the code. Tests of that kind find a difference after somebody has made one. They do not stop there being two statements.
 
-Reading the code showed that this is not only a risk for the picture. When the merge queue sends a developer's change back for repair, its record can say that the developer moves next. The developer gets the change only where it has to be brought up to date with the target branch. Otherwise the development manager gets it, to decide. The queue's status repeats the record, so in that case it names the wrong role today. It is right about the changes the queue itself records as the development manager's. A picture that copied the record would have been wrong wherever status is.
+Reading the code showed that this was not only a risk for the picture. When the merge queue sent a developer's change back for repair, its record could say that the developer moved next, while the development manager had the change. Status repeated the record, so it named the wrong role. Piece 1 mended that.
 
-So the rule is now: the picture reads each fact from the place the running code acts on. Where the code has no single place, one is made first, and the running code uses it as well. What stays written by hand is a few words for each handoff, and the link between who gives and who takes where no code can be asked. A test has to carry real work across every link. The merge queue gets no description of its own, because the only honest ways to have one were a second statement or a rewrite of working code for the sake of a picture.
+So the rule is: the picture reads each fact from the place the running code acts on. Where the code had no single place, one was made first, and the running code uses it as well. What stays written by hand is a few words for each handoff, and the link between who gives and who takes where no code can be asked. A test has to carry real work across every link. The merge queue gets no description of its own, because the only honest ways to have one were a second statement or a rewrite of working code for the sake of a picture.
 
-The cost is two pieces of work before there is anything to look at, and no drawing of the inside of the merge queue.
+The cost was two pieces of work before there is anything to look at, and no drawing of the inside of the merge queue.
 
 ## The rules
 
@@ -61,15 +61,13 @@ Each is held in code by a test, not left to habit.
 
 ## One source for each fact
 
-This is the decision on the review's finding about more than one source of truth.
-
 ### Who owns each kind of fact
 
 | Fact | The one place it is held | How the picture gets it |
 |---|---|---|
 | which agents, program managers and lanes there are | the configuration | reads the loaded configuration |
 | each model, and when it is used | the configuration, through the code a run uses to choose a model | calls that code |
-| which agent does a role's work | one function, new in piece 1 | calls it |
+| which agent does a role's work | `AgentNameForRole` in `internal/config/rolework.go` | calls it |
 | who may give work by an act in a conversation | the permission the conversation checks before the act | asks whether each agent holds it, through `AgentConfig.Holds` |
 | who moves a waiting thing the ownership registry has a rule for | `ownership.Resolve` | calls it with the kind of entry and the facts the handoff names |
 | who takes any other piece of work | the list of handoffs | reads the list |
@@ -77,8 +75,8 @@ This is the decision on the review's finding about more than one source of truth
 | which role owns a document | `artifact.Owner` | calls it |
 | what has to reach the operator, and why | `internal/ownership/registry.go` | names the kind of entry there |
 | which stopped runs reach the development manager | `State.StopGoesOnTheList` | says that the harness decides, and never lists the cases |
-| how a change lands | one function, new in piece 1 | calls it |
-| who was given a change the merge queue sent back | the queue's own record of the entry, written by the one step every such change goes through, new in piece 1 | names the entries of the list that step can record |
+| how a change lands | `ChangeLands` in `internal/config/changelanding.go` | calls it |
+| who was given a change the merge queue sent back | the queue's own record of the entry, written by the one step every such change goes through | names the entries of the list that step can record |
 | the steps of a run | the workflow definition | draws the compiled definition |
 | what the inside of the merge queue is doing | the queue's records, shown on the surfaces that already show them | not drawn |
 | the words beside an arrow, and which path it belongs to | the list of handoffs | reads the list |
@@ -86,29 +84,29 @@ This is the decision on the review's finding about more than one source of truth
 
 ### The list of handoffs
 
-There is one list, in Go, in `internal/workflow/handoffs`. Each entry has:
+Built. There is one list, in Go: `All` in `internal/workflow/handoffs/list.go`. **It is the one place that says which handoffs there are, and this document repeats none of its rows.** Each entry has:
 
-- an identifier;
-- **who gives:** the act in a conversation whose permission is checked; or the developer or the reviewer, where the work comes out of a run; or the operator, the reader of outside messages, or how a change lands;
+- an identifier that never changes;
+- **who gives:** the act in a conversation whose permission is checked; or the developer or the reviewer, where the work comes out of a run; or the operator, the reader of outside messages, the owner of a document, or how a change lands;
 - **who takes:** a kind of waiting entry and its facts, where the ownership registry has a rule for what is handed over. Otherwise a role, the owner of the document, the operator, or how a change lands;
-- **when it applies:** nothing, or the name of a function that the running code also asks;
-- the few words on the arrow, and which path it is part of.
+- **when it applies:** nothing, or a function that asks what the running code also asks (`internal/workflow/handoffs/conditions.go`);
+- the few words on the arrow, and which paths it is part of.
 
 **It repeats nothing another place holds.** An entry names an act and not the permission for it. It names a function for a setting and not the setting. Where the registry decides who moves next, it names the registry's kind and not the role.
 
 **The registry comes first.** `ownership.Resolve` already decides who moves an item that waits for a design, a stopped run, a decision about work under way, and a pull request that was dropped or cannot be brought up to date. For those the entry holds no role. A test fails if an entry states a role itself while going through a kind the registry has a rule for.
 
-**Running code that names the role itself is changed to ask,** where it can ask with no change in what it does:
+**Running code that named the role itself was changed to ask:**
 
-| What is handed over | Where the role is chosen today | What it asks |
-|---|---|---|
-| an item that waits for a design, to the architect | by name in four places. Three start the ordinary pass: `needsDesignWake` and `claimNeedsDesignWake` in `internal/orchestrator/needsdesignwake.go`, and the candidate for that pass in `internal/orchestrator/recurringfirings.go`. The fourth is `otherHolds` in `internal/readmodel/epicstate.go`, whose answer starts the pass while epics are named | the registry's rule for held work, which already says the architect |
-| the daily review of unmet goals, to the Lead Product Manager | `goalReviewWired` in `internal/orchestrator/goalreview.go`, through `productManagerTask` in `internal/orchestrator/criticalreports.go` | the list |
-| a design that landed naming pieces to build, to the Lead Product Manager | `designLandingsWaiting` in `internal/orchestrator/designlandingwake.go`, through the same `productManagerTask` | the list |
+| What is handed over | What the code asks now |
+|---|---|
+| an item that waits for a design, in the four places that named the architect | the registry's rule for held work, through `ResolveNeedsDesign` in `internal/ownership/needsdesign.go` |
+| the daily review of unmet goals, for both the role that hands it over and the role that takes it | the list |
+| a design that landed naming pieces to build | the list |
 
-For the last two, `productManagerTask` and `architectTask` become one function that takes a role and gives the first enabled recurring task that wakes it. The caller passes the role the list gives. The pass that delivers critical reports goes on passing the Lead Product Manager itself: any role's reports reach her, which the picture writes inside her box and not as an arrow.
+The recurring task each of the last two is taken as is the first enabled one that wakes the role, from one function (`TaskForRole` in `internal/config/rolework.go`). The pass that delivers critical reports goes on naming the Lead Product Manager itself: any role's reports reach her, which the picture writes inside her box and not as an arrow.
 
-**The taker is a role, because that is how the code chooses.** The earlier revision drew an arrow to every agent with a certain permission. The code does not do that. For a run, a pass or a question, it takes the first agent of the role in the order of their names (`agentForRole` in `internal/orchestrator/pipeline.go`, `agentNameForRole` in `internal/cli/run.go` and again in `internal/orchestrator/reports.go`). So a project with two reviewers would have been shown an arrow to one that is never given a change. An agent that fills a role definition of the project's own still counts as its role, because the configuration resolves it to the shipped role it extends. Program managers are the exception: each has its own work.
+**The taker is a role, because that is how the code chooses.** For a run, a pass or a question, it takes the first agent of the role in the order of their names. So a project with two reviewers has an arrow only to the one that is given changes. An agent that fills a role definition of the project's own still counts as its role, because the configuration resolves it to the shipped role it extends. Program managers are the exception: each has its own work.
 
 **The giver is whoever may do the act.** The operator can hold a conversation with any agent by its name, so there the arrow is drawn from every configured agent that holds the permission. No agent gets an arrow to itself.
 
@@ -116,14 +114,15 @@ For the last two, `productManagerTask` and `architectTask` become one function t
 
 **An approved change into the merge queue, and back.**
 
-1. The run asks whether changes land without a person (`automatic`, in `internal/orchestrator/pipeline.go`), and then whether this one goes to the queue (`admitsToMergeQueue`, in `internal/orchestrator/mergequeueadmission.go`). The second function also refuses any change that lands in a separate intent repository. The earlier revision restated these two as a table of settings and missed the intent repository.
-2. When the queue cannot land the change, it records why, what follows, and who should move next (`MergeQueueHandback`, in `internal/runstate/mergequeuelanding.go`). For a change one developer wrote, with repair attempts left, that can be the developer.
+1. The run asks `ChangeLands` how its change lands, and says whether the change is to a separate intent repository, which the queue does not serve.
+2. When the queue cannot land the change, it records why, what follows, and who was expected to move next (`MergeQueueHandback`, in `internal/runstate/mergequeuelanding.go`).
 3. One step of the queue then gives the change to somebody: `handBack` on `queuePromotion`, in `internal/orchestrator/mergequeuerecovery.go`. Everything that sends a change back goes through it, a person's command and the development manager's own decision to set the change aside included. It has two routes:
    - **Straight to the development manager's list,** through `Report`: a failure no single change answers for, a run that lacks what a repair needs, a change she set aside, and an approved change withdrawn from the queue a second time.
    - **To the change's run,** through `MergeQueueRunHandback.HandBack`: everything else. That function first tries to have the change brought up to date with its target branch, or puts it back in the queue where it merges again. If the queue let the change go for a reason that says nothing about it, the harness takes it up again. Where the work item is already closed, it writes a note on the item and nothing else. Otherwise the run is stopped. If the run's record will not take what this writes, the step takes the first route after all.
-4. The queue's status (`internal/readmodel/mergequeues.go`) says the next move is that of whoever step 2 recorded, except for a change that was let go, where it gives only the reason. So it is right for the first route. It is wrong for a developer's change that was sent back for repair and not brought up to date, because the development manager has it. It is wrong for a document that was refused, because its owner has it.
+4. The step records what became of the change, on the queue's record of the entry, in the same save that records when it was given. `HandBack` tells the step what it did, and `Report` always means the development manager. Neither writes the record itself.
+5. Status shows that record: who was given the change and when, or that nobody was and why. Until the step has finished, it says that the change has not been given to anybody yet. It no longer repeats who was expected to move next.
 
-*What changes:* one function says how a change lands, and both the run and the picture ask it. And the step in point 3 records what became of the change, on the queue's record of the entry, in the same save that already records when it was given. `HandBack` tells the step what it did, and `Report` always means the development manager. Neither writes the record itself. What can be recorded is a closed list:
+What can be recorded is a closed list, in `internal/runstate/mergequeuehandbackbecame.go`:
 
 | What became of it | When | On the picture |
 |---|---|---|
@@ -134,36 +133,29 @@ For the last two, `productManagerTask` and `architectTask` become one function t
 | taken up again by the harness | nothing judged the change; or its run has no developer, and the harness makes it again | none, for the same reason |
 | given to nobody, because its work item was already closed | the item was closed while the change waited | none, for the same reason |
 
-Status shows this record: who was given the change and when, or that nobody was and why. Until the step has finished, status says that the change has not been given to anybody yet, and why where that is known. The second column says which code is asked. The step works nothing out for itself that one of those functions already decides.
+The second column says which code is asked. The step works nothing out for itself that one of those functions already decides.
+
+**The weekly run that brings document headers up to date** has no developer. Where the queue sent its change back because it no longer merged, the harness makes the change again. Sent back for any other reason, the run is on the development manager's list like any stopped run.
 
 Two ways out of the queue do not go through that step, and each is already recorded where it happens: a change moved to the other kind of queue, and an entry the development manager passes over because the queue cannot get past it. Status already says both. A change found already on the target branch does go through the step, and stays recorded as landed.
 
-*What is drawn:* one arrow into the box for how a change lands, and the three arrows out of it in the table. None is taken from the record in point 2.
+*What is drawn:* the arrow for an approved change into the box for how a change lands, the one out of it that asks the reviewer to judge the change combined with the target branch, and the three in the table. None is taken from the record in point 2.
 
 **A stopped run to the development manager, and her decision.**
 
 1. When a run stops, the store asks one function whether she has to decide (`State.StopGoesOnTheList`, in `internal/runstate/runstop.go`) and marks the stop with the answer. Her list is worked out from that mark.
-2. Her decision is one of a closed list of words, and only a conversation holding the permission `work.triage` can record it. The whole list is the one her conversation accepts: `triageDecisions` in `internal/chat/triage.go`. It has twenty words: the twelve in `TriageDecisionVocabulary` and eight of the conversation's own.
-3. What each hands over is one of these:
+2. Her decision is one of a closed list of words, and only a conversation holding the permission `work.triage` can record it. The whole list is the one her conversation accepts: `triageDecisions` in `internal/chat/triage.go`.
+3. Each word either names the handoffs it makes or has a stated reason why it hands nothing over, in `decisionHandoffs` in `internal/chat/handoffs_test.go`. Splitting work off an item, and putting an item back in the queue, have no arrow of their own, because the item is then pulled like any other.
 
-| Her decision | Who gets work from it |
-|---|---|
-| `repair`, `rerun`, `start`, `repair-from-feedback`, `give-back-claim` | the developer |
-| `rescope`, which splits work off into a child item, and `retire-raise`, which puts the item back in the queue | the developer, when the item is pulled like any other. No arrow of their own |
-| `rearm` | how a change lands: GitHub is asked again to merge |
-| `escalate` | whoever `ownership.EscalatesTo` names for her |
-| `retry-document` | the reviewer: the same text is published again by a fresh run |
-| `retire-document`, `retire-kept-change`, `wait`, `stop`, `proceed`, `cause-cleared`, `cross`, `leave-claim-spent`, and the two about a cleanup, to try it again or to stop trying | nobody. Each is on the short list of things that hand nothing over, with this reason |
-
-*What changes:* nothing in how she decides. *What is drawn:* an arrow to the role the registry gives for a stopped run, and the arrows in the table. The page never lists which stops reach her.
+*What is drawn:* an arrow to the role the registry gives for a stopped run, and the arrows the list gives for her decisions. The page never lists which stops reach her.
 
 **An item that waits for a design.**
 
 1. An agent that may label adds the label in its conversation, or a developer says that the design has to answer something first and the harness adds the label (`returnForDesign`, in `internal/orchestrator/pipeline.go`).
-2. The registry says the architect moves such an item (`heldWorkRule`, in `internal/ownership/registry.go`). Status asks it.
-3. At each pull the scheduler reads the label and not who set it, and starts a pass of the architect. It does not ask the registry. The four places in the table above name the architect themselves.
+2. The registry says who moves such an item, which is the architect. Status asks it.
+3. At each pull the scheduler reads the label and not who set it, and starts a pass of the role the registry gives.
 
-*What changes:* those four places ask the registry. *What is drawn:* an arrow to the role the registry gives, from each agent that may label, and one from the developer.
+*What is drawn:* an arrow to the role the registry gives, from each agent that may label, and one from the developer.
 
 ### When somebody adds a handoff
 
@@ -174,12 +166,12 @@ They add one entry to the list. The code that hands the work over asks the regis
 - Where the running code asks the registry or the list, a wrong taker would send the work to the wrong role, and the ordinary tests of that code fail.
 - Every entry has to be crossed by a test that carries work through the real code. That test compares the role that got the work, and the role or act it came from, with the entry. An entry no test crosses fails.
 - An act that no configured agent is permitted has no arrow, because the picture asks the same permission the conversation does.
-- A handoff that depends on a setting asks the function the run asks. A test draws every combination of the settings for landing and compares it with what a run does under the same settings.
+- A handoff that depends on a setting asks the function the run asks. The piece that draws the roles adds a test that draws every combination of the settings for landing and compares it with what a run does under the same settings.
 
 ### How a handoff left out is caught
 
-- **The lists the code already keeps are gone through whole:** the ways work starts (`maystart.Paths`), the kinds of entry on the development manager's list (`triage.Classes`), every decision her conversation accepts (`triageDecisions`), the acts a role may ask for (`trackerActionNames`), the kinds of waiting entry that have an owner (`ownership.Kinds`), the roles each role escalates to, the ways a change can leave the merge queue (`MergeQueueContinuation`) and what can become of it then (the closed list above), and every permission there is (`capability.All`). Each member is named by a handoff, or is on a short list with the reason it hands nothing over. A new member in neither place fails. `triageDecisions` and `trackerActionNames` are private to `internal/chat`, so the test that goes through those two is in that package and reads the lists themselves. No copy is made for it.
-- **The calls that deliver work are found in the source,** as `internal/maystart/launches_test.go` already finds every place that starts a developer. The calls are: starting a developer or making a run live again, asking a reviewer, starting a role's pass, putting an entry on the development manager's list, telling a document's owner, and opening a follow-up for a role. Each place found is named beside a handoff, or on the short list with a reason.
+- **The lists the code already keeps are gone through whole:** the ways work starts (`maystart.Paths`), the kinds of entry on the development manager's list (`triage.Classes`), every decision her conversation accepts (`triageDecisions`), the acts a role may ask for (`trackerActionNames`), the kinds of waiting entry that have an owner (`ownership.Kinds`), the roles each role escalates to, the ways a change can leave the merge queue (`MergeQueueContinuation`) and what can become of it then (the closed list above), and every permission there is (`capability.All`). Each member is named by a handoff, or has a stated reason why it hands nothing over. A new member in neither place fails. The tests are `internal/workflow/handoffs/members_test.go`, and `internal/chat/handoffs_test.go` for the two lists that are private to that package.
+- **The calls that deliver work are found in the source** (`internal/workflow/handoffs/calls_test.go`): starting a developer or making a run live again, asking a reviewer, starting a role's pass, putting an entry on the development manager's list, telling a document's owner, and opening a follow-up for a role. Each place found is named beside a handoff, or has a stated reason.
 
 **What this cannot catch** is work handed over in a wholly new way that uses none of those calls and adds to none of those lists. The comment above the list tells the reviewer of such a change to look for its entry.
 
@@ -202,7 +194,8 @@ They add one entry to the list. The code that hands the work over asks the regis
 | arrows worked out from past runs and conversations | always true of what happened | a new project would have none, and one with no stopped run would lack that arrow |
 | a description of the merge queue beside its code | its inside could be drawn | it is a second statement of the queue, or a rewrite of the queue to follow it |
 | the function that gives a change to its run recording who got it | one small change | several kinds of change reach the development manager without that function, so status would say that nobody has them |
-| the chosen one: ask the running code, with one short list for the rest | one place for each fact, and a real fault in status is mended on the way | two pieces before anything can be seen, and no drawing of the queue's inside |
+| highlighting everything a box leads to | one choice for the reader | work goes round, so nearly every box would light up; the named paths take its place |
+| the chosen one: ask the running code, with one short list for the rest | one place for each fact, and a real fault in status was mended on the way | two pieces before anything can be seen, and no drawing of the queue's inside |
 
 **The browser and the exported file share one meaning, and need not share one drawing.** The arrows, words and order come from one reading. Go works out the positions for both, because a second layout in the browser would be a second thing to keep right. Another layout could replace it later without touching any fact.
 
@@ -211,11 +204,11 @@ They add one entry to the list. The code that hands the work over asks the regis
 These were the reviewing agent's suggestions, not the operator's.
 
 1. **Too many lines at once: accepted.** The page opens on the usual delivery route, with every box and every agent's own model shown. The reader chooses to see one path or all handoffs. The outline always holds everything.
-2. **Following a path: accepted, and changed.** Highlighting everything reachable from a box would light nearly all of them, because work goes round. Instead there are named paths, followed one handoff at a time, on the first page that is built. The earlier last piece is no longer needed.
+2. **Following a path: accepted, and changed.** There are named paths, followed one handoff at a time, on the first page that is built.
 3. **Fit with the dashboard: accepted.** Readable role names come before configuration keys. Choosing, filtering, the list with the same choices, and returning to one's place work as on the document graph. A role links to a document or to work only where a record already ties them. The diagram's parts are added to the dashboard's list of parts by the piece that builds them.
 4. **Accuracy: each point was checked in the code, and all four hold.**
    - Only the program manager of the lane `factory-flow` may read runs, although the permission is held by the role (`outsideFactoryFlow` in `internal/chat/runinspect.go`). The panel asks that function's rule, so another lane's box does not claim it.
-   - The operator as well as the Lead Product Manager can ask a program manager for a pass (`internal/cli/agentpass.go`). There is a row for each.
+   - The operator as well as the Lead Product Manager can ask a program manager for a pass (`internal/cli/agentpass.go`). There is an entry for each.
    - A program manager's set times and events are not the same as whether a pass may start. While the operator has named epics, its passes do not start (`internal/maystart/maystart.go`). So the box says "set to run", and the outline says that the harness decides at the time whether a pass starts.
    - A missing or old record of the loaded configuration proves nothing about what is active. The section on that says "last confirmed" and "not known".
 
@@ -233,7 +226,7 @@ These were the reviewing agent's suggestions, not the operator's.
 
 ### How a change lands
 
-One function, new in piece 1, gives one of these answers from the loaded configuration. The run asks it, and so does the picture.
+`ChangeLands` gives one of these answers from the loaded configuration. The run asks it, and so does the picture.
 
 | Way | What the box says |
 |---|---|
@@ -268,88 +261,13 @@ A setting that names a kind, such as `cheaper`, is shown as the model that kind 
 
 **A test keeps this list whole.** It goes through every key the configuration accepts (`config.SchemaKeys`). Each key that names a model, and each key that decides when an agent runs, is either used by the reading or on a short list with the reason it is not shown. A new setting on neither fails the test.
 
-### Where the list of handoffs starts
-
-These are the rows piece 2 begins from. They leave this document once that piece is on main, because the list in the code is the one place from then on. The first column gives a role, or the permission an act needs; the entry in the code names the act. A row that names several givers or takers is one entry for each. Where the registry has a rule for a row's taker, the entry names the kind and not the role shown here. Piece 2 checks each function again and corrects a row that is wrong.
-
-**To and from the operator:**
-
-| Gives | Takes | What | Carried by |
-|---|---|---|---|
-| the operator | Lead Product Manager | what they want | `(*Session).recordOperatorMessage` |
-| the operator | a program manager | a request to look at something now | `internal/cli/agentpass.go` |
-| `concern.raise` | the operator | a question only they can answer | `(*Session).recordConcerns` |
-| `artifact.product.mutate` | the operator | a change to what the product is for, to approve | `(*Session).recordWrites` |
-| `artifact.design.mutate` | the operator | a question that a change to a design raises; and, where designs or landing need a person, a design to approve | `(*Session).recordWrites` |
-| developer; `amendment.propose` | the operator | a proposed change to what the product is for, from a run; from a conversation | `(*activeRun).collectAmendments`; `(*Session).proposeAmendments` |
-| `work.triage` | the operator | a stopped item that needs a step only a person can take | `(*Session).carryOutTriage` |
-| `backlog.admit`; `report.handle-addressed` | the operator | a report that needs a step only a person can take | `(*Session).recordReportHandling` |
-| `work.decompose`; `work-item.admit` | the operator | a step in a work item that only a person can take | `humanGateAttention` |
-| `lane-report.write` | the operator | work in its lane that only a person can move | `laneHumanBlockAttention` |
-| the reader of outside messages, where a query's `questions` is `person` | the operator | a message that no rule covers | `(*readerPass).ask` |
-
-**Between the roles:**
-
-| Gives | Takes | What | Carried by |
-|---|---|---|---|
-| the reader of outside messages | Lead Product Manager | a message that may be work | `(Scheduler).startIntakeRuns` |
-| `backlog.admit` | a role with work of its own | work to carry out in its own conversation | `readmodel.ConversationWork` |
-| `work-item.finished-note` | Lead Product Manager | that work, finished | `(*Session).recordFinished` |
-| `work-item.mutate`; `work-item.label` | architect | an item that waits for a design | `(Trigger).needsDesignWake` |
-| developer | architect | a question the design has to answer | `(*activeRun).returnForDesign` |
-| architect | Lead Product Manager | a landed design that names pieces to build | `(Trigger).wakeForDesignLandings` |
-| architect, where the daily review is set up | Lead Product Manager | what holds back each goal not yet met | `(Trigger).goalReviewWired` |
-| `backlog.admit`; `work.decompose`; `work-item.admit` | developer | work to build; pieces of larger work; work it admits inside its own lane | `(Scheduler).Schedule` |
-| `lane-report.write` | Lead Product Manager | requests, and a summary of each pass | `(*Session).recordReports` |
-| `pass.request` | a program manager | a request to look at something now | `(*Session).performPassRequest` |
-| developer | reviewer | a change to judge | `(*activeRun).reviewChange` |
-| reviewer | developer | what to fix | `(*activeRun).handBackForRepair` |
-| the owner of a document | reviewer | a document to judge | `(Pipeline).PublishDocument` |
-| reviewer | the owner of the document | a document to revise | `documentDelivery` |
-| the owner of a document | development manager | a document that could not be published and that nothing judged | `(Pipeline).handOverDocument` |
-| the owner of a document | development manager | a new version of a document sent back too many times | `(*Session).holdForReturns` |
-| `work.triage` | the owner of the document | whether that version is sent | `(*Session).decideHeldDocument` |
-| `work.triage` | reviewer | a stopped document, to be published again | `(DocumentDecider).RetryDocument` |
-| developer; `amendment.propose` | the owner of the document | a proposed change to a document, from a run; from a conversation | `(*activeRun).collectAmendments`; `(*Session).proposeAmendments` |
-| developer | development manager | a run that stopped | `(Docketer).Build` |
-| developer; reviewer | development manager | an item that cannot be met as it is written | `(*activeRun).escalate` |
-| `work.triage` | developer | a decision to repair it, run it again, or start an item next | `(CarryOut).Carry` |
-| `work.triage` | Lead Product Manager; architect | a stopped item whose purpose is in question; whose design is | `(*Session).carryOutTriage` |
-| `backlog.admit` | development manager | what was decided about that item | `(*Session).returnAnsweredEscalation` |
-| `backlog.admit` | development manager | a decision that work under way is no longer wanted as it stands | `(*Session).carryOutInFlightDecision` |
-| `work.triage`, where runs stopped in a row hold new work | Lead Product Manager | whether new work may start again | `(*Session).decideBrake` |
-
-**To and from how a change lands.** One end of each row is that box.
-
-| Drawn where | Gives | Takes | What | Carried by |
-|---|---|---|---|---|
-| the harness or the merge queue lands it | reviewer | the box | an approved change | `(*activeRun).promoteApproved` |
-| a person merges | reviewer | the box | an approved change | `(*activeRun).handOverApproved` |
-| a person merges | the box | the operator | a change to merge | `(*activeRun).handOverApproved` |
-| the harness lands it | the box | developer | a change to bring up to date | `(*activeRun).continueOnRebaseConflict` |
-| the harness lands it, with pull requests | the box | development manager | an approved change that GitHub did not merge | `(Reconciler).settleDroppedMergeWith` |
-| the harness lands it, with pull requests | `work.triage` | the box | a decision to ask GitHub again to merge it | `(CarryOut).CarryRearms` |
-| the harness lands it | the box | the owner of the document | a document that no longer applies there | `documentDelivery` |
-| the merge queue lands it | the box | reviewer | the change combined with the target branch, to judge | `(MergeQueueWorker).ask` |
-| the merge queue lands it | the box | development manager; developer | a change the queue sent back; a change to bring up to date | `(*queuePromotion).handBack` |
-| the merge queue lands it | the box | the owner of the document | a document that was refused there | `(*queuePromotion).handBack`, and then `documentDelivery` tells the owner |
-| a person merges its pull request | the box | developer | changes a person asked for on the pull request | `(Reconciler).takeUpFeedback` |
-| a person merges its pull request | the box | developer | a change to bring up to date | `(*activeRun).handUpToDateConflict` |
-| a person merges its pull request | the box | development manager | an ordinary comment on the pull request | `(Reconciler).listComment` |
-| a person merges its pull request | the box | development manager | a pull request that cannot be brought up to date | `(Reconciler).refusePersonMergeUpdate` |
-| a person merges its pull request | the box | Lead Product Manager | a pull request closed without being merged | `(Reconciler).returnPersonMergeClosed` |
-| a team's branch is named, unless a person merges the change's branch | the box | development manager | what the team said on its pull request | `(Reconciler).listTeamFeedback` |
-| the same | the box | Lead Product Manager | a team's pull request closed without being merged | `(Reconciler).returnTeamPullRequestItem` |
-| a team's branch is named | the box | development manager | a target branch that cannot be brought up to date with the team's | `(*teamBranchRun).tell` |
-
-Two more rows run from `work.triage` to the developer because of what comes back from that box: a repair of something said on a pull request, carried by `(TeamFeedbackRepairer).CarryOut`; and, where a team's branch is named, a conflict with it to resolve, carried by `(*Session).decideTeamConflict`.
-
-**Easy to get wrong:**
+### Easy to get wrong about the handoffs
 
 - **No approval setting decides whether a change to what the product is for reaches the operator** (`PrepareConfirmation` in `internal/artifact/publication.go`). One the Lead Product Manager records as consistent with intent is approved as hers. Every other one is the operator's, whatever `approvals.brief` and `approvals.goals` say.
 - **A design can reach the operator where designs are approved automatically:** when its change raises a question only he can answer, and once for the first real version of the overview. Where a person merges changes, he is asked for each design (`confirmDocument` in `internal/chat/documentpublication.go`).
+- **An ordinary comment on a document's pull request goes to the development manager,** as one on a developer's change does. The document's owner is not told. `TestACommentOnADocumentsPullRequestGoesToTheDevelopmentManager` shows it.
 - **Nothing brings the architect's answer about a stopped item back to the development manager,** so no arrow says it does. `Return` in `internal/orchestrator/triage.go` looks only for what was sent to the Lead Product Manager.
-- **A reviewer proposes no change to a document.** The harness reads proposals from a developer's run, and from the conversation of an agent that holds `amendment.propose`: the Lead Product Manager, a program manager or a developer. So the Lead Product Manager has an arrow to the architect for them. No arrow is drawn for a document the giver's own role owns. The entries for a conversation were read on the branch of the change that builds them (yoyodyne-6iudq), and join the list only once it is on main.
+- **A reviewer proposes no change to a document.** The harness reads proposals from a developer's run, and from the conversation of an agent that holds `amendment.propose`. No arrow is drawn for a document the giver's own role owns.
 - **A failed check, and a conflict met while a run waits for GitHub's checks, are not arrows.** They are shown in the steps of a run.
 
 What an agent puts to the operator comes back to it as an approval, a refusal or an answer. The outline says so once, and no arrow is drawn for it. Which agents may ask an agent a question, and that any role's reports reach the Lead Product Manager, are written inside the box, because they would draw a line between almost every pair. Work handed over only while the operator has named an epic is not drawn, because naming an epic is not a setting.
@@ -402,7 +320,7 @@ Program manager factory-flow-pm, lane factory-flow
   set to run every 45 minutes
   hands to the Lead Product Manager: requests, and a summary of each pass
   hands to the developer: work it admits inside its own lane
-  hands to the architect: an item that waits for a design
+  hands to the architect: an item in its lane that waits for a design
   hands to the operator: work in its lane that only a person can move
   takes from the Lead Product Manager: a request to look at something now
   takes from the operator: a request to look at something now
@@ -434,7 +352,7 @@ The file has one writer, the scheduler. It holds back no work and remembers noth
 
 Below the roles, the page draws the workflow definition a run of this project follows, from the same compiled definition the harness loads. For each step it shows the step, what it does, and where each outcome goes, with words for "goes back to" and "ends". Steps are ordered by their distance from the start. The labels come from the configuration:
 
-- **Who does it.** Where the step's action calls an AI provider, it is the agent the one function from piece 1 gives for that role. Where it does not, it is the harness. Where no configured agent can do it, the step says so.
+- **Who does it.** Where the step's action calls an AI provider, it is the agent `AgentNameForRole` gives for that role. Where it does not, it is the harness. Where no configured agent can do it, the step says so.
 - **Which checks run,** by the name of each check and never its command. Where a check has no name apart from its command, it is counted.
 - **How it lands,** in the same words as the box in the roles picture.
 
@@ -458,37 +376,23 @@ A run that publishes a document has a sentence of its own: "A document that was 
 
 A test fails if the summary of either end says who decides, or that nobody does.
 
-## What goes from the earlier revision
-
-- **The description of the merge queue,** with its loader, its fields and its command. The box, its arrows and the queue's own status say what a reader needs.
-- **The three tables as a thing the code keeps,** and the ten tests that compared them with it. The tests in "One source for each fact" take their place.
-- **Highlighting everything a box leads to.** The named paths take its place.
-
-**A passage elsewhere that this makes out of date.** The section "Definitions and validation" of [configurable workflows](configurable-workflows.md) ends with a paragraph that begins "A definition can also be drawn." It says that fixed descriptions of intake, the merge queue and what happens after a change lands are added. None is. Until that paragraph is corrected, this document is the one to follow. It is replaced by:
-
-> A project's workflow can also be drawn. [A picture of the workflow](workflow-diagrams.md) sets `yoyo workflow draw` and a dashboard page. Both show first the project's roles, their models and who hands work to whom, and then the steps of the definition a run follows. Each fact is read from the place the running code acts on, and nothing outside a definition is described as though it were one. Drawing adds nothing a definition may configure, and it is not the visual authoring the conversion order below leaves for demonstrated need: it shows how the project is set up and never edits it.
-
-The architect owns both documents and publishes that correction as its own revision, once this one is on main.
-
 ## What to build
 
 In this order. Sizes are changed lines, code and tests together. The Lead Product Manager admits and orders these; the development manager may split them further.
 
 | Piece | What | Size | Work item |
 |---|---|---|---|
-| 1 | **One place for each fact the running code decides.** One function for which agent does a role's work, in place of the three there are; one for how a change lands, asked by the run; the four places that name the architect for an item waiting for a design ask the registry; the merge queue's own step records what became of each change it sends back, by either route, and status shows that. | about 600 | new |
-| 2 | **The list of handoffs,** with its paths and words, the tests that cross every entry, and the tests that go through the code's own lists and calls; the daily review and a landed design take their role from it. | about 700 | new |
-| 3 | **The roles picture from the command line.** The reading of agents, each agent's own model, program managers and how a change lands; the drawing component with text and the wide SVG; `yoyo workflow draw`. | about 800 | change yoyodyne-ifd.436.29 to this |
-| 4 | **The Workflow page.** The page and its place in the menu, both arrangements, both colour schemes, the choice of path, following a path from the picture and from the list, the outline, and the guide to the page and the command. | about 900 | change yoyodyne-ifd.436.33 to this |
-| 5 | **Every model, and boxes that open.** The remaining model lines with the test that keeps the list whole; the panel, the plain sentence for each permission, and the settings each box came from. | about 700 | change yoyodyne-7i1g6.2 to this |
-| 6 | **Which configuration is drawn.** The scheduler's file, the sentences at the top, what changed, and drawing again in place. | about 500 | change yoyodyne-7i1g6.3 to this |
-| 7 | **The steps of a run,** with their labels, below the roles and as `yoyo workflow draw run`; the seven facts, with the reworded summaries and their test, and the sentences about a run that stopped. | about 600 | change yoyodyne-ifd.436.30 to this |
+| 1 | **One place for each fact the running code decides.** | built | yoyodyne-7i1g6.6 |
+| 2 | **The list of handoffs,** with its paths and words and the tests that hold it. | built | yoyodyne-7i1g6.7 |
+| 3 | **The roles picture from the command line.** The reading of agents, each agent's own model, program managers and how a change lands; the drawing component with text and the wide SVG; `yoyo workflow draw`. | about 800 | yoyodyne-ifd.436.29 |
+| 4 | **The Workflow page.** The page and its place in the menu, both arrangements, both colour schemes, the choice of path, following a path from the picture and from the list, the outline, and the guide to the page and the command. | about 900 | yoyodyne-ifd.436.33 |
+| 5 | **Every model, and boxes that open.** The remaining model lines with the test that keeps the list whole; the panel, the plain sentence for each permission, and the settings each box came from. | about 700 | yoyodyne-7i1g6.2 |
+| 6 | **Which configuration is drawn.** The scheduler's file, the sentences at the top, what changed, and drawing again in place. | about 500 | yoyodyne-7i1g6.3 |
+| 7 | **The steps of a run,** with their labels, below the roles and as `yoyo workflow draw run`; the seven facts, with the reworded summaries and their test, and the sentences about a run that stopped. | about 600 | yoyodyne-ifd.436.30 |
 
-**Four pieces are over the usual range on purpose.** The list in piece 2 cannot be checked without the tests that cross it. Piece 3's reading alone would give the operator nothing to open. In piece 4, a page without the choice of path would open on every arrow at once, which is what the review found unreadable. In piece 5 the panel is where a reader sees when each model is used, so its lines and the panel are checked together.
+**Three of the pieces left are over the usual range on purpose.** Piece 3's reading alone would give the operator nothing to open. In piece 4, a page without the choice of path would open on every arrow at once, which is what the review found unreadable. In piece 5 the panel is where a reader sees when each model is used, so its lines and the panel are checked together.
 
-Piece 2 needs piece 1, piece 3 needs piece 2, and piece 4 needs piece 3. Pieces 5 and 6 need piece 4. Piece 7 needs piece 4 too, because its steps go on the page.
-
-**Retire three items.** The merge queue's steps (yoyodyne-ifd.436.31) is not built. Following one path at a time (yoyodyne-7i1g6.4) is now in piece 4. The descriptions of intake and of what happens after a landing (yoyodyne-ifd.436.32) stay retired.
+Piece 4 needs piece 3. Pieces 5 and 6 need piece 4. Piece 7 needs piece 4 too, because its steps go on the page.
 
 Until piece 5 is on main, a box whose agent has another model set says "and others, not shown yet". Until piece 6 is, the page and the command draw the file as it is now and say exactly that.
 
@@ -507,18 +411,16 @@ Each test loads a configuration from a file, as the harness does, and looks at t
 
 Drawing calls no AI provider. The reading is worked out from a configuration the scheduler has already loaded, once for each pull. A restart loses nothing: the page draws from the file, and the scheduler writes it again if it is gone. An agent or setting that cannot be read marks its own box and leaves the rest whole.
 
-Piece 1 changes running code. The merge queue's step gives the change first and then saves what became of it, in the save it makes today. If the harness stops between the two, the next pass takes the same step again. Both routes already find what they did the first time and do it only once, and they then have to give the same answer as before, worked out from the run's record or from the note on the closed item. A test stops the harness there for each answer.
+The merge queue's step gives the change first and then saves what became of it. If the harness stops between the two, the next pass takes the same step again. Both routes find what they did the first time and do it only once, and they have to give the same answer as before, worked out from the run's record or from the note on the closed item.
 
-The new field follows [the rules for records several builds share](../decisions/records-shared-across-builds.md). An entry from before this piece has no such record. Where the queue's record already shows that the change was put to the development manager, status goes on naming her. Otherwise it gives the reason the change came back and says that who was given it is not recorded. It no longer names whoever was expected to move next.
+The record of what became of a change follows [the rules for records several builds share](../decisions/records-shared-across-builds.md). An entry from before it was kept has none. Where the queue's record already shows that the change was put to the development manager, status goes on naming her. Otherwise it gives the reason the change came back and says that who was given it is not recorded.
 
 ## What a reviewer can check
 
 - No agent, model, program manager or step is named in the drawing code or in the page's files, and no role is named there as giving or taking work.
 - No entry in the list states a role where the registry has a rule, a permission, or a setting.
-- The four places that named the architect for an item waiting for a design ask the registry, and the pass starts as before.
-- What became of a change the merge queue sent back is recorded in one place, the queue's own step. A test takes a change through each of these and finds status naming whoever has it, or saying that nobody does: a failure no single change answers for; a run that lacks what a repair needs; a change set aside by the development manager; a second withdrawal; a run whose record refuses the write; a change brought up to date; one that merges again; one the harness takes up again; a developer's change stopped for a decision, with repair attempts left and with none; a document that was refused; and a change whose work item is already closed.
-- For none of the changes already on the development manager's list does status say that nobody has been given them.
-- Every one of the twenty decisions the development manager's conversation accepts is named by a handoff or is on the short list with a reason.
+- What became of a change the merge queue sent back is recorded in one place, the queue's own step, and status names whoever has it or says that nobody does.
+- Every decision the development manager's conversation accepts is named by a handoff or has a stated reason why it hands nothing over.
 - The picture of the shipped configuration says that a person merges and that no pull request is opened, with no arrow about a pull request and no words about a merge queue.
 - That picture has arrows from the development manager to the Lead Product Manager, the architect and the operator for stopped items, and one back from the Lead Product Manager only.
 - A project with two reviewers has review arrows only at the one that is given changes.
@@ -531,6 +433,3 @@ The new field follows [the rules for records several builds share](../decisions/
 ## Still open
 
 - **The look.** The operator has seen a prototype and has not said whether its look is right. A change he asks for is a change to the layout in piece 3 and to nothing else here.
-- **What a person says on a document's pull request.** The rows for what is said on a pull request were followed for a developer's change. Whether the same code also acts on a document's, and who then gets the document back, was not followed. Piece 2 finds out, and adds an entry if one is needed.
-- **The weekly run that brings document headers up to date.** It has no developer, and the harness makes it again where the queue sent it back only because it no longer merged. What becomes of it after any other reason was not followed. Piece 1 follows it, and records one of the answers in the table.
-- **The rows the list starts from.** The rows for outside messages, and for a step in a work item that only a person can take, are the least certain: the function was found, and what it hands over was not followed from end to end. Piece 2 confirms each.
