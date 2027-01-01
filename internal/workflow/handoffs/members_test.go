@@ -49,7 +49,6 @@ var startPaths = map[string]crossing.Member{
 	string(maystart.UnmetGoalReview):  crossing.By(handoffs.GoalsReviewed),
 	string(maystart.MessagesForWork):  crossing.By(handoffs.MessageAsksManager, handoffs.MessageAsksOperator, handoffs.MessageStartsWork),
 	string(maystart.TeamBranchUpdate): crossing.By(handoffs.TeamBranchToJudge, handoffs.TeamBranchRefused),
-	string(maystart.JoiningJudgment):  crossing.Nothing(epicNamed),
 	string(maystart.WholeEpicCheck):   crossing.Nothing(epicNamed),
 	string(maystart.CommentJudgment):  crossing.Nothing(epicNamed),
 	string(maystart.DocumentCheck):    crossing.Nothing("a short session of the harness's own, which takes no work from a role"),

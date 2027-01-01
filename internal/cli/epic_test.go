@@ -560,8 +560,8 @@ func TestAReportAboutAMemberNamesItsEpic(t *testing.T) {
 	file("yoyodyne-a.2", "")
 }
 
-// A member's text is copied beside it when the operator puts it in, so a piece
-// split from it is judged against what it said then.
+// A member's text is copied beside it when the operator puts it in, as it said
+// then.
 func TestStartAndAddCopyEachMembersText(t *testing.T) {
 	bench := newEpicBench(t)
 	bench.does("start", "yoyodyne-a")
@@ -571,8 +571,8 @@ func TestStartAndAddCopyEachMembersText(t *testing.T) {
 		"yoyodyne-a.1.1": {Title: "Deep"},
 		"yoyodyne-loose": {Title: "Loose", Description: "?"},
 	} {
-		if text, copied := epic.MemberText(item); !copied || text != want {
-			t.Errorf("%s is kept with %+v, copied: %t; want %+v", item, text, copied, want)
+		if at := slices.IndexFunc(epic.Members, func(member epicscope.Member) bool { return member.WorkItemID == item }); at < 0 || epic.Members[at].Text == nil || *epic.Members[at].Text != want {
+			t.Errorf("%s is kept in %+v; want it with %+v", item, epic.Members, want)
 		}
 	}
 }

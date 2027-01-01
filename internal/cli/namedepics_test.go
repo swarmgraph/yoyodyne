@@ -103,17 +103,12 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 	wiredTo[maystart.TeamBranchUpdate] = []orchestrator.StartDecision{teamUpdater.Pipeline.MayStart}
 	wiredTo[maystart.UnmetGoalReview] = []orchestrator.StartDecision{trigger.MayStart}
 	wiredTo[maystart.MessagesForWork] = []orchestrator.StartDecision{pull.MayStart}
-	joiner, err := epicJoins{parts, parts.runner}.joiner(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wiredTo[maystart.JoiningJudgment] = []orchestrator.StartDecision{joiner.MayStart}
 	checker, err := epicChecks{parts, parts.runner, nil}.checker()
 	if err != nil {
 		t.Fatal(err)
 	}
 	wiredTo[maystart.WholeEpicCheck] = []orchestrator.StartDecision{checker.MayStart}
-	commentJudge, err := epicComments{epicJoins{parts, parts.runner}}.joins.joiner(nil)
+	commentJudge, err := epicComments{epicJoins{parts, parts.runner}}.joins.joiner()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +120,6 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		maystart.PromptedPass:    maystart.Pass(maystart.PromptedPass, domain.RoleProgramManager),
 		maystart.NeedsDesignPass: maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect),
 		maystart.UnmetGoalReview: maystart.GoalReview(),
-		maystart.JoiningJudgment: maystart.JudgmentOfAPiece(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.WholeEpicCheck:  maystart.CheckOfTheEpic(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.CommentJudgment: maystart.JudgmentOfAComment(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.DocumentWriting: maystart.DocumentWritingOf(maystart.Scope{On: true}, []string{"yoyodyne-other"}, nil),

@@ -156,13 +156,13 @@ func TestStatusNamesAnItemInTwoOpenEpics(t *testing.T) {
 func TestStatusSaysAnUnknownResultOfAReservation(t *testing.T) {
 	t.Parallel()
 	_, sources, store, epic := progressFixture(t)
-	if _, err := store.Call(epic, "judge-1", "a joining judgment", nil, func() (string, error) { return "", errors.New("cut off") }); err == nil {
+	if _, err := store.CallWhileOpen(epic, "judge-1", "a joining judgment", nil, func() (string, error) { return "", errors.New("cut off") }); err == nil {
 		t.Fatal("the call was not cut off")
 	}
 	if said := problemsOf(t, sources); said != "" {
 		t.Fatalf("before it is looked up, status says %q", said)
 	}
-	if _, err := store.Call(epic, "judge-1", "a joining judgment", func() (string, epicprogress.Looked, error) { return "", epicprogress.CannotTell, nil }, nil); !errors.Is(err, epicprogress.ErrResultUnknown) {
+	if _, err := store.CallWhileOpen(epic, "judge-1", "a joining judgment", func() (string, epicprogress.Looked, error) { return "", epicprogress.CannotTell, nil }, nil); !errors.Is(err, epicprogress.ErrResultUnknown) {
 		t.Fatal(err)
 	}
 	wantSaid(t, problemsOf(t, sources), "In Epic mode (yoyodyne-ep), the result of a joining judgment", "cannot be known: nothing shows whether it was sent. The development manager decides.")

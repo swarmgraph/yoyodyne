@@ -55,9 +55,9 @@ var providerInvocations = map[string]string{
 	"internal/cli/exchange.go": "an inter-role ask exchange answering a round: exchangeVoice.noteUsageLimit " +
 		"records the refusal naming the exchange it stopped, because an answering round has neither a run " +
 		"to park nor a conversation of its own to fail at anybody's terminal",
-	"internal/cli/epicjoin.go": "the judgment of whether a piece joins a named epic: epicJoins.judge records the " +
+	"internal/cli/epicjoin.go": "the judgment of a review comment against a named epic: epicJoins.judge records the " +
 		"refusal naming the judgment, which has neither a run to park nor a conversation, and " +
-		"internal/epicjoin sends it again after RetryAfter",
+		"internal/epicjoin makes it again at the next check of the comment's pull request",
 	"internal/cli/epiccheck.go": "the check of the whole of a named epic: epicChecks.judge records the " +
 		"refusal naming the check, which has neither a run to park nor a conversation, and the scheduler " +
 		"makes the check again at a later round, because a refused call is kept as never sent",

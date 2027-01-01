@@ -19,11 +19,11 @@ import (
 
 // The judgment is a read-only session of the reviewer's that resumes none, and its
 // cost is recorded under its own identifier.
-func TestTheJudgmentOfAPieceIsAFreshReadOnlyReviewerSession(t *testing.T) {
+func TestTheJudgmentOfAReviewCommentIsAFreshReadOnlyReviewerSession(t *testing.T) {
 	t.Parallel()
 	cfg := answeringConfig()
 	if epicJoinsFrom(components{config: cfg, branchReviews: &runstate.BranchReviewStore{}}) != nil {
-		t.Fatal("a project with no reviewer judges pieces")
+		t.Fatal("a project with no reviewer makes the round over pieces")
 	}
 	if epicCommentsFrom(components{config: cfg, branchReviews: &runstate.BranchReviewStore{}}) != nil {
 		t.Fatal("a project with no reviewer judges review comments")
@@ -49,13 +49,12 @@ func TestTheJudgmentOfAPieceIsAFreshReadOnlyReviewerSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := epicjoin.Request{ID: id, System: "judge it", Prompt: "the piece", Sink: func(execution.Event) error { return nil }}
-	if _, err := joins.judge(context.Background(), request, nil); err == nil || len(cli.commands) != 0 {
+	request := epicjoin.Request{ID: id, System: "judge it", Prompt: "the comment", Sink: func(execution.Event) error { return nil }}
+	if _, err := joins.judge(context.Background(), request); err == nil || len(cli.commands) != 0 {
 		t.Fatalf("a call nothing permitted was made: %v", err)
 	}
 	request.Permission = budget.Decide(budget.Spent{}, budget.Limits{}).Permission
-	var line runstate.Spend
-	result, err := joins.judge(context.Background(), request, func(recorded runstate.Spend) { line = recorded })
+	result, err := joins.judge(context.Background(), request)
 	if err != nil || result.SessionID != "answer-session" || result.FinalText != "The answer." {
 		t.Fatalf("result = %+v, %v", result, err)
 	}
@@ -63,8 +62,8 @@ func TestTheJudgmentOfAPieceIsAFreshReadOnlyReviewerSession(t *testing.T) {
 	if slices.Contains(args, "resume") || !strings.Contains(strings.Join(args, "\n"), `default_permissions="yoyodyne-read-only-`) {
 		t.Errorf("the session may write, or continues another: %v", args)
 	}
-	if line.Role != domain.RoleReviewer || line.BranchReviewID != id || line.AccountAlias != "reviewing" {
-		t.Errorf("the cost line is %+v", line)
+	if lines, err := spends.List(); err != nil || len(lines) != 1 || lines[0].Role != domain.RoleReviewer || lines[0].BranchReviewID != id || lines[0].AccountAlias != "reviewing" {
+		t.Errorf("the cost lines are %+v, %v", lines, err)
 	}
 	assertCodexHomeUnder(t, cli.commands[0], root)
 }

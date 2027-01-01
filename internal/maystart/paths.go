@@ -28,7 +28,6 @@ const (
 	UnmetGoalReview  Path = "unmet-goal-review"
 	MessagesForWork  Path = "messages-for-work"
 	TeamBranchUpdate Path = "team-branch-update"
-	JoiningJudgment  Path = "joining-judgment"
 	WholeEpicCheck   Path = "whole-epic-check"
 	CommentJudgment  Path = "comment-judgment"
 	DocumentCheck    Path = "document-check"
@@ -61,7 +60,6 @@ const (
 	startsGoalReview
 	startsMessageReading
 	startsTeamBranchUpdate
-	startsJoiningJudgment
 	startsWholeEpicCheck
 	startsCommentJudgment
 	startsDocumentCheck
@@ -96,7 +94,6 @@ func Paths() []PathEntry {
 		{Path: UnmetGoalReview, Says: "the review of unmet goals", Wired: true, starts: startsGoalReview},
 		{Path: MessagesForWork, Says: "reading outside messages for work", Wired: true, starts: startsMessageReading},
 		{Path: TeamBranchUpdate, Says: "bringing the target branch up to date with the team's branch", Wired: true, starts: startsTeamBranchUpdate},
-		{Path: JoiningJudgment, Says: "the judgment of whether a piece joins a named epic", Wired: true, starts: startsJoiningJudgment},
 		{Path: WholeEpicCheck, Says: "the check of the whole epic", Wired: true, starts: startsWholeEpicCheck},
 		{Path: CommentJudgment, Says: "the judgment of a review comment", Wired: true, starts: startsCommentJudgment},
 		{Path: DocumentCheck, Says: "the check of a document against the code it covers, after a landing or on the daily document pass", Wired: true, starts: startsDocumentCheck},

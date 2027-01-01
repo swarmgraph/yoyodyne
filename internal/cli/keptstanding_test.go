@@ -338,7 +338,7 @@ func TestTheSecondCheckForDuePassesReadsOnlyWhatWasAddedToTheCostLog(t *testing.
 	must(err)
 	judgment, err := runstate.NewBranchReviewID()
 	must(err)
-	_, err = progress.Call(epicprogress.Of(started.Epic), judgment, epicprogress.JudgmentFor+"whether a piece joins", nil, func() (string, error) { return "inside", nil })
+	_, err = progress.CallWhileOpen(epicprogress.Of(started.Epic), judgment, epicprogress.JudgmentFor+"whether a piece joins", nil, func() (string, error) { return "inside", nil })
 	must(err)
 	spends, err := runstate.NewSpendStore(parts.stateRoot, product)
 	must(err)

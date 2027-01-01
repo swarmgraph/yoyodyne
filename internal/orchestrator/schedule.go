@@ -894,7 +894,7 @@ type Pull struct {
 	// lost are re-issued without a person prompting it. Optional; see
 	// ScheduleCorrections.
 	Corrections ScheduleCorrections
-	// EpicJoins judges the pieces that may join a named epic. Optional; see
+	// EpicJoins makes the round over the pieces that may join a named epic. Optional; see
 	// ScheduleEpicJoins.
 	EpicJoins ScheduleEpicJoins
 	// EpicChecks makes the check of the whole of a named epic whose members are
@@ -3213,7 +3213,7 @@ pulling:
 		// a time and never in a conversation a turn of this session's holds; see
 		// correct.
 		s.correct(ctx, &schedule, pull, firings, !drain.active || running > 0)
-		s.judgeEpicPieces(ctx, &schedule, pull, firings, !drain.active || running > 0)
+		s.settleEpicPieces(ctx, &schedule, pull, firings, !drain.active || running > 0)
 		s.checkWholeEpics(ctx, &schedule, pull, firings, !drain.active || running > 0)
 		// The claims the tracker holds are audited here, for the reason the three
 		// above it run here: it chooses nothing and starts nothing, so none of what

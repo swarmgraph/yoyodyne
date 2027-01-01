@@ -54,7 +54,6 @@ var drivenBy = map[maystart.Path][]drive{
 	maystart.UnmetGoalReview:  {driveGoalReview},
 	maystart.MessagesForWork:  {driveMessages},
 	maystart.TeamBranchUpdate: {driveTeamBranchUpdate},
-	maystart.JoiningJudgment:  {driveJoiningJudgment},
 	maystart.WholeEpicCheck:   {driveWholeEpicCheck},
 	maystart.CommentJudgment:  {driveCommentJudgment},
 	maystart.DocumentCheck:    {driveDocumentCheck},
@@ -116,15 +115,6 @@ func TestEveryPathOnTheClosedListStartsNothingOutsideTheNamedEpics(t *testing.T)
 					}
 				case started != 0:
 					t.Errorf("%d started outside the named epics", started)
-				}
-				if entry.Path == maystart.JoiningJudgment {
-					// A role decides whether a piece joins, so the round that looks at
-					// pieces never asks to judge one and calls no provider, whether
-					// the epics have ended or its own is open.
-					if again := drive(t, nil); len(asked) != 0 || again != 0 {
-						t.Errorf("a piece's judgment was asked for as %v, and %d were made", asked, again)
-					}
-					return
 				}
 				if !slices.Contains(asked, entry.Path) {
 					t.Errorf("asked as %v, want it asked as %s", asked, entry.Path)
@@ -469,45 +459,6 @@ func driveTeamBranchUpdate(t *testing.T, decide StartDecision) int {
 	f.pipeline.MayStart = decide
 	f.update()
 	return f.checks.calls() + f.reviewer.calls()
-}
-
-// driveJoiningJudgment makes the round over a piece of an epic that is open in its
-// own records, and answers how many judgments of the piece it made.
-func driveJoiningJudgment(t *testing.T, decide StartDecision) int {
-	root := t.TempDir()
-	operator, err := epicscope.ForOperator(root, "yoyodyne")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", From: "terminal", Members: []string{"yoyodyne-ep.1"}}, baseTime); err != nil {
-		t.Fatal(err)
-	}
-	progress, err := epicprogress.Open(root, "yoyodyne")
-	if err != nil {
-		t.Fatal(err)
-	}
-	log, err := runstate.NewBranchReviewStore(root, "yoyodyne")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if decide == nil {
-		decide = func(start maystart.Start) maystart.Decision { return maystart.Decide(root, "yoyodyne", start) }
-	}
-	sent := 0
-	joiner := epicjoin.Joiner{StateRoot: root, Product: "yoyodyne", Progress: progress, Log: log, NewID: runstate.NewBranchReviewID, MayStart: decide, Now: time.Now,
-		SplitFrom: func(string) (string, bool) { return "yoyodyne-ep.1", true },
-		Paused:    func() (bool, error) { return false, nil },
-		Items: func(context.Context) ([]beads.WorkItem, error) {
-			return []beads.WorkItem{{ID: "yoyodyne-ep.1.1", Status: "open", CreatedAt: baseTime.Add(time.Hour)}}, nil
-		},
-		Judge: func(context.Context, epicjoin.Request) (backend.RunResult, error) {
-			sent++
-			return backend.RunResult{SessionID: "session-1", FinalText: `{"answer":"inside","why":"it is asked for"}`}, nil
-		}}
-	if err := joiner.Round(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	return sent
 }
 
 // driveCommentJudgment judges a change request on a member's pull request, of an

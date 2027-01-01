@@ -46,7 +46,7 @@ func TestOrderNoCallerStartsAPaidCallWhilePausedAndEachDoesOnceLifted(t *testing
 		},
 		"judgment of an epic's join": func(ctx context.Context, parts components) error {
 			_, err := epicJoins{parts: parts, runner: parts.runner}.judge(ctx, epicjoin.Request{ID: "review-fedcba9876543210fedcba9876543210", System: "judge it", Prompt: "the item",
-				Permission: budget.Decide(budget.Spent{}, budget.Limits{}).Permission}, func(runstate.Spend) {})
+				Permission: budget.Decide(budget.Spent{}, budget.Limits{}).Permission})
 			return err
 		},
 		"message reader": func(ctx context.Context, parts components) error {
