@@ -11,22 +11,22 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: 3986a4301fd9d23dfa2f6ab0255c6bcdcc0a46c6
+checked_at: 4dd2b31eb848b69c646f37762b11463c2cf074ac
 built: partly built
 parent: provider-adapters
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T00:29:03.596926Z
-    reason: 'Carries the approved change amendment-eec3cf2f76197c9b3061a53892b2a32c: build piece 3, giving Claude Code a role''s instructions in a file, is built by yoyodyne-07720 in internal/backend/claudecode/instructionsfile.go, and passing them as one argument is described as how it was before. The table, the reviewer''s checks and the Evidence section are corrected to match. No rule changes.'
+    at: 2027-01-01T07:11:08.426884Z
+    reason: 'Brings the design into line with claude-execution-and-account-routing and the code at 4dd2b31eb848: conversation turns, exchange answers and side threads can also move to another endpoint, and the rule that an architect turn never moves to Codex is not built (added as build piece 4).'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-30T00:29:03.596926Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 177, for document-177.1 under the automatic approval policy
+    at: 2027-01-01T07:11:08.426884Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 183, for document-183.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -120,11 +120,15 @@ The unit is the execution endpoint: provider, adapter version, account alias and
 
 Pools are pools of endpoints. Among the active endpoints in a pool, work is shared out in turn. A pool also has a reserved fallback, affinity, health, and attribution to each alias, as already contracted.
 
-Failover only moves an invocation to an endpoint that gives the role the same tool access. That follows the fallback clause, which never weakens checks, authority or the independence of review. An architect turn therefore never moves from Claude Code to Codex while Codex gives the architect no tools.
+Failover only moves an invocation to an endpoint that gives the role the same tool access. That follows the fallback clause, which never weakens checks, authority or the independence of review. An architect turn therefore must never move from Claude Code to Codex while Codex gives the architect no tools. The code does not hold this yet for an architect's conversation; build piece 4 does.
 
-The invocations that can move today are the developer's, the run reviewer's and the merge queue reviewer's. The details for each slot are in [claude-execution-and-account-routing](claude-execution-and-account-routing.md).
+The invocations that can move today, where the agent's configuration enables failover, are these:
 
-Moving between providers rebuilds the work from the durable record rather than resuming a session. The cost of rebuilding the context is paid only when moving between providers.
+- The developer's, the run reviewer's and the merge queue reviewer's. The details for each slot are in [claude-execution-and-account-routing](claude-execution-and-account-routing.md).
+- A management role's conversation turn, recurring passes included. It moves at a turn boundary, to another model or to another provider. A crossing to another provider uses the account the alternate names. On the same provider only the model changes, and the account stays.
+- A role's answer to another role's question, and a side thread. Each moves only to another model on the same provider.
+
+Moving between providers rebuilds the work from the durable record rather than resuming a session. The cost of rebuilding the context is paid only when moving between providers. A conversation that has already crossed resumes the session the alternate provider holds for it.
 
 ## Records
 
@@ -140,7 +144,7 @@ Evidence that a review was independent is expressed as endpoint and invocation i
 
 ## Where this stands
 
-As the review of designs against code found it on main at 848d86190, on November 21, 2026. The two rows on the architect's tools come from the architect read access grant piece (yoyodyne-eslc): on December 3, 2026 its approved change was waiting in the merge queue for main, and this revision was sent only once that piece closed. The two rows on the Codex run's home and settings were checked against `internal/backend/codex/context.go` and `internal/backend/codex/backend.go` on main at 7297f3ec, on December 25, 2026, after the piece that gives a Codex run a home of its own (yoyodyne-al3l) landed. The row on Claude Code's instructions was read in the change that builds it (yoyodyne-07720), at commit 18cee995c on December 29, 2026, and that revision was sent only once the piece closed.
+As the review of designs against code found it on main at 848d86190, on November 21, 2026. The two rows on the architect's tools come from the architect read access grant piece (yoyodyne-eslc): on December 3, 2026 its approved change was waiting in the merge queue for main, and this revision was sent only once that piece closed. The two rows on the Codex run's home and settings were checked against `internal/backend/codex/context.go` and `internal/backend/codex/backend.go` on main at 7297f3ec, on December 25, 2026, after the piece that gives a Codex run a home of its own (yoyodyne-al3l) landed. The row on Claude Code's instructions was read in the change that builds it (yoyodyne-07720), at commit 18cee995c on December 29, 2026, and that revision was sent only once the piece closed. The row on an architect's turn moving to Codex was read on main at 4dd2b31eb848, on December 31, 2026.
 
 | Rule | Built | Where |
 |---|---|---|
@@ -149,6 +153,7 @@ As the review of designs against code found it on main at 848d86190, on November
 | Claude Code architect has the reviewer's reading tools over the clean checkout of main; other management roles have none | Yes, by the architect read access grant piece (yoyodyne-eslc); its code was not read for this revision | `internal/backend/claudecode`, `internal/chat` |
 | Claude Code is given a role's instructions in a file, never as an argument | Yes, by build piece 3 (yoyodyne-07720) | `internal/backend/claudecode/instructionsfile.go` (`writeInstructionsFile`); `internal/backend/claudecode/backend.go` (`Run`) |
 | Codex gives the architect no tools | Yes, by the architect read access grant piece (yoyodyne-eslc); its code was not read for this revision | `internal/backend/codex` |
+| An architect's turn never moves to a provider that gives it no reading tools | No. A conversation's alternate on another provider is checked for the role and for read-only access, not for reading tools. An architect configured with a Codex alternate would move there, and the turn would still be told it may read the checkout, because that text follows the configured provider. | `internal/config/endpoints.go` (`AgentFailoverEndpoint`); `internal/cli/chat.go` (`conversationFailover`); `internal/chat/readcheckout.go` (`renderReadCheckout`) |
 | One usage record per invocation | Yes | `internal/spend/spend.go` |
 | Only `internal/cost` decodes cost events | No. The Claude Code adapter reads the total cost and each model's cost from the stream, applies its own rule for a final event that arrives twice, and reads the cost of sub-agents. | `internal/backend/claudecode/parser.go`, `internal/backend/claudecode/subagents.go` |
 | Nothing from the account's own settings reaches a Codex run | Yes, by the run home piece (yoyodyne-al3l). The run home's settings file is written by the harness (`runSettings`), and only the account's login file and its record of past sessions are linked from the account (`accountLinks`). | `internal/backend/codex/context.go` (`prepareRunHome`); `internal/backend/codex/runhome_test.go` |
@@ -177,6 +182,13 @@ As the review of designs against code found it on main at 848d86190, on November
    **What was rejected.** Shortening the instructions until they fit: they grow with each tool a role is given and with the project's own product documents, so the limit would be met again. Using a file only on Linux, or only above a size: the path would then go unused where this product is developed, and would fail first on somebody else's machine. Moving the instructions into the message on standard input: they would no longer be the session's instructions, and a provider would treat them as the message's text. The constraint that decided it: the size of a role's instructions depends on the project, so no fixed limit on one argument can hold for every project.
 
    **How it is shown to work.** The tests in `internal/backend/claudecode/instructionsfile_test.go` give every role the adapter serves more than 200,000 bytes of instructions, on a first turn and a resumed one, and find no argument of 131,072 bytes or more. They find that the file held exactly the instructions while Claude Code ran, that only its owner could read it, and that it is gone after a success, a failure, a cancelled call and a refused reading guard. One of them asks the installed Claude Code, against a local stand-in for the model, and finds the file's text in the instructions it sends; it is skipped where Claude Code is not installed. A test in `internal/cli/providerbinary_test.go` starts a real program through the harness's runner with instructions of that size, for four management roles, on a first turn, a resumed turn and a recurring pass with its product documents. On the forge's Linux check, that test would fail if the instructions were an argument.
+4. **An architect's conversation keeps its reading tools when it fails over.** Not built. About 200 changed lines.
+
+   Where the configured provider gives the architect reading tools over the checkout and the alternate provider does not, the conversation has no alternate. The harness decides this where it resolves a conversation's alternate (`conversationFailover` in `internal/cli/chat.go`), from what each adapter declares (`backend.GivesCheckoutReads`), not from a provider's name. It says so in a warning that names the agent and the reason. The turn then waits for its own provider, as it does with failover off. This covers a closed capacity window and a provider program that cannot run. An alternate that is another model on the same provider is unaffected.
+
+   Rejected: letting the turn cross and telling it that it has no tools. That weakens the role's tool access, which the fallback rule forbids. Rejected: refusing the configuration when it loads. A configuration accepted today would stop loading, and the alternate does no harm while it is never used.
+
+   Its tests show that an architect with a Codex alternate stays on Claude Code when its window is closed and when its program cannot run, and that the warning is given. They also show that another management role with the same alternate still crosses.
 
 ## What a reviewer can check
 
@@ -187,15 +199,17 @@ As the review of designs against code found it on main at 848d86190, on November
 - No adapter reads configuration from the repository or from the account's own provider home. For Codex, the tests in `internal/backend/codex/runhome_test.go` show it.
 - The Claude Code reviewer's tools only read and are limited to the run's worktree, and its shell runs only git commands that read.
 - The Claude Code architect holds the same reading tools, limited to the clean checkout of main; the Codex architect holds none; every other management role holds none on either provider.
+- Once build piece 4 lands, no architect's turn moves from a provider that gives it reading tools to one that does not.
 - No file the harness writes for a Codex run is under `~/.codex` or inside any account's own home; each sits under `codex-homes/<alias>/` in the state folder.
 
 ## Evidence
 
+- **Read on main at 4dd2b31eb848, on December 31, 2026:** `internal/modelfailover/modelfailover.go` (`Serve` and what it calls to move a turn); `internal/config/failover.go`; `AgentFailoverEndpoint` in `internal/config/endpoints.go`; `Substitutable` and `EligibleFor` in `internal/backend/endpoint.go`; `conversationFailover` in `internal/cli/chat.go`, and the lines of `internal/cli/exchange.go` and `internal/cli/sidestream.go` that pick an alternate; `failoverPolicy` in `internal/chat/usagelimit.go`, `rebuildForAlternate` in `internal/chat/rebuild.go` and `renderReadCheckout` in `internal/chat/readcheckout.go`. The list of invocations that can move, the row on an architect's turn and build piece 4 rest on them. No test was run.
 - **Read at commit 18cee995c, on December 29, 2026, the change that builds piece 3 (yoyodyne-07720), made from main at f4b681cf and not yet landed when this was written:** `internal/backend/claudecode/instructionsfile.go` and its test; what the change does to `internal/backend/claudecode/backend.go`, `internal/backend/claudecode/settingscheck.go` and its test; and the test it adds to `internal/cli/providerbinary_test.go`. Build piece 3 and its row in the table rest on them. The tests were read, not run, for this revision.
 - **Read on main at 5da30563, on December 29, 2026, and the same on main at b297e843 later that day:** in the Claude Code adapter, the part of `internal/backend/claudecode/backend.go` that builds a session's arguments (`Run`), `reliedFlags` and `helpNames` in `internal/backend/claudecode/settingscheck.go`, and the recorded help for 2.1.286 in `internal/backend/claudecode/testdata/cli-help/claude-2.1.286.txt`; `withPassBriefing` in `internal/chat/passcontext.go`; and the part of `internal/backend/codex/backend.go` that makes the folder for sessions that only read. What build piece 3 says of the adapter before the piece rests on them. Its figure of about 138,000 bytes is the developer's calculation.
 - **Read on main at 7297f3ec, on December 25, 2026:** `internal/backend/codex/context.go` (`prepareRunHome`, `runSettings`, `accountLinks`), the part of `internal/backend/codex/backend.go` that picks the home an invocation runs under, and the list of tests in `internal/backend/codex/runhome_test.go`, with the first of them read whole. The two rows on the Codex run's home and settings, and build piece 1, rest on them. The other changes to the code this design covers between its check before that one and that commit, Codex evidence the harness records itself (yoyodyne-ifd.435.30) and finding the test that reached OpenAI (yoyodyne-ifd.435.31), change no rule stated here.
 - **Read on main at 20d6ba39, on December 24, 2026:** `internal/config/accounts.go` (`DefaultAccountAlias`, `AccountConfigDirectory`), which puts every account but the default one at `accounts/<alias>/` in the state folder and the default one at the machine's own provider home. The Codex run home location rests on it.
-- **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows in the table rest on that decision and on the architect read access grant piece (yoyodyne-eslc), whose approved change was waiting in the merge queue for main when that revision was written; it was sent only once that piece closed. The code of that piece was not read.
+- **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows on its tools in the table rest on that decision and on the architect read access grant piece (yoyodyne-eslc), whose approved change was waiting in the merge queue for main when that revision was written; it was sent only once that piece closed. The code of that piece was not read.
 - **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/history/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table rest on it.
 - **Not read for this revision:** how the Claude Code adapter reads cost (`internal/backend/claudecode/parser.go` and `internal/backend/claudecode/subagents.go`), and `internal/cost`. Build piece 2 reads them first.
 - **Earlier sources:**
