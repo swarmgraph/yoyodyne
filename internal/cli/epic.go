@@ -358,8 +358,8 @@ func (c epicCommand) add(ctx context.Context, operator *epicscope.Operator, epic
 	if err != nil {
 		return c.fail(err)
 	}
-	// Each item's text is copied beside it, so a piece split from it is judged
-	// against what it said when you put it in.
+	// Each item's text is copied beside it, so what the epic asked for
+	// through it stays what it said when you put it in.
 	texts := map[string]epicscope.Text{}
 	for _, item := range adding {
 		added, found := findItem(items, item)
@@ -745,8 +745,8 @@ Name the epics the factory works only on. While epic mode is on, only the member
 of an open epic and the pieces that joined it are to start. The members are the list
 recorded when the epic was named and what you add to it: nothing is worked out from
 the tracker afterwards, and the epic itself is not one of them. A piece made from a
-member joins without you only where it is judged to ask for nothing beyond the epic's
-description or the member it came from, as that member read when you put it in; see
+member joins without you only where the role that makes it, or the Lead Product Manager
+later, says why it asks for nothing beyond the epic; see
 "What joins a named epic" in the guide to choosing what the factory works on
 (docs/guides/choosing-what-the-factory-works-on.md).
 

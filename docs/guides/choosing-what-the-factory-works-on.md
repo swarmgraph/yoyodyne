@@ -294,8 +294,8 @@ What an epic has spent is the provider reported cost of every run whose start wa
 written down for that naming of it, each run's developer, reviewer and repairs
 included. A run written down for two epics, such as a document answering both, is
 shared equally between them, so nothing is counted twice, and what an item cost
-before you took it out stays counted. Each judgment of what joins the epic, of a
-piece that may join or of a review comment, and each check of the whole epic is added
+before you took it out stays counted. Each judgment of a review comment, and each an
+earlier build made of a piece that may join, and each check of the whole epic is added
 at the provider reported cost recorded under its own identifier, and so is each role
 pass an event of the epic woke. A run that cannot be priced from all of its record,
 and a judgment, check or pass whose cost is not all recorded, is counted beside the
@@ -335,7 +335,7 @@ a role did its whole work in conversation and no file changes ([which epics the 
 says how status counts one). A build older than ties refuses a progress file holding
 one, and so starts nothing while epic mode is on. `epic-progress-begun.json` lists the namings whose entry was
 begun, which shows that an entry once existed. Neither file is made until the first
-run starts in an epic you named, the first piece joins or is put to be judged, or the first tie is written, and neither is read to decide a start while epic
+run starts in an epic you named, the first piece joins or is recorded as waiting to be decided, or the first tie is written, and neither is read to decide a start while epic
 mode is off. While it is on:
 
 - Either file being there and not readable whole refuses every start that asks
@@ -383,73 +383,44 @@ created and does not join, and the reply says which. The role can let it in late
 at the start of the Lead Product Manager's next turn, with what it was made from and the
 sentence. The list asks nothing and starts no pass.
 
-A piece that one of the five acts made and no role decided, such as one a check stopped,
-is still judged two minutes or more after it is made. A session in the reviewer's role that
-wrote nothing it judges is given the epic's description as it read when you named it, the items you took
-out with your words, the text of what the piece came from, and the piece's title,
-description, design guidance and acceptance criteria. The design guidance is shown to be read, but it is not part of the piece's text for judging: that is its title, description and acceptance criteria only, so a change to the design guidance alone holds nothing. What it came from is the member's title,
-description and acceptance criteria as they read when you put it in: `yoyo epic start`
-and `yoyo epic add` copy them beside each member, so a later edit of the member does not
-widen what its pieces may ask. A member you put in before this copy was kept is copied
-the first time a piece of it is judged, marked as copied late, and that copy is used
-from then on. For a piece split from a piece that joined, it is that piece's text where
-it reads as it was let in or judged inside; for a correction, what the check of the whole epic
-found missing. A member you took out gives nothing, and a piece of it does not join.
+No reviewer session judges whether a piece belongs in the epic. A piece that one of the
+five acts made and no role decided, such as one a check stopped, starts nothing and is a
+step the Lead Product Manager owes, from two minutes after it is made. `yoyo status` names
+it by its title and identifier and says why it waits, and the step starts her next pass.
+She decides the piece in or out once, with `epic-piece`, and the step ends.
 
-Where it answers that the piece asks only for what the description or what it came from
-already asks, the piece joins and may start, so a piece that carries out part of a member
-you added joins, whatever the description says. Where it answers that the piece asks for
-more than both, or cannot tell, the piece does not join and starts nothing, and it is a
-question about scope for the Lead Product Manager, which `yoyo status` names. Who may
-decide such a piece without a judgment is said below.
+Earlier builds had a reviewer session judge such a piece. What they recorded is kept, and
+each piece there stands like this:
 
-A piece judged outside, or cannot tell, before the text of what it came from was given,
-whose question has no handling yet, is judged once more with that text. Judged inside,
-it joins where there is room, and its progress entry records that the judgment
-answered its question. The report stays in front of the Lead Product Manager, marked
-beside it as already answered, with the piece that joined, so she records that nothing
-more is needed rather than asking you to add what you already put in. Judged outside again, the same question stands and
-no second one is filed.
+- One judged inside stays in the epic, and the record still says a reviewer decided it.
+- One judged outside, or that the session could not tell about, and one whose judgment was
+  asked for and never answered, is the Lead Product Manager's step. No further judgment is made.
+- One you answered about stands as you answered: added, or kept out.
+- One turned away only because there was no room is described under the limit below.
 
-A question about scope is a report the harness files to the Lead Product Manager,
-naming the epic, the piece and the text judged. Her handling of that report is her
-answer, and nothing else counts: not a note, and not what the item says. Until her
-handling is recorded, an edit to the piece is judged by nobody; after it, the first edit
-seen is judged again. Where the epic cannot be delivered without the piece, or a person
-asked for it in review, she handles the report as needing you, for the reason of lifting
-a hold you placed. Her handling decides only that you are asked: the harness then writes
-you one question for that piece, sent to you directly once, with the commands built from
-the epic and the piece and her words beside them as her reason. Every such question offers
-two answers. A piece that never joined is offered `yoyo epic add <epic> <piece>`, which
-puts it in, or `yoyo epic remove <epic> <piece> --words "<why>"`, which keeps it out with
-your words. A piece that joined and whose edited text an earlier build judged outside is offered
-`yoyo epic add <epic> <piece>`, which keeps it as it now reads, because an item you added
-is never compared again, or `yoyo epic remove <epic> <piece> --words "<why>"`, which lets
-the epic be delivered without it. Until you answer, the piece starts nothing, nothing more is judged, `yoyo status`
-shows the step as yours with the same commands, and the other members carry on. While a
-piece waits on its text it does not count as work ready to start.
+A question an earlier build asked you about one such piece is no longer listed as yours.
+Its Slack thread says once that the Lead Product Manager now decides it. You can still put
+the piece in with `yoyo epic add <epic> <piece>`.
 
 A piece that joined starts a developer only on a title, description and acceptance
-criteria that a role decided, or a judgment found, to be inside the epic. A change to its notes, priority, labels or design guidance
+criteria that a role decided, or an earlier judgment found, to be inside the epic. A change to its notes, priority, labels or design guidance
 changes nothing. When that text changes, no developer session starts on it, and a
 run already under way waits before its next one with its work kept. Where the Lead Product
 Manager or the development manager makes the change, whichever of them let the piece in,
 the edit says in `epic_why` why the piece is still inside the epic and the piece goes on
 at once; without that sentence the edit is refused and nothing is changed. A change made
 any other way, by another role or in the tracker by hand, leaves the piece waiting as a
-step the Lead Product Manager owes: she decides the new text in or out with `epic-piece`,
-and no reviewer session judges it. A piece put back to a text that was inside goes on at
+step the Lead Product Manager owes, as above. A piece put back to a text that was inside goes on at
 once. An item you named or added is never compared.
 
 A role may also decide a piece that exists, in or out, with the `epic-piece` action in
 its conversation and a reason. The Lead Product Manager may decide any piece made by a
 split, a correction, a finding or a build piece. The development manager may decide only
 the ones that are hers: a piece she split from a member or wrote in its place, and a
-correction. A role's decision about a text stands over any judgment of it, so a piece
-decided in joins and may start with no judgment made, a question about scope filed
-about it is marked as answered.
-A piece decided out is judged no more, whatever its text becomes, and you are asked
-nothing about it. The development manager cannot let in a piece the Lead Product Manager
+correction. A role's decision about a text stands over any judgment an earlier build made
+of it, so a piece decided in joins and may start, and a question about scope filed about it
+is marked as answered. A piece decided out stays out, whatever its text becomes, and you
+are asked nothing about it. The development manager cannot let in a piece the Lead Product Manager
 decided is out, and no role can let in a piece you took out.
 
 Deciding out a piece that had joined stops it. It starts no further session, a run under
@@ -475,11 +446,14 @@ cannot join again; an item you add yourself is not counted. Where you take membe
 and the limit falls below what has joined, those pieces stay and no more join until there
 is room.
 
-A piece turned away only because the limit was reached is judged once there is room,
-such as after you add a member, the piece that has waited longest first. Judged inside, it
-joins, and a question already filed about it is marked as answered. Judged otherwise, that
-question stands with the new reason, or one is filed where there was none still open. One
-you kept out, or whose member you took out, is not judged again.
+A piece made while there is no room is the Lead Product Manager's step like any other no
+role decided. She may decide it out, but cannot let it in until there is room, such as
+after you add a member or the piece itself. A piece an earlier build judged inside and
+turned away for the limit alone waits for room instead: it joins by itself once there is
+some, the one that has waited longest first, and a question already filed about it is
+marked as answered. While there is none, the harness asks you once about such a finding or
+build piece, as said below. Where its text changed since, she decides it. One you kept out
+does not join.
 
 No other item joins: not one created under the epic itself,
 moved below it, made a prerequisite of a member, or created by another role, apart from
@@ -488,22 +462,14 @@ the finding and the build piece below.
 While epic mode is on, the Lead Product Manager may admit work from a report and name,
 with `epic_finding` on the creation, the one open epic the finding may belong to. The
 item is not put under the epic, and it joins on its `epic_why` as any piece does. Where a
-check stopped that and she has not decided it, a reviewer session that neither found it nor wrote it is
-given the epic's description as you named it, each member's text as copied, the items you
-took out with your words, the finding's text and the report it came from. Judged inside,
-and while there is room, it joins and may start. Judged outside, or cannot
-tell, or with as many joined as may, or where it waits on open work outside the epic, it
-does not join and starts nothing; the harness asks you once, shown under "Needs your
+check stopped that, it starts nothing until she decides it with `epic-piece`. Only where an
+earlier build judged it inside and there is no room are you asked, once, under "Needs your
 decision". The question is said in the finding's own Slack thread and is never sent to
-you directly, because nothing waits on your answer. It names the finding, the report and
-why it did not join, with both answers built from the identifiers: `yoyo epic add <epic> <finding>`,
-listing any open work it waits on, puts it in, and
+you directly, because nothing waits on your answer and the epic carries on. It names the
+finding, the report, and how many pieces have joined and how many may, with both answers
+built from the identifiers: `yoyo epic add <epic> <finding>` puts it in, and
 `yoyo epic remove <epic> <finding> --words "<why>"` keeps it out, records your words, and
-takes the question off `yoyo status`, the dashboard and the Blocked list. Nothing waits on
-your answer and the epic carries on, and the finding
-is never judged again, unless it was turned away for the limit alone and there is room
-again. The Lead Product Manager can still decide it in or out. Where the limit is why, the question says how many pieces have joined and how many
-may. An item that already existed never joins this way, and the field
+takes the question off `yoyo status`, the dashboard and the Blocked list. An item that already existed never joins this way, and the field
 is refused while epic mode is off or where the epic it names is not open. A finding that
 joined is like any other piece that joined.
 
@@ -516,31 +482,27 @@ member is not in the epic or you took it out, where the document is not on the t
 branch or does not write that build piece, beside `epic_finding`, `epic_check` or
 `epic_comment`, and where an item was already admitted for the same build piece of the
 same document. It records the commit of the target branch the document was read at. The
-item joins on its `epic_why`. Where a check stopped that and she has not decided it, a
-reviewer session that wrote neither the item nor the document is given what a finding's
-is, with the document as that commit holds it in place of a report. It answers inside
-only where the item asks for what the build piece asks and no more, and that is already
-asked by the epic's description or a member's text: a role writes the design, so the
-design never widens what you named. Judged inside, and while there is room, it
-joins and may start, and counts toward the limit. Otherwise it starts nothing,
-and you are asked once, exactly as for a finding, naming the member, the document and the
-build piece. It may wait on another build piece of the same design that joined first; one
+item joins on its `epic_why`, which is to be given only where the item asks for what the
+build piece asks and no more, and that is already asked by the epic's description or a
+member's text: a role writes the design, so the design never widens what you named. It
+counts toward the limit. Where a check stopped it, or there is no room, it goes as a
+finding does. It may wait on another build piece of the same design that joined first; one
 waiting on a piece that did not join waits on open work outside the epic, and does not
 join.
 
 `yoyo status` shows under each open epic every item that joined without you, by which
-act and from what, with the reviewer's reason or, where a role decided it, the role, the
-conversation and turn, when and why; each piece a role stopped or left out, the same way;
+act and from what, with the role that decided it, the conversation and turn, when and why,
+or the reviewer's reason where an earlier build judged it; each piece a role stopped or left out, the same way;
 how many have joined and how many may, and each finding or build piece it asked you about.
 
-A watching scheduler makes the judgments beside its other work. The pause is read
-before each, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record
+A watching scheduler records the pieces no role decided, and lets in those waiting for
+room, beside its other work; neither calls a provider. It makes each judgment of a review
+comment, described next, the same way. The pause is read
+before each judgment, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record
 is looked up first: one that was never sent is sent, one that answered is used, and one
-whose result nothing shows is not sent again, and the development manager decides. One
-the provider refused, or whose session failed, stalled or ran out of time, is tried
-again after half an hour; after six sessions that ended without an answer the
-development manager decides. Its cost is in the cost log
-under its own `review-` identifier. Once a piece is recorded, a build older than this
+whose result nothing shows is not sent again, and the development manager decides, as
+after six sessions that ended without an answer. Its cost
+is in the cost log under its own `review-` identifier. Once a piece is recorded, a build older than this
 refuses the file and starts nothing while epic mode is on.
 
 ### A change request on a member's pull request
@@ -600,10 +562,8 @@ correction is owed for the comment, or a piece was already written for it. It wr
 first and then a note of fixed form on the piece, and the piece joins the epic in that
 same act, on the sentence, with no reviewer session asked. Where one of the harness's own
 checks keeps it out, such as there being no room, the reply says which, and either role can
-let it in later with `epic-piece`. A reviewer session that did not write it, given the
-epic's description, the member and the comment, judges it only where no role has decided
-it. Judged outside, or where the session cannot tell, it
-is a question about scope for the Lead Product Manager. Once that piece is closed, is
+let it in later with `epic-piece`. Until one does, deciding it is the Lead Product
+Manager's step. Once that piece is closed, is
 no longer in the tracker, or is decided out by either role, before it joined, it asks her nothing more: status names
 a piece in its place as the development manager's step, and the harness lets her
 write one, keeping the earlier piece's identifier in the comment's entry.

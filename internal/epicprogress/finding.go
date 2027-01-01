@@ -13,22 +13,20 @@ import (
 
 // A finding the Lead Product Manager admits while epic mode is on, naming one
 // open epic it may belong to, is the fourth act that may let a new piece join.
-// It is judged against that epic alone by a reviewer session that neither found
-// it nor wrote it. Judged inside and under the limit it joins; otherwise the
-// harness asks the operator itself, offering the add, and nothing waits on his
-// answer. docs/designs/epic-mode-design.md, section 5, "A finding admitted while
-// epic mode is on", states the rule.
+// It joins on her word as it is created; one that did not is hers to decide
+// (View.LeadDecides). docs/decisions/roles-decide-what-joins-an-epic.md states the
+// rule.
 
 // FromFinding is what a finding's record says it came from: the report it was
 // admitted from.
 func FromFinding(reportID string) string { return "the finding admitted from " + reportID }
 
-// AsksOperator reports a finding or a build piece judged not to join, by its
-// first judgment: the harness asks the operator about it rather than the Lead
-// Product Manager. One that joined is a joined piece like any other, and a later
-// judgment of it is a question about scope for her. One a role decided asks nobody.
+// AsksOperator reports a finding or a build piece a reviewer judged inside that
+// was turned away only because as many had joined as may: room is the operator's to
+// make, so the harness asks him about it. One that did not join for any other reason
+// is the Lead Product Manager's to decide (View.LeadDecides).
 func (e Entry) AsksOperator(piece Piece) bool {
-	return piece.Admitted() && piece.Outcome != nil && piece.Outcome.Role == "" && piece.Outcome.Answer != AnswerInside && !e.Has(piece.WorkItemID)
+	return piece.Admitted() && piece.insideWithoutRoom() && !e.Has(piece.WorkItemID)
 }
 
 // asksQuestion reports an outcome that files a question: one of outside or cannot

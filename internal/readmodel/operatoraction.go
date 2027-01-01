@@ -244,6 +244,12 @@ func reportFindings(reports []report.Report, handlings []report.Handling, rechec
 		if reported.PassFailureTask != "" {
 			continue
 		}
+		// Whether one piece belongs in an epic is the Lead Product Manager's to
+		// decide, named with the epic (piecesAsked), so a handling that gave it to
+		// the operator asks nothing of him.
+		if reported.AsksWhetherAPieceJoins() {
+			continue
+		}
 		handling, done := handled[reported.ID]
 		// A handling recorded with another filing's (Covers) is that filing's
 		// entry, and is said once, there.

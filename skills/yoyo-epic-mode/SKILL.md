@@ -91,9 +91,10 @@ worked out from the tracker afterwards.
   anybody adding them, as she makes them, on one sentence of hers saying why each
   is inside the epic. So do her corrections, and a finding or a build piece the
   Lead Product Manager admits. Where one could not join, the reply that made it
-  says why, and a reviewer session may judge it later. The Lead Product Manager may
-  also decide any piece in or out, and the development manager the ones she
-  split or wrote as a correction; their decision stands over the reviewer's.
+  says why, and it starts nothing until the Lead Product Manager decides it in
+  or out, which status shows as her step. She may decide any piece, and the
+  development manager the ones she split or wrote as a correction. No reviewer
+  session is asked.
 - **A piece that joined and was edited by hand** waits for the Lead Product
   Manager to decide the new text in or out.
 - At most twelve pieces join one
@@ -110,11 +111,11 @@ worked out from the tracker afterwards.
   `yoyo epic add <epic> <item> [<item>...]`, which adds them as one act and is
   refused, with the one command that would bring in what it needs, the same way
   `start` is.
-- **A piece judged outside the epic** is a question about scope for the Lead
-  Product Manager. If she decides only he can answer it, `yoyo status` shows the
-  step as his, with `yoyo epic add <epic> <piece>` to keep it and
-  `yoyo epic remove <epic> <piece> --words "his reason"` to deliver the epic
-  without it. Put the choice to him and run the one he picks.
+- **A finding or a build piece there is no room for** may be asked of the
+  operator under "Needs your decision", with `yoyo epic add <epic> <piece>` to
+  put it in and `yoyo epic remove <epic> <piece> --words "his reason"` to keep it
+  out. Put the choice to him and run the one he picks. Whether any other piece
+  belongs in the epic is the Lead Product Manager's to decide, not his.
 - **Taking an item out** is `yoyo epic remove <epic> <item> --words "his reason"`.
   The words are required and kept. A run under way for it waits with its work
   kept, and the check of the whole epic counts what the item was for as taken

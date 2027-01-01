@@ -2,7 +2,6 @@ package epicjoin
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -56,7 +55,7 @@ func TestABuildPieceAskingForPartOfItsMemberJoinsAndCountsTowardTheTwelve(t *tes
 	if b.starts(buildPiece) {
 		t.Fatal("the build piece starts before it is judged")
 	}
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	b.wants(buildPiece, epicprogress.AnswerInside, true)
 	joined := b.entry().Joined
 	if len(joined) != 1 || joined[0].From != member || joined[0].Session != "session-1" || joined[0].Reason() != "because of the text" {
@@ -78,46 +77,9 @@ func TestABuildPieceAskingForPartOfItsMemberJoinsAndCountsTowardTheTwelve(t *tes
 		t.Errorf("a build piece that joined asks somebody: %+v %+v", b.findingQuestions(), b.questions())
 	}
 	// A restart makes no second call.
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	if owed, err := b.documents().Owed(context.Background()); err != nil || owed || len(b.requests) != 1 {
 		t.Errorf("it was judged %d times and is owed: %t, %v", len(b.requests), owed, err)
-	}
-}
-
-func TestABuildPieceAskingForMoreStartsNothingAndAsksTheOperatorOnce(t *testing.T) {
-	t.Parallel()
-	for _, answer := range []epicprogress.Answer{epicprogress.AnswerOutside, epicprogress.AnswerCannotTell} {
-		t.Run(string(answer), func(t *testing.T) {
-			t.Parallel()
-			b := newBench(t)
-			b.admitBuildPiece(buildPiece, "Bound the retry loop")
-			b.says(string(answer))
-			b.must(b.documents().Round(context.Background()))
-			b.wants(buildPiece, answer, false)
-			questions := b.findingQuestions()
-			if len(questions) != 1 || len(b.questions()) != 0 {
-				t.Fatalf("filed %+v to the operator and %+v to the Lead Product Manager", questions, b.questions())
-			}
-			asked := questions[0]
-			for _, want := range []string{"`yoyo epic add " + epic + " " + buildPiece + "` puts it in", "`yoyo epic remove " + epic + " " + buildPiece + " --words \"<why>\"` keeps it out",
-				design, member, "Bound the retry loop", "wrote neither it nor the document", "because of the text", "own-hold", "carries on"} {
-				if !strings.Contains(asked.Message, want) {
-					t.Errorf("the question does not say %q: %s", want, asked.Message)
-				}
-			}
-			if b.entry().Pieces[0].Question != asked.ID {
-				t.Errorf("the question is kept as %+v", b.entry().Pieces[0])
-			}
-			// A restart, her handling and an edit make no second call and no second
-			// question.
-			b.handles(asked.ID, false)
-			b.edit(buildPiece, func(item *beads.WorkItem) { item.Description = "wider now" })
-			b.must(b.documents().Round(context.Background()))
-			b.must(b.documents().Round(context.Background()))
-			if len(b.requests) != 1 || len(b.findingQuestions()) != 1 || b.owed() || b.starts(buildPiece) {
-				t.Errorf("made %d calls and filed %d questions; owed: %t", len(b.requests), len(b.findingQuestions()), b.owed())
-			}
-		})
 	}
 }
 
@@ -129,29 +91,13 @@ func TestABuildPieceJudgedBeforeARestartIsNotJudgedAgain(t *testing.T) {
 	b.admitBuildPiece(buildPiece, "Bound the retry loop")
 	stopped := b.documents()
 	stopped.Progress = forgetful{stopped.Progress}
-	if stopped.Round(context.Background()) == nil || b.starts(buildPiece) {
+	if stopped.judgeRound(context.Background()) == nil || b.starts(buildPiece) {
 		t.Fatal("it was not stopped before the answer was kept")
 	}
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	b.wants(buildPiece, epicprogress.AnswerInside, true)
 	if len(b.requests) != 1 {
 		t.Errorf("%d calls were made", len(b.requests))
-	}
-}
-
-func TestABuildPieceOverTheLimitAsksTheOperatorWithoutACall(t *testing.T) {
-	t.Parallel()
-	b := newBench(t)
-	for at := range epicprogress.LeastMayJoin {
-		b.split(fmt.Sprintf("yoyodyne-ep.1.%d", at+1), member)
-	}
-	b.round()
-	calls := len(b.requests)
-	b.admitBuildPiece(buildPiece, "Bound the retry loop")
-	b.must(b.documents().Round(context.Background()))
-	b.wants(buildPiece, epicprogress.AnswerLimit, false)
-	if len(b.requests) != calls || len(b.findingQuestions()) != 1 || !strings.Contains(b.findingQuestions()[0].Message, "12 pieces have joined the epic without the operator, and 12 is the most that may") {
-		t.Errorf("made %d calls past the limit and asked %+v", len(b.requests)-calls, b.findingQuestions())
 	}
 }
 
@@ -162,19 +108,19 @@ func TestABuildPieceMayWaitOnAPieceThatJoinedButNotOnOneJudgedOutside(t *testing
 	t.Parallel()
 	b := newBench(t)
 	b.admitBuildPiece(buildPiece, "Bound the retry loop")
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	b.wants(buildPiece, epicprogress.AnswerInside, true)
 
 	b.admitBuildPiece("yoyodyne-built2", "Bound the retry loop, second part")
 	b.edit("yoyodyne-built2", func(item *beads.WorkItem) {
 		item.Dependencies = []beads.Dependency{{ID: buildPiece, Type: beads.BlocksDependency}}
 	})
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	b.wants("yoyodyne-built2", epicprogress.AnswerInside, true)
 
 	b.says(string(epicprogress.AnswerOutside))
 	b.admitBuildPiece("yoyodyne-built3", "Bound the retry loop, third part")
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	b.wants("yoyodyne-built3", epicprogress.AnswerOutside, false)
 	b.says(string(epicprogress.AnswerInside))
 	b.admitBuildPiece("yoyodyne-built4", "Bound the retry loop, fourth part")
@@ -182,7 +128,7 @@ func TestABuildPieceMayWaitOnAPieceThatJoinedButNotOnOneJudgedOutside(t *testing
 		item.Dependencies = []beads.Dependency{{ID: "yoyodyne-built3", Type: beads.BlocksDependency}}
 	})
 	calls := len(b.requests)
-	b.must(b.documents().Round(context.Background()))
+	b.must(b.documents().judgeRound(context.Background()))
 	asked := b.wants("yoyodyne-built4", epicprogress.AnswerOutside, false)
 	if len(b.requests) != calls || strings.Join(asked.Outcome.Blocking, " ") != "yoyodyne-built3" {
 		t.Errorf("made %d calls and kept it as %+v", len(b.requests)-calls, asked.Outcome)

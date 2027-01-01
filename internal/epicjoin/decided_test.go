@@ -53,7 +53,7 @@ func TestADecisionMadeDuringAJudgmentStands(t *testing.T) {
 		b.decides(domain.RoleDevelopmentManager, false, piece)
 		return judge(ctx, request)
 	}
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	b.wants(piece, epicprogress.AnswerOutside, false)
 	if asked, _ := b.entry().Asked(piece); asked.Outcome.Role != domain.RoleDevelopmentManager || len(b.questions()) != 0 {
 		t.Errorf("outcome %+v, %d questions", asked.Outcome, len(b.questions()))

@@ -409,16 +409,13 @@ func (v View) TextWait(item beads.WorkItem) string {
 		digest := TextDigest(item)
 		answer, judged := piece.JudgedAs(digest)
 		switch {
+		case entry.LeftOut(item.ID):
+			decided, _ := piece.Decided()
+			return fmt.Sprintf("whether it is in epic %s was %s, so it starts nothing", epic.WorkItemID, decided.Says())
 		case judged && answer == AnswerInside:
 			return ""
-		case piece.Outcome != nil && piece.Outcome.Answer.Asks() && piece.Answered != nil && piece.Answered.Operator != "":
-			return fmt.Sprintf("the Lead Product Manager's answer to %s names the operator, so it waits until he keeps it with `yoyo epic add` or takes it out of epic %s with `yoyo epic remove`", piece.Question, epic.WorkItemID)
 		case judged:
-			question := ""
-			if piece.Digest == digest && piece.Question != "" {
-				question = " (report " + piece.Question + ")"
-			}
-			return fmt.Sprintf("its text as it reads now was judged not to be asked for by epic %s, so it waits as a question about scope for the Lead Product Manager%s", epic.WorkItemID, question)
+			return fmt.Sprintf("its text as it reads now was judged not to be asked for by epic %s, and no role has decided it, so it waits for the Lead Product Manager to decide it in or out with the `epic-piece` action", epic.WorkItemID)
 		case piece.Outcome != nil && !piece.Outcome.Answer.judges():
 			return fmt.Sprintf("it is kept in epic %s as %s, and no judgment of its text was made", epic.WorkItemID, piece.Outcome.Answer)
 		}
@@ -498,12 +495,12 @@ func (e Entry) madeInside(items []string, piece Piece) bool {
 	return piece.Finding != "" || slices.Contains(items, piece.From) || e.correctsFrom(piece.WorkItemID, piece.From)
 }
 
-// HasRoomAgain reports a piece turned away for the limit alone that may be judged
-// now, because there is room in the open epic. One the operator kept out or put in,
-// and one made from something no longer in the epic, is not.
+// HasRoomAgain reports a piece judged inside and turned away for the limit alone
+// that may join now, because there is room in the open epic. One the operator kept
+// out or put in, and one made from something no longer in the epic, is not.
 func (v View) HasRoomAgain(epic epicscope.Epic, piece Piece) bool {
 	entry, _ := v.Entry(Of(epic))
-	return piece.Outcome != nil && piece.Outcome.Answer == AnswerLimit && entry.Full(epic) == "" && !entry.Has(piece.WorkItemID) &&
+	return piece.insideWithoutRoom() && entry.Full(epic) == "" && !entry.Has(piece.WorkItemID) &&
 		!epic.TakenOut(piece.WorkItemID) && len(v.Holders(piece.WorkItemID)) == 0 && entry.madeInside(v.Items(epic), piece)
 }
 
@@ -521,7 +518,7 @@ func (v View) WhyNotJoined(epic epicscope.Epic, piece Piece) string {
 	case !entry.madeInside(v.Items(epic), piece):
 		return piece.From + ", which it was made from, is no longer in the epic"
 	}
-	return "it was turned away for the limit alone, and there is room for it to be judged now"
+	return "it was turned away for the limit alone, and there is room now"
 }
 
 // Reservation is the one kept under an identifier, where one is.
@@ -1011,6 +1008,11 @@ type Reservation struct {
 // RecordKey is the reservation's identifier (recordjson.Keyed).
 func (r Reservation) RecordKey() string { return r.ID }
 
+// JudgedAPiece reports a reservation made for a reviewer session's judgment of a
+// piece. A role decides every piece, so one with no answer is never sent again and
+// what became of it is nobody's step.
+func (r Reservation) JudgedAPiece() bool { return strings.HasPrefix(r.For, PieceJudgmentFor) }
+
 // Result is what became of a reservation. Unknown is that it cannot be known.
 // Report is the report the harness files about a result that cannot be known,
 // written beside it before it is filed: to the development manager the first
@@ -1347,6 +1349,9 @@ const CheckFor = "the check of the whole epic"
 // for: of whether a piece joins it, or of whether a review comment is inside it.
 const JudgmentFor = "the judgment of "
 
+// PieceJudgmentFor begins what the reservation of a piece's judgment is for.
+const PieceJudgmentFor = JudgmentFor + "whether "
+
 const checksRunPrefix = "checks:"
 
 // ChecksRun is the reservation of the project's declared checks, run on one
@@ -1489,9 +1494,9 @@ func Holding(stateRoot string, product domain.ProductID) epicscope.JoinedReader 
 }
 
 // AskedOperator reports an item outside the epic, not taken out, that the
-// harness asked the operator whether it belongs in it: a finding that did not
-// join, or a piece whose question about scope the Lead Product Manager's
-// handling put to him. A piece a role left out counts too, so that he can keep it
+// harness asked the operator whether it belongs in it: a finding or a build piece
+// that did not join, or a piece whose question about scope the Lead Product
+// Manager's handling put to him. A piece a role left out counts too, so that he can keep it
 // out himself, past any role's letting it in. Taking it out is his answer no (epicscope.Operator.Remove).
 func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 	if epic.Has(item) || epic.TakenOut(item) {
@@ -1505,10 +1510,10 @@ func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 	if !asked || entry.Has(item) {
 		return false
 	}
-	// While a piece turned away for the limit is judged again, its question is kept
-	// in Reread, and the operator may still answer it.
-	judging := piece.Admitted() && piece.Outcome == nil && piece.Reread != nil
-	return entry.AsksOperator(piece) && piece.Question != "" || judging || piece.Answered != nil && piece.Answered.Operator != ""
+	// A question kept in Reread was carried by a judgment that never answered. He may
+	// answer any question he was asked, though the Lead Product Manager decides the
+	// piece now.
+	return piece.Admitted() && (piece.Question != "" || piece.Reread != nil) || piece.Answered != nil && piece.Answered.Operator != ""
 }
 
 // Holders is every open epic the item is in, as a member or as a piece that
@@ -1528,7 +1533,7 @@ func (v View) Holders(item string) []epicscope.Epic {
 // AnsweredByRereading is, by report identifier, why each question about scope
 // that the one judgment made once more answered needs nothing more: the piece was
 // judged inside with the text of what it came from and joined. That covers a piece
-// turned away for the limit and judged once there was room, and the question about
+// turned away for the limit that joined once there was room, and the question about
 // it as an outside item that could block a member. The Lead Product
 // Manager's pass is shown it beside the report, so she can record that nothing
 // more is needed (the design's "A piece split from a member", point 5). A question
@@ -1553,7 +1558,7 @@ func (v View) AnsweredByRereading() map[string]string {
 			if blocker, asked := entry.Blocker(piece.WorkItemID); asked && piece.turnedAwayBefore() {
 				questions = append(questions, blocker.Report)
 			}
-			says := fmt.Sprintf("This question about scope is already answered: %s was judged once more, given the text of %s, which it was made from, found inside epic %s, and joined it. Nothing more is needed; record that with a \"handle\" action naming this report.",
+			says := fmt.Sprintf("This question about scope is already answered: %s, made from %s, was judged inside epic %s and joined it. Nothing more is needed; record that with a \"handle\" action naming this report.",
 				piece.WorkItemID, piece.From, entry.WorkItemID)
 			for _, question := range questions {
 				answered[question] = says

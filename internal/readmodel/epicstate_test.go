@@ -999,13 +999,17 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 		says   string
 		state  EpicState
 	}{
-		"not judged": {func(*stateBench) {}, "has not been judged yet", EpicWorking},
+		"never judged": {func(*stateBench) {}, "does not start: no role has decided whether it belongs in the epic", EpicWorking},
 		"its result cannot be known": {func(b *stateBench) {
-			b.entry.Reservations = []epicprogress.Reservation{{ID: "review-1", For: "a judgment", At: hours(1), Result: &epicprogress.Result{At: hours(1), Says: "nothing shows it", Unknown: true}}}
-		}, "has no known answer (nothing shows it)", EpicWorking},
+			b.entry.Reservations = []epicprogress.Reservation{{ID: "review-1", For: epicprogress.PieceJudgmentFor + statePiece + " joins", At: hours(1), Result: &epicprogress.Result{At: hours(1), Says: "nothing shows it", Unknown: true}}}
+		}, "does not start: no role has decided whether it belongs in the epic", EpicWorking},
 		"outside": {func(b *stateBench) {
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}
-		}, "is a question about scope and does not start: it asks for more than the epic's description (it adds a page)", EpicWorking},
+		}, "a reviewer session judged that it asks for more than the epic's description (it adds a page)", EpicWorking},
+		"turned away for the limit and never judged": {func(b *stateBench) {
+			b.fill()
+			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerLimit, Why: "no room"}
+		}, "in is refused while there is no room", EpicWorking},
 		"closed": {func(b *stateBench) { b.status(statePiece, "closed") }, "", EpicIntegrated},
 		"joined and its text changed since": {func(b *stateBench) {
 			b.join(statePiece, stateOne, hours(1))
@@ -1016,25 +1020,25 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 			b.join(statePiece, stateOne, hours(1))
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}
 			b.entry.Pieces[0].Digest, b.entry.Pieces[0].Question = epicprogress.TextDigest(b.items[statePiece]), "report-0123456789abcdef0123456789abcdef"
-		}, "waits as a question about scope for the Lead Product Manager (report report-0123456789abcdef0123456789abcdef)", EpicWorking},
+		}, "starts no developer: its text as it reads now was judged not to be asked for by epic " + stateEpic, EpicWorking},
 		"joined, judged outside, and answered that only the operator can take it out": {func(b *stateBench) {
 			b.join(statePiece, stateOne, hours(1))
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}
 			b.entry.Pieces[0].Digest, b.entry.Pieces[0].Question = epicprogress.TextDigest(b.items[statePiece]), "report-0123456789abcdef0123456789abcdef"
 			b.entry.Pieces[0].Answered = &epicprogress.ScopeAnswer{At: hours(3), Operator: ownership.OperatorOwnHold, Says: "the epic is delivered without it"}
 			b.ready = []string{statePiece}
-		}, "the operator is asked, and answers with `yoyo epic add " + stateEpic + " " + statePiece + "` or `yoyo epic remove " + stateEpic + " " + statePiece + " --words \"<why>\"`", EpicWaitsOnOperator},
+		}, "it waits for the Lead Product Manager to decide it in or out", EpicWorking},
 		"judged outside and answered with a rewrite": {func(b *stateBench) {
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}
 			b.entry.Pieces[0].Digest, b.entry.Pieces[0].Question = epicprogress.TextDigest(b.items[statePiece]), "report-0123456789abcdef0123456789abcdef"
 			b.entry.Pieces[0].Answered = &epicprogress.ScopeAnswer{At: hours(3)}
-		}, "the Lead Product Manager answered report-0123456789abcdef0123456789abcdef: rewrite it to fit", EpicWorking},
+		}, "The Lead Product Manager decides it in or out", EpicWorking},
 		"never joined, judged outside, and answered by naming the operator": {func(b *stateBench) {
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}
 			b.entry.Pieces[0].Digest, b.entry.Pieces[0].Question = epicprogress.TextDigest(b.items[statePiece]), "report-0123456789abcdef0123456789abcdef"
 			b.entry.Pieces[0].Answered = &epicprogress.ScopeAnswer{At: hours(3), Operator: ownership.OperatorOwnHold, Says: "the epic cannot be delivered without it",
 				Asked: &epicprogress.OperatorQuestion{Report: "report-fedcba9876543210fedcba9876543210", At: hours(3)}}
-		}, "the operator is asked in report-fedcba9876543210fedcba9876543210, and answers with `yoyo epic add " + stateEpic + " " + statePiece + "` or `yoyo epic remove " + stateEpic + " " + statePiece + " --words \"<why>\"`", EpicWaitsOnOperator},
+		}, "The Lead Product Manager decides it in or out", EpicWorking},
 		"joined on the text it has": {func(b *stateBench) {
 			b.join(statePiece, stateOne, hours(1))
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerInside, Why: "it is asked for"}
@@ -1058,18 +1062,12 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 			if test.says != "" && !strings.Contains(standing.render(), test.says) {
 				t.Errorf("it says\n%s\nwant %q", standing.render(), test.says)
 			}
-			operator := resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{Needs: "x", Reason: ownership.OperatorOwnHold}}).Ownership.Owner
-			for answered, owner := range map[string]Mover{"joined, judged outside, and answered that only the operator can take it out": operator, "judged outside and answered with a rewrite": MoverDevelopmentManager,
-				"joined and its text changed since": MoverProductManager} {
-				if name == answered && (len(standing.Waits) == 0 || standing.Waits[len(standing.Waits)-1].Owner != owner || operator == MoverProductManager) {
-					t.Errorf("waits = %+v, want one owed by %v", standing.Waits, owner)
-				}
+			owes := func(wait EpicWait) bool { return wait.WorkItemID == statePiece && wait.Owner == MoverProductManager }
+			if test.says != "" && !slices.ContainsFunc(standing.Waits, owes) {
+				t.Errorf("waits = %+v, want the Lead Product Manager's about the piece", standing.Waits)
 			}
 			if name == "joined on the text it has" && strings.Contains(standing.render(), "starts no developer") {
 				t.Errorf("a piece on the text judged inside waits:\n%s", standing.render())
-			}
-			if name == "not judged" && (len(standing.Waits) != 1 || standing.Waits[0].Owner != MoverOf(domain.RoleReviewer)) {
-				t.Errorf("waits = %+v, want the reviewer's", standing.Waits)
 			}
 		})
 	}

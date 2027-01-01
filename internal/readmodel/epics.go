@@ -761,6 +761,9 @@ func (f epicFacts) progressProblems(runs Runs, files string) []string {
 			continue
 		}
 		for _, reserved := range f.view.UnknownResults(epicprogress.Of(epic)) {
+			if reserved.JudgedAPiece() {
+				continue
+			}
 			if why, refused := reserved.Result.Refusal(); refused {
 				says = append(says, fmt.Sprintf("In %s, the answer to %s, written down at %s before it was made, was refused, so nothing of it was kept: %s. It is not sent again until the %s decides.",
 					f.name(id, ""), reserved.For, localMoment(reserved.At), singleLine(why, maxEpicReasonBytes), reserved.UnknownReportFor().Title()))

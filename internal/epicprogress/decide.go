@@ -83,6 +83,60 @@ func (v View) LeftOutOf(item string) (epic string, decided Outcome, found bool) 
 	return "", Outcome{}, false
 }
 
+// insideWithoutRoom reports a piece a reviewer session judged inside that did not
+// join only because as many had joined as may. One turned away before any session
+// judged it names no session.
+func (p Piece) insideWithoutRoom() bool {
+	return p.Outcome != nil && p.Outcome.Answer == AnswerLimit && p.Outcome.Session != ""
+}
+
+// LeadDecides reports a piece the Lead Product Manager owes a decision, in or out:
+// one in the epic, or made to join it, whose present text no role decided and no
+// reviewer judged inside. It is worked out at each reading, so the step is hers
+// until her decision is recorded and is nobody's after it. What the operator put in
+// or took out is his, and a piece judged inside that only waits for room is not hers.
+func (v View) LeadDecides(epic epicscope.Epic, item beads.WorkItem) bool {
+	entry, _ := v.Entry(Of(epic))
+	piece, asked := entry.Asked(item.ID)
+	switch {
+	case !asked || epic.Has(item.ID) || epic.TakenOut(item.ID) || entry.LeftOut(item.ID):
+		return false
+	case entry.Has(item.ID):
+		return v.TextWait(item) != ""
+	case len(v.Holders(item.ID)) > 0:
+		return false
+	}
+	return !piece.insideWithoutRoom() || piece.Digest != TextDigest(item) || !entry.madeInside(v.Items(epic), piece)
+}
+
+// LeadDecidesNow is, by report identifier, the piece each question the harness put
+// to the operator about one piece asked about, where the Lead Product Manager
+// decides that piece now and nobody has answered yet.
+func (v View) LeadDecidesNow() map[string]string {
+	moved := map[string]string{}
+	for _, epic := range v.Record.OpenEpics() {
+		entry, _ := v.Entry(Of(epic))
+		for _, piece := range entry.Pieces {
+			id := piece.WorkItemID
+			settled := piece.Outcome != nil && (piece.Outcome.Role != "" || piece.Outcome.Answer == AnswerInside || piece.insideWithoutRoom())
+			if settled || epic.Has(id) || epic.TakenOut(id) || entry.LeftOut(id) {
+				continue
+			}
+			if answer := piece.Answered; answer != nil && answer.Asked != nil {
+				moved[answer.Asked.Report] = id
+			}
+			if piece.Admitted() && !entry.Has(id) {
+				moved[piece.Question] = id
+				if piece.Reread != nil {
+					moved[piece.Reread.Question] = id
+				}
+			}
+		}
+	}
+	delete(moved, "")
+	return moved
+}
+
 // Says is who decided and when, as status and a refusal name it.
 func (o Outcome) Says() string {
 	word := "out"

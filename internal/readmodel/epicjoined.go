@@ -11,9 +11,9 @@ import (
 )
 
 // What joined an epic without the operator, by any of the five acts, and each
-// finding or build piece admitted naming it that did not join, which the harness
-// asked him about (docs/designs/epic-mode-design.md, section 5, "A finding
-// admitted while epic mode is on" and "A build piece a member's design names").
+// finding or build piece admitted naming it that was judged inside and waits only
+// for room, which the harness asked him about. One that did not join for another
+// reason is the Lead Product Manager's to decide (piecesAsked).
 
 // EpicJoined is one item that joined without the operator: what it came from, by
 // which act, and the reviewer's reason.
@@ -69,7 +69,7 @@ func (s *epicStandings) leftOutOf(epic epicscope.Epic, entry epicprogress.Entry)
 }
 
 // EpicFindingQuestion is a finding or a build piece admitted naming the epic that
-// did not join, and the question the harness put to the operator about it.
+// waits only for room, and the question the harness put to the operator about it.
 // Nothing waits on it.
 type EpicFindingQuestion struct {
 	WorkItemID string `json:"work_item_id"`
@@ -102,7 +102,7 @@ func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) 
 	var findings []EpicFindingQuestion
 	for _, piece := range entry.Pieces {
 		id := piece.WorkItemID
-		if !entry.AsksOperator(piece) || s.view.HasRoomAgain(epic, piece) || piece.Question == "" || s.done(id) || s.gone(id) || s.inside(id) || epic.TakenOut(id) {
+		if !entry.AsksOperator(piece) || s.view.LeadDecides(epic, s.items[id]) || s.view.HasRoomAgain(epic, piece) || piece.Question == "" || s.done(id) || s.gone(id) || s.inside(id) || epic.TakenOut(id) {
 			continue
 		}
 		question := EpicFindingQuestion{WorkItemID: id, Report: piece.Finding, Question: piece.Question,
@@ -164,9 +164,9 @@ func (f EpicFindingQuestion) admitted() string {
 // foundBy is who found the question.
 func (f EpicFindingQuestion) foundBy() string {
 	if f.BuildPiece != "" {
-		return "the harness, judging a build piece of a member's design the Lead Product Manager admitted"
+		return "the harness, finding no room in the epic for a build piece of a member's design the Lead Product Manager admitted"
 	}
-	return "the harness, judging a finding the Lead Product Manager admitted"
+	return "the harness, finding no room in the epic for a finding the Lead Product Manager admitted"
 }
 
 // The two answers a finding's question takes, and what each causes.

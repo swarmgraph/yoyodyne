@@ -1234,9 +1234,8 @@ func evidenceAsked(check epicprogress.Check) *EpicWait {
 }
 
 // correctionOwed is who owes the next step of the correction a check owes: the
-// development manager writes the piece, a reviewer session judges whether it
-// joins, and a piece judged anything but inside is a question about scope. A
-// piece closed, gone from the tracker or left out by a role before it joined asks nothing more
+// development manager writes the piece and lets it in, and one that did not join is
+// the Lead Product Manager's to decide. A piece closed, gone from the tracker or left out by a role before it joined asks nothing more
 // (piecesAsked), so the correction is owed again, for the evidence the check
 // asked for, and the development manager writes another piece in its place
 // (epicprogress.Store.Correcting).
@@ -1253,10 +1252,17 @@ func correctionOwed(entry epicprogress.Entry, check epicprogress.Check, ended fu
 	if owed.Piece == "" {
 		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check%s: %s", check.ID, outputs, owed.Missing)}
 	}
-	if piece, asked := entry.Asked(owed.Piece); asked && piece.Outcome != nil && piece.Outcome.Answer != epicprogress.AnswerInside {
-		return &EpicWait{Owner: MoverProductManager, Says: fmt.Sprintf("the correction owed by the check %s waits on the question about scope its piece %s is", check.ID, owed.Piece)}
+	return &EpicWait{Owner: joinsBy(entry, owed.Piece), Says: fmt.Sprintf("the correction owed by the check %s waits for its piece %s to join the epic", check.ID, owed.Piece)}
+}
+
+// joinsBy is whose step it is that a correcting piece has not joined: the harness's
+// until its round records the piece, and the Lead Product Manager's after it
+// (piecesAsked says what the piece waits on).
+func joinsBy(entry epicprogress.Entry, piece string) Mover {
+	if _, recorded := entry.Asked(piece); recorded {
+		return MoverProductManager
 	}
-	return &EpicWait{Owner: MoverOf(domain.RoleReviewer), Says: fmt.Sprintf("judge whether the correcting piece %s joins the epic", owed.Piece)}
+	return MoverHarness
 }
 
 // member is where one item stands.
@@ -1327,7 +1333,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		case budgetRefuses:
 			return epicMember{refusedByBudget: true}, nil
 		case s.view.TextWait(s.items[id]) != "":
-			// A piece whose text no judgment found inside starts nothing, and the
+			// A piece whose text nobody decided is inside starts nothing, and the
 			// step it waits on is named with the pieces asked about (piecesAsked).
 			return epicMember{}, nil
 		case stalled && (group.Mover.IsOperator() || EpicWait{Owner: group.Mover}.outside()):
@@ -1719,60 +1725,30 @@ func (s *epicStandings) pieces(epic epicscope.Epic, entry epicprogress.Entry, id
 	return pieces
 }
 
-// piecesAsked is each piece that may join and has not: one still to be judged, and
-// one that is a question about scope. A piece that is closed, is in an open
-// epic, joined and was taken out, or was left out by a role asks nothing more.
+// piecesAsked is each piece the Lead Product Manager owes a decision
+// (epicprogress.View.LeadDecides), and each judged inside that waits only for room.
+// A finding or a build piece waiting for room is the operator's question, and
+// nothing waits on it (epicjoined.go).
 func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, piece := range entry.Pieces {
 		id := piece.WorkItemID
-		// A finding that did not join is the operator's question, and nothing
-		// waits on it (epicjoined.go).
-		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.LeftOut(id) && !epic.Has(id) || entry.AsksOperator(piece) && !s.view.HasRoomAgain(epic, piece) {
+		item, read := s.items[id]
+		if !read || s.done(id) || s.gone(id) {
 			continue
 		}
-		// A piece that joined starts no developer on a text nobody decided is inside.
-		// The Lead Product Manager owes that decision for each new text.
-		if item, read := s.items[id]; read && entry.Has(id) && !epic.Has(id) {
-			if why := s.view.TextWait(item); why != "" {
-				owner, digest := MoverProductManager, epicprogress.TextDigest(item)
-				// The question about scope names its report in why
-				// (epicprogress.View.TextWait); the event gives that report too.
-				says, asking, step := "starts no developer: "+why, "", "text:"+digest
-				if answer, judged := piece.JudgedAs(digest); judged && answer.Asks() {
-					asking, step = piece.Question, ""
-				}
-				if answered, said, ok := s.scopeStep(epic, piece, true); ok {
-					owner, says, asking, step = answered, "starts no developer: it "+said, "", ""
-				}
-				var titled []titledItem
-				waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, report: asking, Says: fmt.Sprintf("%s, made from %s, %s", s.titledName(id, &titled), s.titledName(piece.From, &titled), says), titled: titled})
-			}
-		}
-		if s.inside(id) {
-			continue
-		}
-		owner, says, step, asking := MoverOf(domain.RoleReviewer), "has not been judged yet", "", ""
-		reserved, _ := entry.Reservation(piece.Judgment)
+		owner, step, says := MoverProductManager, "", ""
 		switch {
+		case s.view.LeadDecides(epic, item):
+			says, step = s.leadDecides(epic, entry, piece, item)
+		case s.inside(id) || epic.TakenOut(id) || entry.LeftOut(id):
+			continue
 		case s.view.HasRoomAgain(epic, piece):
-			says = "waits to be judged: " + s.view.WhyNotJoined(epic, piece)
-		case piece.Outcome != nil:
-			outcome := *piece.Outcome
-			if outcome.Answer == epicprogress.AnswerLimit {
-				outcome.Why = s.view.WhyNotJoined(epic, piece)
-			}
-			owner, says, asking = MoverProductManager, "is a question about scope and does not start: "+scopeQuestion(outcome)+askedIn(piece.Question), piece.Question
-			if answered, said, ok := s.scopeStep(epic, piece, entry.Has(id)); ok {
-				owner, says, asking = answered, "does not start: it "+said, ""
-			}
-		case reserved.Result != nil && reserved.Result.Unknown:
-			// Whose step it is, and the report to handle, as for every paid call
-			// whose result cannot be known (epicsteps.go).
-			var said string
-			owner, said = unknownStep(reserved)
-			says = "was sent to be judged and has no known answer (" + singleLine(reserved.Result.Says, maxEpicReasonBytes) + "): " + said
-			step = "unknown:" + reserved.ID
+			owner, says = MoverHarness, "was judged inside the epic and joins at the next pass: "+s.view.WhyNotJoined(epic, piece)
+		case entry.AsksOperator(piece):
+			continue
+		default:
+			says = fmt.Sprintf("was judged inside the epic and waits for room: %s. It joins by itself once there is room, and `yoyo epic add %s %s` puts it in now", s.view.WhyNotJoined(epic, piece), epic.WorkItemID, id)
 		}
 		var titled []titledItem
 		name := s.titledName(id, &titled)
@@ -1782,9 +1758,36 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		} else {
 			from = s.titledName(piece.From, &titled)
 		}
-		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, report: asking, Says: fmt.Sprintf("%s, made from %s, %s", name, from, says), titled: titled})
+		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, report: piece.Question, Says: fmt.Sprintf("%s, made from %s, %s", name, from, says), titled: titled})
 	}
 	return waits
+}
+
+// leadDecides is what a piece the Lead Product Manager owes a decision says of
+// itself, and the step her pass is started for. A joined piece is a new step for
+// each text, because a decision is about one text; any other is one step until she
+// decides.
+func (s *epicStandings) leadDecides(epic epicscope.Epic, entry epicprogress.Entry, piece epicprogress.Piece, item beads.WorkItem) (says, step string) {
+	digest := epicprogress.TextDigest(item)
+	if entry.Has(piece.WorkItemID) {
+		return "starts no developer: " + s.view.TextWait(item), "text:" + digest
+	}
+	why := "no role has decided whether it belongs in the epic"
+	if outcome := piece.Outcome; outcome != nil {
+		switch said := singleLine(outcome.Why, maxEpicReasonBytes); {
+		case outcome.Answer == epicprogress.AnswerOutside:
+			why = "a reviewer session judged that it asks for more than the epic's description (" + said + ")"
+		case outcome.Answer == epicprogress.AnswerCannotTell:
+			why = "a reviewer session could not tell whether the epic's description asks for it (" + said + ")"
+		case outcome.Session != "" && piece.Digest != digest:
+			why = "its text changed since a reviewer session judged it inside the epic"
+		}
+	}
+	says = "does not start: " + why + ". The Lead Product Manager decides it in or out with the `epic-piece` action"
+	if full := entry.Full(epic); full != "" {
+		says += fmt.Sprintf("; in is refused while there is no room (%s), and only the operator's `yoyo epic add %s %s` puts it in until there is", full, epic.WorkItemID, piece.WorkItemID)
+	}
+	return says, "decide"
 }
 
 // lostCorrection is why the piece written for a correction will not give it, and
@@ -1801,23 +1804,13 @@ func lostCorrection(entry epicprogress.Entry, piece string, ended func(string) b
 	return ""
 }
 
-// askedIn names the report that puts a question about scope to the Lead Product
-// Manager, which her handling answers, and is empty where none was filed.
-func askedIn(question string) string {
-	if question == "" {
-		return ""
-	}
-	return fmt.Sprintf("; report %s asks it, and handling that report is the answer", question)
-}
-
 // commentsUnknown is each review comment whose judgment was sent and has no known
 // answer, which the development manager decides about. Its change request starts
 // no repair meanwhile.
 // commentsOwed is who owes the next step of each correction a review comment on a
 // member's merged pull request owes, until its piece joins: the development
-// manager writes the piece, a reviewer session judges whether it joins, and a
-// piece judged anything but inside is a question about scope. A piece closed
-// before it joined owes the piece again, as for a check (correctionOwed).
+// manager writes the piece and lets it in, and one that did not join is the Lead
+// Product Manager's to decide. A piece closed before it joined owes the piece again, as for a check (correctionOwed).
 func commentsOwed(entry epicprogress.Entry, ended func(string) bool) []EpicWait {
 	var waits []EpicWait
 	for _, comment := range entry.Comments {
@@ -1833,11 +1826,7 @@ func commentsOwed(entry epicprogress.Entry, ended func(string) bool) []EpicWait 
 				"write the piece that answers the review comment %s on merged pull request #%d of %s, naming that comment: %s",
 				comment.ID, comment.PullRequest, comment.Member, singleLine(owed.Missing, maxEpicReasonBytes))})
 		default:
-			if piece, asked := entry.Asked(owed.Piece); asked && piece.Outcome != nil && piece.Outcome.Answer != epicprogress.AnswerInside {
-				waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverProductManager, Says: fmt.Sprintf("the correction owed by the review comment %s waits on the question about scope its piece %s is", comment.ID, owed.Piece)})
-				continue
-			}
-			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverOf(domain.RoleReviewer), Says: fmt.Sprintf("judge whether the piece %s, written for the review comment %s, joins the epic", owed.Piece, comment.ID)})
+			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: joinsBy(entry, owed.Piece), Says: fmt.Sprintf("the correction owed by the review comment %s waits for its piece %s to join the epic", comment.ID, owed.Piece)})
 		}
 	}
 	return waits
@@ -1856,62 +1845,6 @@ func commentsUnknown(entry epicprogress.Entry) []EpicWait {
 		}
 	}
 	return waits
-}
-
-// scopeStep is whose step a piece waits on once the Lead Product Manager has
-// answered the question about scope its latest judgment put to her, and what it
-// says; ok is false until she has. Where her handling recorded that only the
-// operator can act, the harness asks him, and the step is his, as the ownership
-// registry resolves it: a piece that never joined, joined is false, is offered
-// the add, and one that joined the add or the remove. Otherwise the development
-// manager rewrites the piece. An edit seen after her answer then waits to be
-// judged, or, for a piece that joined, is hers to decide as any new text of one is.
-func (s *epicStandings) scopeStep(epic epicscope.Epic, piece epicprogress.Piece, joined bool) (owner Mover, says string, ok bool) {
-	answer := piece.Answered
-	if piece.Outcome == nil || !piece.Outcome.Answer.Asks() || answer == nil {
-		return "", "", false
-	}
-	if answer.Operator != "" {
-		owner = resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{Needs: answer.Says, Reason: answer.Operator, ReportID: piece.Question}}).Ownership.Owner
-		question := epicprogress.OperatorQuestion{Joined: joined}
-		if answer.Asked != nil {
-			question = *answer.Asked
-		}
-		asked := "the operator is asked"
-		if answer.Asked != nil {
-			asked += " in " + answer.Asked.Report
-		}
-		return owner, fmt.Sprintf("was judged not to be asked for by the epic, and the Lead Product Manager's answer to %s names the operator (%s); %s, and answers with `%s`",
-			piece.Question, singleLine(answer.Says, maxEpicReasonBytes), asked, strings.Join(question.Offers(epic.WorkItemID, piece.WorkItemID), "` or `")), true
-	}
-	if item, read := s.items[piece.WorkItemID]; read {
-		digest := epicprogress.TextDigest(item)
-		if _, judged := piece.JudgedAs(digest); !judged {
-			if joined {
-				return "", "", false
-			}
-			if at, seen := piece.SeenAt(digest); !seen || !at.Before(answer.At) {
-				return MoverOf(domain.RoleReviewer), fmt.Sprintf("was rewritten after the Lead Product Manager answered %s, and its new text waits to be judged", piece.Question), true
-			}
-		}
-	}
-	then := "and the first edit after her answer is judged again"
-	if joined {
-		then = "saying in `epic_why` why it is inside the epic"
-	}
-	return MoverDevelopmentManager, fmt.Sprintf("was judged not to be asked for by the epic, and the Lead Product Manager answered %s: rewrite it to fit, %s", piece.Question, then), true
-}
-
-func scopeQuestion(outcome epicprogress.Outcome) string {
-	why := singleLine(outcome.Why, maxEpicReasonBytes)
-	switch outcome.Answer {
-	case epicprogress.AnswerOutside:
-		return "it asks for more than the epic's description (" + why + ")"
-	case epicprogress.AnswerCannotTell:
-		return "whether the epic's description asks for it cannot be told (" + why + ")"
-	default:
-		return why
-	}
 }
 
 // waitsOnItems is a member held by other items: those outside the epic, on it or
@@ -2181,12 +2114,13 @@ func (f epicFacts) suggestions(sources Sources) (int, string) {
 // could block a member, and asked the Lead Product Manager about, while it stays
 // open and outside: it starts nothing and joins nothing, and her answer is the
 // next step (docs/designs/epic-mode-design.md, section 5, "An item outside
-// the epic that could block a member"). One a role has left out since is decided.
+// the epic that could block a member"). One a role has left out since is decided,
+// and one she owes a decision as a piece is named with the pieces (piecesAsked).
 func (s *epicStandings) blockersAsked(epic epicscope.Epic, entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, blocker := range entry.Blockers {
 		id := blocker.WorkItemID
-		if s.done(id) || s.gone(id) || entry.LeftOut(id) || slices.ContainsFunc(s.view.Holders(id), func(holder epicscope.Epic) bool { return holder.WorkItemID == epic.WorkItemID }) {
+		if s.done(id) || s.gone(id) || entry.LeftOut(id) || s.view.LeadDecides(epic, s.items[id]) || slices.ContainsFunc(s.view.Holders(id), func(holder epicscope.Epic) bool { return holder.WorkItemID == epic.WorkItemID }) {
 			continue
 		}
 		var titled []titledItem

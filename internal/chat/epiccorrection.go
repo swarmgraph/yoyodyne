@@ -29,8 +29,8 @@ type EpicCorrections interface {
 }
 
 // EpicAnswers is, by report identifier, why a question about scope the harness
-// filed needs nothing more, because a judgment made once more found its piece
-// inside and it joined. It is satisfied by *epicprogress.Store.
+// filed needs nothing more, because its piece was found inside and joined. It is
+// satisfied by *epicprogress.Store.
 type EpicAnswers interface {
 	AnsweredByRereading() (map[string]string, error)
 }
@@ -43,7 +43,7 @@ func (s *Session) epicAnswers() (map[string]string, string) {
 	}
 	answered, err := s.options.EpicAnswers.AnsweredByRereading()
 	if err != nil {
-		return nil, "Which questions about scope a judgment made once more has already answered could not be read, so none is marked: " + singleLine(err.Error(), maxTrackerFailureBytes)
+		return nil, "Which questions about scope a piece's joining has already answered could not be read, so none is marked: " + singleLine(err.Error(), maxTrackerFailureBytes)
 	}
 	return answered, ""
 }

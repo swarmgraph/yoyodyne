@@ -56,7 +56,7 @@ func TestASplitOfAMemberTheOperatorAddedIsJudgedAgainstThatMembersText(t *testin
 	// The member is edited after the operator put it in; its pieces may ask only
 	// for what it said then.
 	b.rewrite(added, "edited since, asking for much more")
-	b.must(b.judgingByText(b.joiner(), memberSays).Round(context.Background()))
+	b.must(b.judgingByText(b.joiner(), memberSays).judgeRound(context.Background()))
 	b.wants(addedPiece, epicprogress.AnswerInside, true)
 	asked := b.requests[0].Prompt
 	for _, want := range []string{"as it read when named", "The member it was split from, " + added + ", as it read when the operator put it in", memberSays} {
@@ -85,13 +85,13 @@ func TestAPieceWiderThanItsMemberIsAQuestionAboutScope(t *testing.T) {
 		b.says("outside")
 		return b.joiner().Judge(ctx, request)
 	}
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	b.wants(addedPiece, epicprogress.AnswerOutside, false)
 	if len(reports.filed) != 1 || !strings.Contains(reports.filed[0].Message, "A question about scope: "+addedPiece) {
 		t.Fatalf("filed %+v", reports.filed)
 	}
 	// It is not judged once more: the judgment was given the member's text.
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	if len(b.requests) != 1 || len(reports.filed) != 1 {
 		t.Errorf("%d judgments and %d reports", len(b.requests), len(reports.filed))
 	}
@@ -102,14 +102,14 @@ func TestAMemberPutInBeforeTextsWereCopiedIsCopiedOnceAndMarkedLate(t *testing.T
 	b := newBench(t)
 	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The first part", Description: memberSays, Status: "open"})
 	b.split(piece, member)
-	b.must(b.judgingByText(b.joiner(), memberSays).Round(context.Background()))
+	b.must(b.judgingByText(b.joiner(), memberSays).judgeRound(context.Background()))
 	b.wants(piece, epicprogress.AnswerInside, true)
 	if !strings.Contains(b.requests[0].Prompt, "as it read when a piece of it was first judged") {
 		t.Errorf("the copy is not said to be late:\n%s", b.requests[0].Prompt)
 	}
 	b.rewrite(member, "edited since, asking for much more")
 	b.split(piece+"x", member)
-	b.must(b.judgingByText(b.joiner(), memberSays).Round(context.Background()))
+	b.must(b.judgingByText(b.joiner(), memberSays).judgeRound(context.Background()))
 	b.wants(piece+"x", epicprogress.AnswerInside, true)
 	copies := b.entry().CopiedLate
 	if len(copies) != 1 || copies[0].WorkItemID != member || copies[0].Text.Description != memberSays || strings.Contains(b.requests[1].Prompt, "edited since") {
@@ -145,7 +145,7 @@ func (b *bench) judgedBefore(reports *fakeReports) string {
 	item := b.items[len(b.items)-1]
 	b.must(store.Ask(naming, epicprogress.Piece{WorkItemID: addedPiece, From: added, Judgment: "review-" + strings.Repeat("b", 32), Digest: epicprogress.TextDigest(item)}))
 	b.must(store.Judged(naming, addedPiece, epicprogress.Outcome{Answer: epicprogress.AnswerOutside, Why: "the description does not ask for it", Session: "session-old"}))
-	b.must(b.asking(reports).Round(context.Background()))
+	b.must(b.asking(reports).judgeRound(context.Background()))
 	asked, _ := b.entry().Asked(addedPiece)
 	if len(reports.filed) != 1 || asked.Question != reports.filed[0].ID || len(b.requests) != 0 {
 		b.t.Fatalf("the earlier question is %+v, with %d judgments", asked, len(b.requests))
@@ -159,12 +159,12 @@ func TestAPieceJudgedOutsideBeforeIsJudgedOnceMoreAndJoins(t *testing.T) {
 	reports := &fakeReports{}
 	question := b.judgedBefore(reports)
 	joiner := b.judgingByText(b.asking(reports), memberSays)
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	asked := b.wants(addedPiece, epicprogress.AnswerInside, true)
 	if asked.Reread == nil || asked.Reread.Question != question || !asked.Reread.Answered || len(reports.filed) != 1 {
 		t.Errorf("kept as %+v, with %d reports", asked.Reread, len(reports.filed))
 	}
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	if len(b.requests) != 1 {
 		t.Errorf("%d judgments were made", len(b.requests))
 	}
@@ -177,8 +177,8 @@ func TestAPieceJudgedOutsideAgainKeepsItsOneQuestion(t *testing.T) {
 	question := b.judgedBefore(reports)
 	b.says("outside")
 	joiner := b.asking(reports)
-	b.must(joiner.Round(context.Background()))
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	asked := b.wants(addedPiece, epicprogress.AnswerOutside, false)
 	if asked.Question != question || asked.Reread == nil || asked.Reread.Answered || len(reports.filed) != 1 || len(b.requests) != 1 {
 		t.Errorf("kept as %+v, with %d reports and %d judgments", asked, len(reports.filed), len(b.requests))
@@ -191,8 +191,8 @@ func TestAPieceWhoseQuestionWasHandledIsNotJudgedOnceMore(t *testing.T) {
 	reports := &fakeReports{}
 	question := b.judgedBefore(reports)
 	reports.handle(question, "rewrite it to fit", b.now, ownership.OperatorReason(""))
-	b.must(b.asking(reports).Round(context.Background()))
-	b.must(b.asking(reports).Round(context.Background()))
+	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).judgeRound(context.Background()))
 	if len(b.requests) != 0 {
 		t.Errorf("%d judgments were made", len(b.requests))
 	}
@@ -205,10 +205,10 @@ func TestARestartDuringAJudgmentMadeOnceMoreMakesNoSecondCall(t *testing.T) {
 	b.judgedBefore(reports)
 	stopped := b.asking(reports)
 	stopped.Progress = forgetful{stopped.Progress}
-	if stopped.Round(context.Background()) == nil || len(b.requests) != 1 {
+	if stopped.judgeRound(context.Background()) == nil || len(b.requests) != 1 {
 		t.Fatalf("it was not stopped after the call: %d calls", len(b.requests))
 	}
-	b.must(b.asking(reports).Round(context.Background()))
+	b.must(b.asking(reports).judgeRound(context.Background()))
 	b.wants(addedPiece, epicprogress.AnswerInside, true)
 	if len(b.requests) != 1 {
 		t.Errorf("%d calls were made", len(b.requests))
@@ -234,7 +234,7 @@ func TestTheQuestionAJudgmentMadeOnceMoreAnsweredIsMarkedForTheLeadProductManage
 	if len(b.answeredByRereading()) != 0 {
 		t.Fatal("a question is marked answered before it was judged once more")
 	}
-	b.must(b.judgingByText(b.asking(reports), memberSays).Round(context.Background()))
+	b.must(b.judgingByText(b.asking(reports), memberSays).judgeRound(context.Background()))
 	says, marked := b.answeredByRereading()[question]
 	if !marked || !strings.Contains(says, addedPiece) || !strings.Contains(says, "joined it") || !strings.Contains(says, "Nothing more is needed") {
 		t.Errorf("the question is marked %t: %q", marked, says)
@@ -247,7 +247,7 @@ func TestAQuestionJudgedOutsideAgainIsNotMarkedAnswered(t *testing.T) {
 	reports := &fakeReports{}
 	b.judgedBefore(reports)
 	b.says("outside")
-	b.must(b.asking(reports).Round(context.Background()))
+	b.must(b.asking(reports).judgeRound(context.Background()))
 	if answered := b.answeredByRereading(); len(answered) != 0 {
 		t.Errorf("marked %+v", answered)
 	}

@@ -29,14 +29,14 @@ func TestEachStepOfACorrectionNamesWhoOwesIt(t *testing.T) {
 	b.entry.Checks[0].Owed.Outputs = []string{"/state/epic-check-output/kept.txt"}
 	b.wants(EpicWorking, "naming that check (Each failing test's output in the checks it read is kept in /state/epic-check-output/kept.txt): the second thing: nothing reads it")
 	b.owe("the second thing: nothing reads it", statePiece)
-	b.wants(EpicWorking, "Waiting on the reviewer: judge whether the correcting piece "+statePiece+" joins the epic")
+	b.wants(EpicWorking, "Waiting on the harness: the correction owed by the check", "waits for its piece "+statePiece+" to join the epic")
 
-	// A piece judged outside is a question about scope, named from its check.
+	// One judged outside is the Lead Product Manager's to decide, named from its check.
 	from := epicprogress.FromCheck(b.entry.Checks[0].ID)
 	outside := *b
 	outside.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: from, Judgment: "j", At: hours(3),
 		Outcome: &epicprogress.Outcome{Answer: epicprogress.AnswerOutside, Why: "it asks for more", At: hours(3)}}}
-	outside.wants(EpicWorking, "Waiting on the Lead Product Manager: Title "+statePiece+" ("+statePiece+"), made from "+from+" of the whole epic, is a question about scope")
+	outside.wants(EpicWorking, "Waiting on the Lead Product Manager: Title "+statePiece+" ("+statePiece+"), made from "+from+" of the whole epic, does not start", "decides it in or out")
 
 	b.join(statePiece, from, hours(3))
 	b.ready = []string{statePiece}
@@ -78,7 +78,7 @@ func TestCannotBeToldWaitsOnTheOperatorOrForEvidence(t *testing.T) {
 	b.owe("a test that runs the new command", "")
 	b.wants(EpicWorking, "Waiting on the development manager: write the piece that corrects the check", "a test that runs the new command")
 	b.owe("a test that runs the new command", statePiece)
-	b.wants(EpicWorking, "Waiting on the reviewer: judge whether the correcting piece "+statePiece)
+	b.wants(EpicWorking, "waits for its piece "+statePiece+" to join the epic")
 }
 
 // answered is a check whose answers are given, what it found worked out from them.
@@ -134,15 +134,14 @@ func TestACheckOwingTheOperatorsStepAndAQuestionShowsBoth(t *testing.T) {
 	both.owe("a test that runs the new command", "")
 	both.wants(EpicWorking, step, "Waiting on the development manager: write the piece that corrects the check", "a test that runs the new command")
 	both.owe("a test that runs the new command", statePiece)
-	both.wants(EpicWorking, step, "Waiting on the reviewer: judge whether the correcting piece "+statePiece)
+	both.wants(EpicWorking, step, "waits for its piece "+statePiece+" to join the epic")
 }
 
-// A correcting piece judged outside the epic is a question about scope for the
-// Lead Product Manager. Once she retires it, nothing asks that question any more
-// and no pass of hers is woken for it: the correction is owed again, for the
+// A correcting piece judged outside the epic is the Lead Product Manager's to
+// decide. Once she retires it, nothing asks for that decision any more and no pass of hers is woken for it: the correction is owed again, for the
 // evidence the check asked for, and the development manager writes another piece
 // in place of the one closed.
-func TestARetiredCorrectingPieceAsksNoQuestionAboutScope(t *testing.T) {
+func TestARetiredCorrectingPieceAsksForNoDecision(t *testing.T) {
 	t.Parallel()
 	const question = "report-0123456789abcdef0123456789abcdef"
 	b := newStateBench(t)
@@ -165,9 +164,9 @@ func TestARetiredCorrectingPieceAsksNoQuestionAboutScope(t *testing.T) {
 		}
 		return says
 	}
-	b.wants(EpicWorking, "Waiting on the Lead Product Manager: Title "+statePiece+" ("+statePiece+"), made from "+from+" of the whole epic, is a question about scope")
+	b.wants(EpicWorking, "Waiting on the Lead Product Manager: Title "+statePiece+" ("+statePiece+"), made from "+from+" of the whole epic, does not start", "decides it in or out")
 	if says := productManagerEvents(); len(says) == 0 {
-		t.Fatal("the question about scope of an open piece wakes no pass of the Lead Product Manager")
+		t.Fatal("an open piece nobody decided wakes no pass of the Lead Product Manager")
 	}
 
 	for name, retire := range map[string]func(*stateBench){
@@ -179,8 +178,8 @@ func TestARetiredCorrectingPieceAsksNoQuestionAboutScope(t *testing.T) {
 		retire(&retired)
 		standing := retired.wants(EpicWorking, "Waiting on the development manager: write the piece that corrects the check "+b.entry.Checks[0].ID+
 			" of the whole epic, naming that check, in place of "+statePiece+", which was closed before it joined: a note saying what the lost-merge sweep does")
-		if rendered := standing.render(); strings.Contains(rendered, "question about scope") || strings.Contains(rendered, "Lead Product Manager") {
-			t.Errorf("%s: a retired piece is still a question about scope:\n%s", name, rendered)
+		if rendered := standing.render(); strings.Contains(rendered, "in or out") || strings.Contains(rendered, "Lead Product Manager") {
+			t.Errorf("%s: a retired piece still asks for a decision:\n%s", name, rendered)
 		}
 		read := retired.standing()
 		for _, event := range EpicWakeEvents(read.Epics, read.Epics.record, read.Epics.view, nil, nil) {

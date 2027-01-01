@@ -117,9 +117,6 @@ func TestAJoinedPieceJudgedOutsideAfterAnEditIsOfferedTheAddAndTheRemove(t *test
 	if asked, _ := b.entry().Asked(piece); !asked.Answered.Asked.Joined {
 		t.Errorf("the question keeps %+v", asked.Answered.Asked)
 	}
-	if why := b.waits(piece); !strings.Contains(why, "yoyo epic add") || !strings.Contains(why, "yoyo epic remove") {
-		t.Errorf("it waits saying %q", why)
-	}
 	// His add keeps it as it reads, and it is never compared again.
 	_, err = b.operator().Add(epic, piece, b.now)
 	b.must(err)
@@ -152,7 +149,7 @@ func TestARestartAfterTheQuestionsIdentifierIsWrittenSendsNoSecondQuestion(t *te
 	b.handles(asked.Question, true)
 	joiner := b.joiner()
 	joiner.Evidence.Reports = failingOperatorQuestion{joiner.Evidence.Reports}
-	if err := joiner.Round(context.Background()); err == nil {
+	if err := joiner.judgeRound(context.Background()); err == nil {
 		t.Fatal("the stopped filing was not said")
 	}
 	kept, _ := b.entry().Asked(piece)
