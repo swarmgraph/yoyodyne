@@ -96,7 +96,7 @@ func (s *Session) performHealthReads(ctx context.Context, requests []health.Requ
 			if spent {
 				return result, errors.New("health requests have spent their rounds for this message")
 			}
-			if refusal := s.outsideFactoryFlow("observe the factory's health"); refusal != "" {
+			if refusal := s.outsideFactoryFlow(request.Tool(), "observe the factory's health"); refusal != "" {
 				return result, errors.New(refusal)
 			}
 			if request.Product != "" && request.Product != string(s.options.ProductID) {

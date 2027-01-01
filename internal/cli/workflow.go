@@ -104,10 +104,9 @@ func readWorkflowPicture(configPath string) (readmodel.WorkflowPicture, error) {
 func printWorkflowUsage(writer io.Writer) {
 	fmt.Fprintln(writer, `Usage: yoyo workflow draw [run] [--format <text|svg>] [--narrow] [--path <name>] [--config <path>]
 
-Draws the roles this project configures, the model each runs on, how a change
-lands, and who hands work to whom, from the configuration file as it is now. It
-changes nothing. An agent the configuration names other models for says "and
-others, not shown yet".
+Draws the roles this project configures, every model each may run on and when,
+how a change lands, and who hands work to whom, from the configuration file as
+it is now. It changes nothing.
 
 With run, it draws the steps of a run instead: what each step does, who does it,
 how many checks it runs, how a change lands, and where each outcome goes.

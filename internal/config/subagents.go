@@ -202,11 +202,23 @@ func (c Config) everySubagentProvider(providers *backend.Registry, name string) 
 // could use can give it sub-agents.
 func (c Config) offersSubagents(providers *backend.Registry, name string, slot int) bool {
 	for _, provider := range c.subagentProviders(providers, name, slot) {
-		if descriptor, known := providers.Lookup(provider); known && descriptor.Subagents.Eligible() {
+		if providerOffersSubagents(providers, provider) {
 			return true
 		}
 	}
 	return false
+}
+
+// ProviderOffersSubagents reports whether a developer run served on the
+// provider can be given sub-agents. One that cannot serves the run without them.
+func (c Config) ProviderOffersSubagents(provider domain.Backend) bool {
+	providers, err := c.ProviderRegistry()
+	return err == nil && providerOffersSubagents(providers, provider)
+}
+
+func providerOffersSubagents(providers *backend.Registry, provider domain.Backend) bool {
+	descriptor, known := providers.Lookup(provider)
+	return known && descriptor.Subagents.Eligible()
 }
 
 // subagentProviders are the providers a developer run of the agent in the

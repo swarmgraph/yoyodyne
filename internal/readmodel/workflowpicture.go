@@ -13,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/rolecapability"
 	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
 )
 
@@ -22,9 +23,9 @@ import (
 // workflow draws this and nothing else.
 //
 // It states no fact of its own. Who hands what to whom is the list of handoffs,
-// whether an agent may is the permission its conversation checks, which agent
-// does a role's work and how a change lands are the configuration's own
-// functions. It reads a loaded configuration and writes nothing.
+// whether an agent may is the permission its conversation checks, and which agent
+// does a role's work, which models serve it and how a change lands are the
+// configuration's own functions. It reads a loaded configuration and writes nothing.
 //
 // It carries no account, token, channel, person, path or command, so nothing
 // that draws it can show one.
@@ -53,6 +54,14 @@ type PictureModel struct {
 	Provider domain.Backend `json:"provider"`
 	// Setting is the key of the configuration the line came from.
 	Setting string `json:"setting"`
+	// When is the work the model is used for.
+	When string `json:"when"`
+}
+
+// PicturePermission is one thing an agent may do, in a plain sentence.
+type PicturePermission struct {
+	ID    capability.Capability `json:"id"`
+	Words string                `json:"words"`
 }
 
 // PictureBox is one party to the workflow.
@@ -71,9 +80,9 @@ type PictureBox struct {
 	// By says who does a step.
 	By     string         `json:"by,omitempty"`
 	Models []PictureModel `json:"models,omitempty"`
-	// OtherModels says the configuration names another model for this agent,
-	// for some of its work, which Models does not list.
-	OtherModels bool `json:"other_models,omitempty"`
+	// Responsible is what an agent's role decides, and May what it may do.
+	Responsible string              `json:"responsible,omitempty"`
+	May         []PicturePermission `json:"may,omitempty"`
 	// InRun is an agent that works inside a run.
 	InRun bool `json:"in_run,omitempty"`
 	// Says is what else is true of the box, a sentence each.
@@ -191,8 +200,14 @@ func (r pictureReading) reader() PictureBox {
 			return line.Model == reader.Model && line.Provider == reader.Provider
 		}
 		if !slices.ContainsFunc(box.Models, same) {
-			setting := "intake.queries." + name + ".reader"
-			box.Models = append(box.Models, PictureModel{ID: setting, Model: reader.Model, Provider: reader.Provider, Setting: setting})
+			// The setting leaves out the query's name, which is not shown.
+			box.Models = append(box.Models, PictureModel{ID: "intake.queries." + name + ".reader", Model: reader.Model, Provider: reader.Provider,
+				Setting: "intake.queries", When: "on messages from outside"})
+		}
+	}
+	if len(box.Models) > 1 {
+		for i := range box.Models {
+			box.Models[i].When = "on some of the messages from outside"
 		}
 	}
 	return box
@@ -213,8 +228,15 @@ func (r pictureReading) agent(name string) PictureBox {
 		return box
 	}
 	box := PictureBox{ID: agentBox(name), Kind: PictureAgent, Title: startUpper(agent.Role.Title()), Called: r.called(name), Name: name,
-		Models:      []PictureModel{{ID: key + ".model", Model: agent.Model, Version: agent.ModelVersion, Provider: agent.Backend, Setting: key + ".model"}},
-		OtherModels: r.hasOtherModels(name), InRun: worksInRun(agent), Settings: []string{key}}
+		InRun: worksInRun(agent), Settings: []string{key}, May: r.may(name)}
+	models, settings, unread := r.agentModels(name)
+	box.Models, box.Settings = models, append(box.Settings, settings...)
+	if unread != "" {
+		box.Unread, box.Says = true, []string{unread}
+	}
+	if bundle, known := rolecapability.MustDefault().Bundle(agent.Role); known {
+		box.Responsible = startUpper(bundle.Owns) + "."
+	}
 	if agent.Definition != nil {
 		box.Definition = agent.Definition.Name
 	}
@@ -223,6 +245,12 @@ func (r pictureReading) agent(name string) PictureBox {
 		box.Says = append(box.Says, setToRun(agent.Triggers))
 	}
 	if name == r.config.AgentNameForRole(agent.Role) {
+		for _, task := range r.config.RecurringTaskNames() {
+			if set := r.config.RecurringTasks[task]; set.Enabled && set.Role == agent.Role {
+				box.Says = append(box.Says, "the recurring task "+task+" wakes it every "+spokenInterval(set.Every.Duration()))
+				box.Settings = append(box.Settings, "recurring_tasks."+task)
+			}
+		}
 		if agent.Holds(capability.ExchangeAnswer) {
 			if askers := r.askers(name); len(askers) > 0 {
 				box.Says = append(box.Says, "may be asked a question by "+saidTogether(askers))
@@ -304,96 +332,25 @@ func spokenInterval(every time.Duration) string {
 	return strings.Join(said, " ")
 }
 
-// hasOtherModels is whether some setting has an agent's work served by a model
-// that is not the one its own block names first. A setting that only moves the
-// same model to another account is not one.
-func (r pictureReading) hasOtherModels(name string) bool {
-	c, agent := r.config, r.config.Agents[name]
-	other := func(model string) bool {
-		model = strings.TrimSpace(model)
-		return model != "" && model != strings.TrimSpace(agent.Model)
-	}
-	if alternate := agent.Failover.Alternate(); alternate != "" && (other(alternate) || agent.Failover.CrossesProviders(agent.Backend)) {
-		return true
-	}
-	if other(c.ProgramManagerPasses()[name].Triggers.ModelSelector()) {
-		return true
-	}
-	if name != c.AgentNameForRole(agent.Role) {
-		return false
-	}
-	for _, task := range c.RecurringTasks {
-		if task.Enabled && task.Role == agent.Role && other(task.ModelSelector()) {
-			return true
-		}
-	}
-	switch agent.Role {
-	case domain.RoleDeveloper:
-		return r.developerHasOtherModels(name, agent, other)
-	case domain.RoleReviewer:
-		_, compared := c.DocumentComparisonModel(agent)
-		_, shadowed := c.MergeQueueShadowModel(agent.Backend, agent.Model)
-		return compared || shadowed && c.ChangeLands(false) == config.MergeQueueLands ||
-			other(c.ReviewerModelFor(agent, true).Model) || other(c.ReviewerModelFor(agent, false).Model)
-	}
-	return false
-}
-
-func (r pictureReading) developerHasOtherModels(name string, agent config.AgentConfig, other func(string) bool) bool {
-	execution := r.config.Execution
-	for _, rule := range execution.DeveloperModels {
-		if other(rule.Model) {
-			return true
-		}
-	}
-	// Starting on the cheaper model, and trying it on small conflicts, both use
-	// the provider's stronger model beside it, which need not be the agent's own.
-	// Where the provider names no cheaper model neither does anything.
-	cheaper, hasCheaper := execution.ModelOfKind(agent.Backend, config.ModelKindCheaper)
-	stronger, _ := execution.ModelOfKind(agent.Backend, config.ModelKindStronger)
-	conflict, _ := execution.ConflictModelKind()
-	if hasCheaper && (execution.DeveloperCheaperFirst.Enabled || conflict == config.ModelKindCheaper) && (other(cheaper) || other(stronger)) {
-		return true
-	}
-	if conflict == config.ModelKindStronger && other(stronger) {
-		return true
-	}
-	// Slot 0 is a run in no slot, which the agent's own setting covers.
-	for slot := 0; slot <= len(execution.DeveloperSlots); slot++ {
-		if setting := r.config.DeveloperSubagents(name, slot); setting.Enabled && other(setting.Model) {
-			return true
-		}
-	}
-	for _, slot := range execution.DeveloperSlots {
-		pair := slot.Routing
-		if pair == nil || pair.Primary == nil {
-			continue
-		}
-		// What a half leaves out it takes from the one before it: the primary
-		// from the agent, and the alternate's provider from the primary.
-		provider := cmp.Or(pair.Primary.Provider, agent.Backend)
-		if other(pair.Primary.Model) || provider != agent.Backend {
-			return true
-		}
-		if pair.Enabled && pair.Alternate != nil && (other(pair.Alternate.Model) || cmp.Or(pair.Alternate.Provider, provider) != agent.Backend) {
-			return true
-		}
-	}
-	return false
-}
+// queueSetting is named only where changes land through the merge queue: one
+// nobody uses is mentioned nowhere.
+const queueSetting = "execution.merge_queue"
 
 // landing is the box for how a change lands, in the words for the way the
 // settings give.
 func (r pictureReading) landing() PictureBox {
 	c := r.config
 	box := PictureBox{ID: landingBox, Kind: PictureLanding, Title: "How a change lands", Called: "how a change lands",
-		Settings: []string{"approvals.integration", "approvals.publishing", "execution.merge_queue"}}
-	if r.unread.Setting(box.Settings...) {
+		Settings: []string{"approvals.integration", "approvals.publishing"}}
+	if r.unread.Setting(append([]string{queueSetting}, box.Settings...)...) {
 		box.Unread, box.Says = true, []string{"A setting for how a change lands " + unreadWords}
 		return box
 	}
 	way := c.ChangeLands(false)
 	box.Says = []string{landingWords[way]}
+	if way == config.MergeQueueLands {
+		box.Settings = append(box.Settings, queueSetting)
+	}
 	if apart := c.ChangeLands(true); c.Intent.Repository != "" && apart != way {
 		box.Says = append(box.Says, intentLandingWords[apart])
 		box.Settings = append(box.Settings, "intent.repository")
@@ -433,6 +390,9 @@ func (r pictureReading) handoffs() []PictureHandoff {
 		// Whether it is in use cannot be told from a setting nobody could read.
 		if r.unread.Setting(settings...) || !entry.InUse(r.config) {
 			continue
+		}
+		if r.config.ChangeLands(false) != config.MergeQueueLands {
+			settings = slices.DeleteFunc(slices.Clone(settings), func(key string) bool { return key == queueSetting })
 		}
 		for _, named := range namedBy(entry) {
 			for _, from := range r.givers(entry, named) {
