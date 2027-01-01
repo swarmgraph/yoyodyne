@@ -259,9 +259,14 @@ func checksRun(c config.Config) []string {
 		return fmt.Sprintf("%d checks, which have no names apart from their commands", n)
 	}
 	ci := c.Execution.CIChecks
-	onGitHub := ci.Enabled && len(ci.Required) > 0 && c.OpensPullRequests(false)
 	said := []string{"It runs " + counted(len(c.Checks)) + "."}
-	if onGitHub {
+	if ci.WaitsOnForge() {
+		said = []string{"On this machine it runs " + counted(len(ci.Local)) + "."}
+	}
+	if more := len(c.PathChecks); more > 0 {
+		said = append(said, fmt.Sprintf("It runs up to %d more, each only where a change touches certain files.", more))
+	}
+	if ci.WaitsOnForge() {
 		var names []string
 		unnamed := 0
 		for _, name := range ci.Required {
@@ -274,10 +279,10 @@ func checksRun(c config.Config) []string {
 		if unnamed > 0 {
 			names = append(names, fmt.Sprintf("%d known only by a command", unnamed))
 		}
-		said = []string{"On this machine it runs " + counted(len(ci.Local)) + ".", "Then it waits for these checks on GitHub: " + saidTogether(names) + "."}
-	}
-	if more := len(c.PathChecks); more > 0 {
-		said = append(said, fmt.Sprintf("It runs up to %d more, each only where a change touches certain files.", more))
+		said = append(said, "Then it waits for these checks on GitHub: "+saidTogether(names)+".")
+		if !c.OpensPullRequests(false) {
+			said = append(said, "It opens a draft pull request only so that GitHub runs them.")
+		}
 	}
 	return said
 }

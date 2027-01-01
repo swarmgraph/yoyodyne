@@ -256,17 +256,21 @@ func TestTheStepsNameChecksAndNeverACommand(t *testing.T) {
 	base := strings.Replace(shipped, "checks: [make test]", "checks: [make secret-one, make secret-two]", 1)
 	const paths = "path_checks:\n  - {command: make secret-three, paths: scripts/some.paths}\n"
 	const onGitHub = "execution:\n  ci_checks: {enabled: true, local: [make secret-one], required: [unit tests, make secret-two]}\n"
+	const all = "It runs 2 checks, which have no names apart from their commands."
+	const there = "Then it waits for these checks on GitHub: unit tests and 1 known only by a command."
+	const draft = "It opens a draft pull request only so that GitHub runs them."
+	here := []string{"On this machine it runs 1 check, which has no name apart from its command."}
 	for name, test := range map[string]struct {
-		settings string
-		want     []string
+		settings  string
+		want, not []string
 	}{
-		"on this machine": {harnessLands + paths, []string{"It runs 2 checks, which have no names apart from their commands.", "It runs up to 1 more, each only where a change touches certain files."}},
-		"on GitHub": {harnessLands + onGitHub, []string{"On this machine it runs 1 check, which has no name apart from its command.",
-			"Then it waits for these checks on GitHub: unit tests and 1 known only by a command."}},
-		"on GitHub, where no pull request is opened": {noRequest + onGitHub, []string{"It runs 2 checks, which have no names apart from their commands."}},
+		"on this machine":                  {harnessLands + paths, []string{all, "It runs up to 1 more, each only where a change touches certain files."}, []string{"GitHub"}},
+		"on GitHub":                        {harnessLands + onGitHub + paths, append(here, "It runs up to 1 more, each only where a change touches certain files. "+there), []string{all, draft}},
+		"on GitHub, where a person merges": {personMerges + onGitHub, append(here, there), []string{all, draft}},
+		"on GitHub, where an approved change gets no pull request": {noRequest + onGitHub, append(here, there, draft, noPullRequests), []string{all}},
 	} {
 		_, surfaces := stepsOf(t, base+test.settings, nil)
-		wantSteps(t, name, surfaces, test.want, []string{"make secret", "some.paths"})
+		wantSteps(t, name, surfaces, test.want, append(test.not, "make secret", "some.paths"))
 	}
 }
 
