@@ -12,22 +12,22 @@ covers:
     - internal/repositoryread
     - internal/slack
     - internal/sweep
-checked_at: 13b98f72a38323409382a192b6c04e29b7c0b132
+checked_at: 5f056351f225388efad12f8312b4e0a53c72fb01
 built: built
 parent: configuration
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T00:30:00Z
-    reason: Moved from docs/configuration/agents.md into the guides folder (configuration move, first half of the agents guide, yoyodyne-fxc0.1). The text is moved, with an opening paragraph added, links corrected for the new folder, and three uses of a retired word reworded in plain words.
+    at: 2027-01-01T19:54:12.147514Z
+    reason: The guide said the shipped passages this repository's copies leave out are ones rewritten into plain words ahead of the template, which is not the reason the test gives for any entry. It now sends the reader to the reason recorded beside each entry and gives the two kinds of reason there are. Nothing else in the section changes. Found by the reviewer of the change to this project's own role instructions (yoyodyne-ifd.428.256).
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T03:01:44.366491Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5551, for document-5551.1 under the automatic approval policy
+    at: 2027-01-01T19:54:12.147514Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 545, for document-545.1 under the automatic approval policy
 ---
 # Configuring the agents, operators, personas, and reporting
 
@@ -669,8 +669,10 @@ contract refuses a persona change that lands in the template alone without
 saying so; and a test holds every passage of the shipped personas to being in
 this repository's copies, which may say more than the template but never less.
 A template passage this repository's copies deliberately do not carry is
-declared in that test with the reason, which is where saying so is recorded;
-today those are the passages the live copies were rewritten into plain words
-ahead of the template, and a declaration that stops matching anything fails the
-test so it is removed once the template catches up. A role contract is compiled
-into the harness, so it reaches the roles with the build they run.
+declared in that test, `internal/config/livepersona_repository_test.go`, with
+its own reason beside it. That list is where to look for why a copy differs: a
+passage may be there because this repository's copy also names a document of its
+own that a new project does not have, or because changing the copy is a work item
+of its own that has not landed yet. A declaration that stops matching a missing
+passage fails the test, so it is removed once the two agree. A role contract is
+compiled into the harness, so it reaches the roles with the build they run.
