@@ -11,31 +11,34 @@ covers:
     - internal/machinedash/assets/machinedash.css
     - internal/machinedash/assets/machinedash.js
     - internal/machinedash/assets/page.html
-checked_at: f75acda40512e70549661037480f51518a122eb4
+checked_at: 5bcf6a77f49f0145d707cf558ad3252bb2237398
 built: built
 parent: dashboard-styles
 passages:
     - id: p0.1
       at: rules-that-must-hold/1
       words: A change that adds a state, or an
-      changed: 0
+      changed: 1
     - id: p0.2
       at: rules-that-must-hold/2
       words: The rules on how a state, an edge
       changed: 0
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-29T17:32:15.418524Z
-    reason: 'yoyodyne-5496l: a new copy after the reviewer refused the last one. The refused copy was taken before the verification panel work (yoyodyne-4pjvh) corrected these lists. Every row here is the one Dashboard styles holds on main at 7973680351db: amber says could not tell and a possible conflict in place of not settled, red gains failed and a description found out of date, green gains passed, and the part for example data is gone because the pages no longer have it. The opening now says that both copies are kept in step until Dashboard styles is cut to point here, which is the next revision after this lands.'
+    at: 2027-01-01T23:03:29.287221Z
+    reason: 'yoyodyne-7i1g6: second half of the split that report-f8bad7ba7c62cca5ca3bc047664e85a0 asked for. The 17 rows and three traps that only the pages for reading documents use are on main in dashboard-document-page-parts, so their copies come out of this list, which links down to it. Rule 1 says where the row of such a part goes, as the rule of the new list already does. The opening no longer says Dashboard styles holds a copy, because that document already points here. Every other row is as on main 5bcf6a77f. The box panel piece (yoyodyne-7i1g6.2) changes the row for the picture of who hands work to whom and adds one after it; two unchanged rows stand between that and the rows removed here. No test was run.'
+    outcomes:
+        - passage: p0.1
+          outcome: wording-only
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-29T17:32:15.418524Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 130, for document-130.1 under the automatic approval policy
+    at: 2027-01-01T23:03:29.287221Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 598, for document-598.1 under the automatic approval policy
 ---
 # Dashboard state words, card edges and parts
 
@@ -43,9 +46,11 @@ Part of: overview > dashboard > dashboard-styles
 
 ## What the part does
 
-This lists what the dashboard's pages are built from: the words that show a state and the colour of each, what the left edge of a card means, and every part a page uses with its style names. A new or changed page element uses the part here that already does its job.
+This lists what the dashboard's pages are built from: the words that show a state and the colour of each, what the left edge of a card means, and the parts the pages use with their style names. A new or changed page element uses the part here that already does its job.
 
-[Dashboard styles](dashboard-styles.md) above it holds the rules, and the named colours, type sizes and gaps. The lists have a document of their own because page changes add to them, and Dashboard styles was nearly at its size limit. They were taken from it on December 29, 2026. While Dashboard styles still holds a copy of a list, a change that adds a row adds it to both.
+[Dashboard styles](dashboard-styles.md) above it holds the rules, and the named colours, type sizes and gaps. The lists have a document of their own because page changes add to them, and Dashboard styles was nearly at its size limit. They were taken from it on December 29, 2026.
+
+The parts that only the pages for reading documents use are in a list under this one, [Dashboard parts for reading a document](dashboard-document-page-parts.md). They were moved there on January 1, 2027, when this list was nearly at its own size limit.
 
 A run or a review of a page file in `internal/dashboard/assets` or `internal/machinedash/assets` is handed this document, Dashboard styles, and [the dashboard part](dashboard.md) with its rules on access.
 
@@ -112,33 +117,19 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Picture of who hands work to whom, whose arrows are pressed; a checked box has a tick. Nothing is pressed in the pictures of a run's steps and of the states, which is a file | `workflow-picture`, `workflow-still` |
 | Bar that stays at the top while a path is followed, with the arrow chosen in words. Its buttons are off where there is nowhere to go. No other part stays in sight | `workflow-follow`, `workflow-steps`, `workflow-choices` |
 | Arrows as buttons under each box's name, and the outline in plain lines; a folding list hides rows | `workflow-list`, `workflow-outline` |
-| Document tree: the document being read is bold on a tint | `reader-tree-list`, `tree-entry`, `tree-caret` |
-| Document kept in the tree by the filter for one below it, or because it is being read: its name in quieter text, and the one being read says in a grey state word that it does not match | `tree-quiet` |
-| Count in few words, such as `2 under it, 5 unsettled in all`, in both document trees; its whole sentence shows under the pointer or the keyboard. No other count has a sentence behind it | `tree-counts`, `tree-heard` |
-| One-line note in the document tree, for a problem or an open edit: a button that opens to its sentence. A folding list has a count and rows, and this has neither | `fold` with `tree-short`, `tree-problem`, `tree-open`, `tree-whole` |
-| Edge you drag, or move by arrow keys | `sidebar-width` |
-| Title of a document, once, with its kind | `document-heading` (an id), `document-kind` |
-| Labels under a document's title: state words on a line of their own, always seen. The title holds only its name and kind, and the lines about a document can be folded. The one for the operator to approve opens where he does it, so it is underlined. After how much is built stand, in plain words, how many agreed passages have each word, and the state word May be out of date | `document-labels`, `item-open` |
-| Epics of a document, one line each under its labels: the title as a link, its state word and its count of pieces landed, the same for one nobody has named. An epic's card holds far more than a document's page has room for, and a label has no link and no count | `document-epics` |
-| How much of a document is built, in one short word by its name in the tree beside the text: a state word with its whole phrase under the pointer or the keyboard. A count has no colour, and the whole phrase leaves too little room for the name | `state-word` with `tree-mark`, `tree-heard` |
-| Lines about a document: one line that says how much is unsettled, how it stands against the code unless it is only planned, and how many passages have a thread, and opens to the rest. A folding list's heading names one list, and this sums up several lines | `reading-about`, `fold` with `about-switch`, `about-lines`, `reading-threads` |
-| Passage, its marks and its menu | `passage`, `passage-mark`, `passage-thread-mark`, `passage-actions`, `passage-menu`, `passage-menu-about` |
-| How much of an agreed passage is built, beside Agreed on a document partly built. What it rests on shows under it, under the pointer or the keyboard. A state word has one edge for every state, and these are told apart by theirs: solid for Built, dashed for Partly built, dotted for Planned, and only a line beneath for Not known yet | `passage-word` and its `passage-word-` name, `tree-heard` |
-| Small button by highlighted words, which opens that menu and says where the words are too many to send. It lies over the text and takes no room in it, which a passage's own button does | `highlight-actions` |
-| Mark of an edit kept and not submitted; the conversation's marker opens a thread, and this one opens the edit | `passage-edit-mark` |
-| What came of an edit, said beside the sidebar's button; the notices at the text's foot are hidden behind the sidebar on a phone | `side-edits`, `side-edit` |
-| Side panel entry: when, what, then detail | `record-area`, `view-entries`, `view-entry` |
-| Conversation: yours right and tinted, theirs left | `thread-area`, `thread-messages`, `thread-step`, `thread-spinner` |
+
+The document tree, the labels under a document's title, the marks beside a passage and the conversation are in [the list of parts for reading a document](dashboard-document-page-parts.md#the-parts).
 
 ## Rules that must hold
 
-1. A change that adds a state, or an element no present part fits, adds its row to the lists here, in that same change. For a new part, the row says why no present one would do. A change that removes a state or a part takes its row out.
+1. A change that adds a state, or an element no present part fits, adds its row to the lists here, in that same change. For a new part, the row says why no present one would do. A change that removes a state or a part takes its row out. The row of a part that only the pages for reading documents use is in [the list under this one](dashboard-document-page-parts.md#rules-that-must-hold) instead.
 
 The rules on how a state, an edge or a part looks and behaves are [in Dashboard styles](dashboard-styles.md#rules-that-must-hold), and are not repeated here.
 
 ## What it connects to
 
 - [Dashboard styles](dashboard-styles.md) holds the rules, the colours, the sizes and gaps, and the list of [rules not built yet](dashboard-styles.md#rules-not-built-yet).
+- [Dashboard parts for reading a document](dashboard-document-page-parts.md), under this one, lists the parts only the page of one document and the Design Documents page use: the tree, the labels, the passages and the conversation beside the text.
 - [The dashboard part](dashboard.md) holds the rules on access, tokens and acts.
 - [The design for messages sent from a document page](../designs/messages-sent-from-a-document-page.md) sets the steps of a message, whose colours are in the list of state words.
 
@@ -148,11 +139,9 @@ The styles are in `internal/dashboard/assets/dashboard.css`. The words for store
 
 ## How to test it
 
-`make test` checks in `page-words.test.js` that every value in the table of words has one of the five colours, and that every label on a document and every word beside a passage has one. `make dashboard-browser` checks the one shape of a state word and the edge of each card in `state-words.spec.js`, the labels on a document in `document-labels.spec.js`, its epics in `document-epics.spec.js`, and the words beside its passages in `document-words.spec.js`. No test compares the lists here with the pages, so a reviewer checks that a new state or part has its row.
+`make test` checks in `page-words.test.js` that every value in the table of words has one of the five colours, and that every label on a document and every word beside a passage has one. `make dashboard-browser` checks the one shape of a state word and the edge of each card in `state-words.spec.js`. The browser tests for the document pages are named in [the list under this one](dashboard-document-page-parts.md#how-to-test-it). No test compares the lists here with the pages, so a reviewer checks that a new state or part has its row.
 
 ## Known traps
 
-- The marker beside a passage, which says Thread and how many messages it holds, is not a state. It is a button that opens the thread, and its double box tells it from Agreed without colour. Its other lines, such as No reply yet, Answer on its way and Words not sent, are plain words in the same box, with no colour of their own.
-- The mark of an edit, which says Your edit and then not submitted, sending or not known if sent, is a button in the same double box and also has no colour of its own. It stands under the marker, by the count of the marker's lines (`data-marker-lines`), so a line added to the marker needs its height in the style file for both.
-- The marker stands in a margin at the right of the text where the text's column is at least 38rem wide, and under its passage where it is narrower. The column's width decides this, not the window's, because the two sidebars take room from the text.
 - A row in the list of parts names the styles a page uses, not every style in the file. A style name missing from it may be a detail of a part that is listed.
+- `dashboard.css` holds the styles of every page, so a change to that file alone is handed this list and not the one for reading documents. Look there before adding a part to a document page.
