@@ -15,6 +15,8 @@ import (
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // Admission carries the marker to the tracker, so the item is never selectable
@@ -44,6 +46,7 @@ func TestAdmissionCarriesTheExecutorToTheTracker(t *testing.T) {
 	if len(tracker.created) != 1 || tracker.created[0].Executor != domain.ConversationWith(domain.RoleArchitect) {
 		t.Fatalf("created = %#v, want the executor carried to the tracker", tracker.created)
 	}
+	crossing.Crossed(t, handoffs.WorkCarriedByRole, actionGives(t, reply, domain.RoleProductManager), itemGoesTo(tracker.created[0].Executor), domain.RoleArchitect)
 }
 
 // The queue is older than the marker, so an item already in it can be marked.

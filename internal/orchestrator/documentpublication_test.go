@@ -24,6 +24,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/terms"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 func publicationConversation(t *testing.T, pipeline Pipeline, provider chat.Backend) (chat.Options, *runstate.ConversationStore) {
@@ -74,6 +76,7 @@ func TestAutomaticDocumentFromConversationLandsThroughIndependentReview(t *testi
 	if len(provider.RequestsForRole(domain.RoleDeveloper)) != 0 || len(provider.RequestsForRole(domain.RoleReviewer)) != 1 {
 		t.Fatal("publication did not use exactly an independent review")
 	}
+	crossing.Crossed(t, handoffs.DocumentToJudge, handoffs.By(handoffs.Role(state.Document.Owner)), asked(provider.RequestsForRole(domain.RoleReviewer)[0]), domain.RoleArchitect)
 	content := publicationGit(t, repository, "show", "main:docs/designs/recovery-design.md")
 	if content != strings.TrimSpace(state.Document.Candidate.Content) {
 		t.Fatalf("published different bytes: %s", content)
@@ -660,6 +663,9 @@ func TestDocumentReviewAndCheckFailuresReturnToOwnerAndRevisionUsesFreshRun(t *t
 			if len(records) != 1 || readmodel.StoppageMover(records[0], nil, false) != readmodel.MoverArchitect {
 				t.Fatal("stop not owned by architect")
 			}
+			if cause == "review" {
+				crossing.Crossed(t, handoffs.DocumentToRevise, handoffs.By(asked(provider.RequestsForRole(domain.RoleReviewer)[0])), stoppedWith(t, runs, records[0].RunID), records[0].Document.Owner)
+			}
 			if _, err := session.Send(context.Background(), "Revise it."); err != nil {
 				t.Fatal(err)
 			}
@@ -741,6 +747,7 @@ func TestDocumentTargetConflictReturnsPathsToOwnerAndFreshRevisionLands(t *testi
 	if len(records) != 1 || records[0].ReplayConflict == nil || readmodel.StoppageMover(records[0], nil, false) != readmodel.MoverArchitect {
 		t.Fatal("conflict not returned to owner")
 	}
+	crossing.Crossed(t, handoffs.DocumentConflict, landingGives, stoppedWith(t, runs, records[0].RunID), records[0].Document.Owner)
 	if _, err := session.Send(context.Background(), "Reconcile the document."); err != nil {
 		t.Fatal(err)
 	}

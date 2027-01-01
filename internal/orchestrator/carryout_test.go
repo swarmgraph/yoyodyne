@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/directive"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // carryOutOver wires a carry-out onto the same durable state a re-run acts on,
@@ -1156,6 +1159,10 @@ func TestARecordedRepairIsCarriedOutOnTheReasoningSheRecorded(t *testing.T) {
 	if outcome.RunID != docketedRunID {
 		t.Fatalf("outcome = %#v, want the continued run", outcome)
 	}
+	if run := harness.reload(t); run.Phase != runstate.PhaseDeveloping {
+		t.Fatalf("phase = %q, want the run back at its developer", run.Phase)
+	}
+	crossing.Crossed(t, handoffs.RepairDecided, decisionGives(task.Decision), handoffs.Role(domain.RoleDeveloper))
 	if !strings.Contains(carried.Reason, rerunReasoning) {
 		t.Fatalf("reason = %q, want the reasoning read from the record she wrote", carried.Reason)
 	}

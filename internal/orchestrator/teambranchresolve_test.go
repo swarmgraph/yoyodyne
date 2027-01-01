@@ -19,6 +19,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // conflictFixture is an update waiting on a conflict in app.txt, with the item
@@ -59,6 +61,12 @@ func TestADecidedRunResolvesAConflictAndTheMergeLandsThroughTheChecksAndTheRevie
 
 	f, landing, tip := conflictFixture(t)
 	f.developer = writeIn("", "app.txt", "one\nstaging and team two\nthree\n")
+	resolve := f.developer
+	var took handoffs.Party
+	f.developer = func(request backend.RunRequest) error {
+		took = asked(request)
+		return resolve(request)
+	}
 	checksBefore := f.checks.calls()
 
 	if _, err := f.decide(); err != nil {
@@ -68,6 +76,7 @@ func TestADecidedRunResolvesAConflictAndTheMergeLandsThroughTheChecksAndTheRevie
 	if outcome.Landed == "" || f.local("staging") != outcome.Landed {
 		t.Fatalf("Update() = %#v, want the run's merge landed on staging", outcome)
 	}
+	crossing.Crossed(t, handoffs.TeamConflictDecided, handoffs.Giver{Act: handoffs.TeamConflict}, took)
 	if parents := gitLine(t, f.repository, "rev-list", "--parents", "-n", "1", outcome.Landed); parents != outcome.Landed+" "+landing+" "+tip {
 		t.Fatalf("landed parents = %q, want the target it was built on first and the team's tip second", parents)
 	}

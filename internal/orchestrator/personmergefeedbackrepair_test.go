@@ -11,8 +11,11 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // These drive the development manager's repair, from feedback, of an item whose
@@ -88,6 +91,7 @@ func TestACommentOnAPullRequestAPersonIsToMergeReachesTheListNamingTheDecision(t
 	if len(f.reports.reported) != 1 {
 		t.Fatalf("reports = %#v, want one", f.reports.reported)
 	}
+	crossing.Crossed(t, handoffs.CommentMade, landingGives, reportedTo(f.reports.reported[0].For))
 	message := f.reports.reported[0].Message
 	for _, want := range []string{"repair-from-feedback", "comment-41", "pull_request 1", "updates this same pull request"} {
 		if !strings.Contains(message, want) {
@@ -122,6 +126,8 @@ func TestRepairFromFeedbackOnAPullRequestAPersonIsToMergeUpdatesThatPullRequest(
 	if err != nil || len(carried) != 1 || !carried[0].Started || carried[0].Failure != "" {
 		t.Fatalf("CarryOut() = %#v, %v; want one new run started", carried, err)
 	}
+	// The run that started begins with its developer.
+	crossing.Crossed(t, handoffs.FeedbackRepairDecided, decisionGives("repair-from-feedback"), handoffs.Role(domain.RoleDeveloper))
 	// Both notes say the change is only on the pull request, name no landing
 	// commit, and say where the repair starts.
 	branch := f.run.PullRequest.Branch

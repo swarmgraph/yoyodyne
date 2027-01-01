@@ -16,6 +16,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // reviewZone is the operator's zone the tests read 09:00 in.
@@ -296,6 +298,7 @@ func TestTheReviewWakesTheArchitectFirstAndHandsHerAccountOn(t *testing.T) {
 	if len(fired.Fired) != 1 || fired.Fired[0].Task != "architect-sweep" || fired.Fired[0].Summoned != goalReviewSummons {
 		t.Fatalf("fired at 09:05 = %+v, want the architect's task summoned for the review and nothing else", fired.Fired)
 	}
+	gave := handoffs.By(handoffs.Role(fired.Fired[0].Role))
 	message := r.role.messages[len(r.role.messages)-1]
 	for _, want := range []string{"the architect's part", "do not stop at nothing waiting in your own inbox", "Goals to go through (2)", `"goals":[`, "look over the designs"} {
 		if !strings.Contains(message, want) {
@@ -311,6 +314,7 @@ func TestTheReviewWakesTheArchitectFirstAndHandsHerAccountOn(t *testing.T) {
 	if len(fired.Fired) != 1 || fired.Fired[0].Task != "lead-pm" || fired.Fired[0].Summoned != goalReviewSummons {
 		t.Fatalf("fired at 09:10 = %+v, want the Lead Product Manager's pass for the review", fired.Fired)
 	}
+	crossing.Crossed(t, handoffs.GoalsReviewed, gave, handoffs.Role(fired.Fired[0].Role))
 	message = r.role.messages[len(r.role.messages)-1]
 	for _, want := range []string{
 		"# Daily review of unmet goals",

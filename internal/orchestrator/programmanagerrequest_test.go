@@ -9,6 +9,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // onRequestOnly is an instance whose triggers name no schedule and no events:
@@ -122,6 +124,7 @@ func TestARequestedPassIsTakenRecordedWithWhoAskedAndClosed(t *testing.T) {
 	if len(recorded) != 1 || recorded[0].Request != asked.ID || recorded[0].AskedBy != runstate.PassAskerOperator || recorded[0].Model != "gpt-6-astra" {
 		t.Fatalf("recorded = %+v, want the pass naming the request and who asked", recorded)
 	}
+	crossing.Crossed(t, handoffs.OperatorAsksForPass, handoffs.By(handoffs.Operator), handoffs.Role(recorded[0].Role))
 	closed := requestNamed(t, requests, asked.ID)
 	if closed.Open() || closed.Outcome != runstate.PassRequestCompleted || closed.Pass != instanceName+"#1" {
 		t.Fatalf("request = %+v, want it closed completed by the pass that answered it", closed)
@@ -159,6 +162,7 @@ func TestALeadProductManagersRequestThatFailsIsClosedFailed(t *testing.T) {
 	if len(recorded) != 1 || recorded[0].AskedBy != runstate.PassAskerProductManager {
 		t.Fatalf("recorded = %+v, want the pass recorded as the Lead Product Manager's", recorded)
 	}
+	crossing.Crossed(t, handoffs.PassRequested, handoffs.Giver{Act: handoffs.PassRequest}, handoffs.Role(recorded[0].Role))
 	closed := requestNamed(t, requests, asked.ID)
 	if closed.Open() || closed.Outcome != runstate.PassRequestFailed || closed.Problem == "" {
 		t.Fatalf("request = %+v, want it closed failed with what went wrong", closed)

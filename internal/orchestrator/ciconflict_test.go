@@ -12,6 +12,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // conflictForge is a forge that also says whether a pull request conflicts with
@@ -254,6 +256,7 @@ func TestAConflictInTheWaitGoesToTheDeveloperThreeTimesAndThenStops(t *testing.T
 	if f.developed != 2 || !strings.Contains(last, "waiting for its required checks on GitHub") || !strings.Contains(last, "feature.txt") || !strings.Contains(last, "The development manager's decision") || strings.Contains(last, "was approved") {
 		t.Fatalf("developed %d times, last prompt:\n%s", f.developed, last)
 	}
+	crossing.Crossed(t, handoffs.LandingConflict, landingGives, handoffs.Role(domain.RoleDeveloper))
 	// No review approved this change, so it goes on in the session that wrote it,
 	// which is recorded as having resolved the conflict too.
 	if session := f.lastDeveloperSession(); session != "developer-session" {

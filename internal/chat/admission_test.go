@@ -11,6 +11,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // unapprovedGoals is a repository whose goals document nobody has approved, and
@@ -75,6 +77,7 @@ func TestWorkServingAnApprovedGoalIsAdmittedWithoutAskingTheOperator(t *testing.
 	if len(tracker.created) != 2 {
 		t.Fatalf("created = %#v", tracker.created)
 	}
+	crossing.Crossed(t, handoffs.ProposedWork, blockGives(proposalFence), itemGoesTo(tracker.created[0].Executor))
 
 	// The item says what put it in the queue. An item admitted without a prompt
 	// that recorded an approval nobody gave would be the one claim this whole
@@ -197,6 +200,7 @@ func TestWorkThatDoesNotTraceToAnApprovedGoalStillStopsAndAsks(t *testing.T) {
 			if !strings.Contains(reply.Proposals[0].Asking, testCase.want) {
 				t.Fatalf("asking = %q, want it to state %q", reply.Proposals[0].Asking, testCase.want)
 			}
+			crossing.Crossed(t, handoffs.WorkToApprove, blockGives(proposalFence), handoffs.Of(putTo(t, session, reply.Proposals[0].ID)))
 			if !strings.Contains(reply.Proposals[0].Render(), "asking you because") {
 				t.Fatalf("the operator is not told why they are deciding: %q", reply.Proposals[0].Render())
 			}

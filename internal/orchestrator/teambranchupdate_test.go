@@ -22,6 +22,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/review"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // waitingRuns is a run store that also lists the runs waiting for the team's
@@ -219,6 +221,7 @@ func TestTheTargetIsBroughtUpToDateWithAMergeThatIsCheckedAndReviewedAndLandedOn
 	if f.reviewer.calls() != 1 || f.reviewer.last().Scope != review.ScopeBranch || f.reviewer.last().WorkItemID != "" {
 		t.Fatalf("reviewer asked %d time(s) at %q, want once at branch scope with no item", f.reviewer.calls(), f.reviewer.last().Scope)
 	}
+	crossing.Crossed(t, handoffs.TeamBranchToJudge, landingGives, handoffs.Role(domain.RoleReviewer))
 	if !strings.Contains(f.reviewer.last().Context, "brings the team's merged work from `main` into `staging`") || len(f.reviewer.last().Checks) != 2 {
 		t.Fatalf("the reviewer was told %q with %d check result(s)", f.reviewer.last().Context, len(f.reviewer.last().Checks))
 	}
@@ -279,6 +282,7 @@ func TestAConflictWaitsIsReportedOnceAndIsBuiltAgainWhenABranchMoves(t *testing.
 		!strings.Contains(told[0].Message, "app.txt") || !strings.Contains(told[0].Message, "Reword the greeting (yoyodyne-staging-item)") || strings.Contains(told[0].Message, "yoyodyne-other") {
 		t.Fatalf("reports to the development manager = %#v, want one naming the path and the item by its title with its identifier after it", told)
 	}
+	crossing.Crossed(t, handoffs.TeamBranchRefused, landingGives, reportedTo(told[0].For))
 
 	// Work keeps landing on the target meanwhile. The merge is built again on
 	// it, meets the same conflict, and the development manager is not told twice.

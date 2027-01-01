@@ -22,7 +22,7 @@ func crossedItem(rounds int, overrides ...runstate.TriageOverride) *recordedDeci
 	}
 }
 
-func crossing(budget string, ceiling int, by string) runstate.TriageOverride {
+func capOverride(budget string, ceiling int, by string) runstate.TriageOverride {
 	return runstate.TriageOverride{
 		Budget:    budget,
 		Cap:       ceiling,
@@ -41,7 +41,7 @@ func crossing(budget string, ceiling int, by string) runstate.TriageOverride {
 func TestADocketEntryReportsTheCrossedCeilingAndWhoCrossedIt(t *testing.T) {
 	t.Parallel()
 
-	recorded := crossedItem(5, crossing(runstate.TriageReviewRoundBudget, 8, "mason"))
+	recorded := crossedItem(5, capOverride(runstate.TriageReviewRoundBudget, 8, "mason"))
 	built, err := docketerDeciding([]runstate.State{stoppedState()}, newStoreDocket(t), recorded, recorded).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -130,8 +130,8 @@ func TestARerunReasonNamesTheCrossedCapsAndStaysInsideTheSelectionBound(t *testi
 	counters := runstate.TriageCounters{
 		Reruns: 1,
 		Overrides: []runstate.TriageOverride{
-			crossing(runstate.TriageRerunBudget, 2, strings.Repeat("m", runstate.MaxTriageOverrideByBytes)),
-			crossing(runstate.TriageReviewRoundBudget, 8, strings.Repeat("b", runstate.MaxTriageOverrideByBytes)),
+			capOverride(runstate.TriageRerunBudget, 2, strings.Repeat("m", runstate.MaxTriageOverrideByBytes)),
+			capOverride(runstate.TriageReviewRoundBudget, 8, strings.Repeat("b", runstate.MaxTriageOverrideByBytes)),
 		},
 	}
 	entry := triage.Entry{WorkItemID: docketedItem, RunID: docketedRunID}

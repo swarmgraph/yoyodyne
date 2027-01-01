@@ -578,6 +578,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/slack='^(TestEverySlackPostFlagsRetiredWordsEvenWithoutATracker)$$' \
 	./internal/toolcatalog='^(TestTheGuidesToolsExamplesLoad|TestTheToolsSectionUsesOrdinaryWords)$$' \
 	./internal/watchdog='^(TestTheStallAndStaleDerivationsReachNoProviderCall|TestTheLivenessSweepRecognisesAProviderInvocation)$$' \
+	./internal/workflow/handoffs='^(TestEveryCallThatDeliversWorkIsNamed|TestEveryEntryIsCrossed)$$' \
 	./scripts/director='^(TestDirector)$$'
 
 doccheck: cachecheck

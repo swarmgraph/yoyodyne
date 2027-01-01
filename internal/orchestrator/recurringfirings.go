@@ -499,7 +499,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 			// so it holds her conversation rather than the Lead Product
 			// Manager's.
 			first, role := name, task.Role
-			if architect, architectTask, found := t.architectTask(); found {
+			if architect, architectTask, found := t.goalReviewFirstTask(); found {
 				first, role = architect, architectTask.Role
 			}
 			due := step.due
@@ -515,7 +515,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 		case step.idle:
 			// The review for a stretch of idleness starts as the day's does.
 			first, role := name, task.Role
-			if architect, architectTask, found := t.architectTask(); found {
+			if architect, architectTask, found := t.goalReviewFirstTask(); found {
 				first, role = architect, architectTask.Role
 			}
 			due, since := step.due, step.idleSince

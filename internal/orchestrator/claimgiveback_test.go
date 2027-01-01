@@ -9,8 +9,11 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // spentOnRunID is the fresh run a re-run claim was spent on in these tests.
@@ -135,6 +138,8 @@ func TestASpentClaimIsDocketedAndGivenBackOnTheDevelopmentManagersDecision(t *te
 	if len(harness.started) != 2 {
 		t.Fatalf("starts = %d, want the run the claim was spent on and the one after the give-back", len(harness.started))
 	}
+	// A run that starts afresh begins with its developer.
+	crossing.Crossed(t, handoffs.ClaimGivenBack, decisionGives(carried[0].Decision), handoffs.Role(domain.RoleDeveloper))
 	reclaimed, _, err := harness.reruns.Find(key)
 	if err != nil || !reclaimed.Spent() || len(reclaimed.EarlierGivenBack) != 1 {
 		t.Fatalf("claim = %#v, %v, want it taken again with the give-back kept", reclaimed, err)

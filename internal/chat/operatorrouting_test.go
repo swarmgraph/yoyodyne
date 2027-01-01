@@ -11,6 +11,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // The operator is named only for a reason on his closed list
@@ -121,6 +123,16 @@ func TestAnEscalationUpTheLadderOrForAClosedListReasonGoesThrough(t *testing.T) 
 			}
 			if decision.EscalatesToOperator() != (testCase.to == "") {
 				t.Fatalf("EscalatesToOperator() = %v for %#v", decision.EscalatesToOperator(), decision)
+			}
+			gave := actionGives(t, reply, domain.RoleDevelopmentManager)
+			switch {
+			case decision.EscalatesToOperator():
+				answer := ownership.Resolve(ownership.KindOperatorAction, ownership.Record{FromEscalation: true, Reason: decision.OperatorReason})
+				crossing.Crossed(t, handoffs.StopNeedsPerson, gave, handoffs.Of(answer.Owner))
+			case testCase.to == domain.RoleArchitect:
+				crossing.Crossed(t, handoffs.DesignQuestioned, gave, handoffs.Role(decision.EscalatedTo))
+			default:
+				crossing.Crossed(t, handoffs.IntentQuestioned, gave, handoffs.Role(decision.EscalatedTo))
 			}
 		})
 	}

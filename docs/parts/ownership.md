@@ -66,6 +66,7 @@ Two things the part keeps beside the folder follow from the same rule. The recor
 - The conversations, where an owning role records its decision on a proposed change and where every role's escalations, handlings and questions to the operator are checked against the closed list.
 - The operator's own switches: his pause over spending, his hold on intake, and epic mode, read to tell whether a hold he placed still stands.
 - The forge, through the conversations: the repository's settings, read by `RepositorySettings` in `internal/publish/repositorysettings.go` and handed to the step check as words (`StepWorld.RepositorySettings`). The same reading is what a management role asks for with a `yoyodyne-forge` block (`internal/chat/forgesettings.go`).
+- The list of who hands work to whom (`internal/workflow/handoffs`), which names a kind of waiting entry and asks this part who takes it, rather than stating the role itself. Its tests fail on an entry that states a role where this part has a rule, and on a kind of waiting entry that no handoff names and that has no reason given for it.
 - The role contracts and shipped personas, which teach the closed list from the one text this folder holds; tests in this folder and in the configuration package fail on a contract or guide that teaches only part of it.
 - [Steps only you can take](../guides/steps-only-you-can-take.md): the guide for the operator, saying which steps are the operator's and how the operator is told of them.
 
