@@ -139,12 +139,11 @@ refused merge waits go on without asking. A review a restart ended asks before i
 begins again, and so do the checks of a merge a conflict run made and the rebuilding
 of an approved merge whose commit is gone.
 
-The [judgment of whether a piece joins](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic) asks before it is
-sent, and starts only for a naming of an epic that has not ended and whose progress
-can be read. Nothing is kept of a refusal, because the piece itself is listed as not
-judged. The [judgment of a change request](../choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request)
-asks the same way, and a refusal of it keeps nothing either: the change request starts
-no repair, and is read again by the next check of its pull request.
+The [judgment of a change request](../choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request)
+asks before it is sent, and starts only for a naming of an epic that has not ended and
+whose progress can be read. Nothing is kept of a refusal: the change request starts
+no repair, and is read again by the next check of its pull request. Whether a piece joins
+an epic is judged by no session, so it asks nothing here.
 
 A review you ask for with `yoyo review` is your own command. It always starts,
 does not ask, and nothing is kept as refused for it.
@@ -437,9 +436,9 @@ is the one shown:
   pull request still open for a person to merge.
 - **Working:** a member is running or ready, the check of the whole epic is owed, or
   a role owes a step. Each step is named with the role that owes it. A piece that has
-  not joined and is not judged yet, or is a question about scope, is one, until it joins,
-  you add it, a role decides it is out, or it is closed. So is a piece that joined and
-  whose text was changed with no reason given: the Lead Product Manager decides it.
+  not joined and no role decided is one, and the Lead Product Manager owes it, until it is
+  decided in or out, you add it, or it is closed. So is a piece that joined and
+  whose text was changed with no reason given.
 - **Out of budget:** nothing is under way and the epic's budget refuses the next
   start. A member that is ready only because the budget refuses it does not count as
   ready for Working.

@@ -60,9 +60,9 @@ func (b *bench) waits(id string) string {
 
 func (b *bench) owed() bool {
 	b.t.Helper()
-	owed, err := b.joiner().Owed(context.Background())
+	found, _, err := b.joiner().owed(context.Background())
 	b.must(err)
-	return owed
+	return len(found) > 0
 }
 
 func (b *bench) questions() []report.Report {
@@ -328,7 +328,7 @@ func TestARestartBetweenTheReservationAndTheAnswerMakesNoSecondCall(t *testing.T
 			b.says(string(epicprogress.AnswerInside))
 			stopped := b.joiner()
 			stopped.Log = cutOff{stopped.Log, at}
-			if stopped.Round(context.Background()) == nil {
+			if stopped.judgeRound(context.Background()) == nil {
 				t.Fatal("it was not stopped")
 			}
 			sent := len(b.requests)
@@ -363,7 +363,7 @@ func TestAStopBeforeTheQuestionIsFiledFilesTheSameOneNextRound(t *testing.T) {
 	b.says(string(epicprogress.AnswerCannotTell))
 	stopped := b.joiner()
 	stopped.Evidence.Reports = failingAppend{stopped.Evidence.Reports}
-	if stopped.Round(context.Background()) == nil || len(b.questions()) != 0 {
+	if stopped.judgeRound(context.Background()) == nil || len(b.questions()) != 0 {
 		t.Fatal("the question was filed")
 	}
 	asked, _ := b.entry().Asked(piece)

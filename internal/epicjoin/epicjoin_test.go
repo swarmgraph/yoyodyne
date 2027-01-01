@@ -111,9 +111,10 @@ func (b *bench) joiner() Joiner {
 		}}
 }
 
+// round judges the pieces, as the round of an earlier build did.
 func (b *bench) round() {
 	b.t.Helper()
-	b.must(b.joiner().Round(context.Background()))
+	b.must(b.joiner().judgeRound(context.Background()))
 }
 
 func (b *bench) entry() epicprogress.Entry {
@@ -288,7 +289,7 @@ func TestAfterARestartACallIsLookedUpBeforeItIsMadeAgain(t *testing.T) {
 		b.split(piece, member)
 		stopped := b.joiner()
 		stopped.Log = cutOff{stopped.Log, execution.EventReviewStarted}
-		if stopped.Round(context.Background()) == nil || len(b.requests) != 0 || len(b.entry().Reservations) != 1 {
+		if stopped.judgeRound(context.Background()) == nil || len(b.requests) != 0 || len(b.entry().Reservations) != 1 {
 			t.Fatal("it was not stopped between the reservation and the call")
 		}
 		b.round()
@@ -303,7 +304,7 @@ func TestAfterARestartACallIsLookedUpBeforeItIsMadeAgain(t *testing.T) {
 		b.split(piece, member)
 		stopped := b.joiner()
 		stopped.Log = cutOff{stopped.Log, execution.EventReviewCompleted}
-		if stopped.Round(context.Background()) == nil {
+		if stopped.judgeRound(context.Background()) == nil {
 			t.Fatal("it was not stopped")
 		}
 		b.round()
@@ -319,7 +320,7 @@ func TestAfterARestartACallIsLookedUpBeforeItIsMadeAgain(t *testing.T) {
 		b.split(piece, member)
 		stopped := b.joiner()
 		stopped.Progress = forgetful{stopped.Progress}
-		if stopped.Round(context.Background()) == nil || b.starts(piece) {
+		if stopped.judgeRound(context.Background()) == nil || b.starts(piece) {
 			t.Fatal("it was not stopped before the answer was kept")
 		}
 		b.round()
@@ -346,7 +347,7 @@ func TestACallTheProviderRefusedIsMadeAgainLater(t *testing.T) {
 	b := newBench(t)
 	b.split(piece, member)
 	b.failed = &backend.RunResult{UsageLimit: &backend.UsageLimit{}, IsError: true, SessionID: "session-x"}
-	if b.joiner().Round(context.Background()) == nil {
+	if b.joiner().judgeRound(context.Background()) == nil {
 		t.Fatal("the refusal was not said")
 	}
 	b.failed = nil
@@ -391,7 +392,7 @@ func TestAPieceOfAMemberTakenOutMeanwhileDoesNotJoin(t *testing.T) {
 		b.must(err)
 		return judge(ctx, request)
 	}
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	b.wants(piece, epicprogress.AnswerOutside, false)
 }
 
@@ -405,7 +406,7 @@ func TestTwoProcessesDoNotMakeTheSameCall(t *testing.T) {
 		b.round() // another process, while this one's call is under way
 		return judge(ctx, request)
 	}
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	if len(b.requests) != 1 {
 		t.Errorf("%d calls were made", len(b.requests))
 	}
@@ -432,7 +433,7 @@ func TestASessionThatFailedIsNotAnAnswer(t *testing.T) {
 			b := newBench(t)
 			b.split(piece, member)
 			b.failed, b.err = &test.result, test.err
-			if b.joiner().Round(context.Background()) == nil {
+			if b.joiner().judgeRound(context.Background()) == nil {
 				t.Fatal("the failure was not said")
 			}
 			if asked, _ := b.entry().Asked(piece); asked.Outcome != nil || b.starts(piece) {
@@ -449,7 +450,7 @@ func TestASessionThatFailedIsNotAnAnswer(t *testing.T) {
 	failed := ended(execution.ProcessStalled)
 	b.failed = &failed
 	for range maxFailures + 3 {
-		_ = b.joiner().Round(context.Background())
+		_ = b.joiner().judgeRound(context.Background())
 		b.now = b.now.Add(RetryAfter)
 	}
 	asked, _ := b.entry().Asked(piece)
@@ -469,7 +470,7 @@ func TestARefusalIsNotCountedAsAFailure(t *testing.T) {
 	b.split(piece, member)
 	b.failed = &backend.RunResult{UsageLimit: &backend.UsageLimit{}, IsError: true, SessionID: "session-x"}
 	for range maxFailures + 3 {
-		_ = b.joiner().Round(context.Background())
+		_ = b.joiner().judgeRound(context.Background())
 		b.now = b.now.Add(RetryAfter)
 	}
 	b.failed = nil
@@ -488,14 +489,14 @@ func TestAPausePlacedDuringARoundStopsTheRestOfIt(t *testing.T) {
 		b.paused = true
 		return judge(ctx, request)
 	}
-	b.must(joiner.Round(context.Background()))
+	b.must(joiner.judgeRound(context.Background()))
 	b.wants(piece, epicprogress.AnswerInside, true)
 	if len(b.requests) != 1 || b.starts("yoyodyne-ep.1.2") {
 		t.Fatalf("%d calls were made", len(b.requests))
 	}
 	// A pause that cannot be read makes no call either.
 	b.paused, b.unread = false, errors.New("cannot be read")
-	if b.joiner().Round(context.Background()) == nil || len(b.requests) != 1 {
+	if b.joiner().judgeRound(context.Background()) == nil || len(b.requests) != 1 {
 		t.Fatalf("%d calls were made", len(b.requests))
 	}
 	b.unread = nil
@@ -529,7 +530,7 @@ func TestTheOneDecisionIsAskedBeforeACallIsSent(t *testing.T) {
 		_, err := b.operator().End(epic, "", b.now)
 		b.must(err)
 	}}
-	err := joiner.Round(context.Background())
+	err := joiner.judgeRound(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "has ended") || len(b.requests) != 0 {
 		t.Fatalf("%d calls were made: %v", len(b.requests), err)
 	}

@@ -188,8 +188,8 @@ func UpdateFromTeam(target string) Start {
 	return Start{path: TeamBranchUpdate, what: teamBranchUpdate, target: target}
 }
 
-// JudgmentOfAPiece is judging whether a piece joins one naming of an epic. Nothing
-// is kept of a refusal: the piece itself is kept, and status says it is not judged.
+// JudgmentOfAPiece is judging whether a piece joins one naming of an epic, which the
+// harness starts for no piece: a role decides it. Nothing is kept of a refusal.
 func JudgmentOfAPiece(naming epicprogress.Naming) Start {
 	return Start{path: JoiningJudgment, what: joiningJudgment, naming: naming}
 }

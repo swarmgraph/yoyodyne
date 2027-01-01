@@ -348,24 +348,28 @@ const HarnessReporter domain.AgentRole = "harness"
 const OutsideEpicBlockerRun = "epic-outside-blocker:"
 
 // ScopeQuestionRun opens the run identifier of the question about scope the
-// harness files the Lead Product Manager when a piece of a named epic was judged
-// outside it or could not be told (internal/epicjoin).
+// harness filed the Lead Product Manager when a reviewer session judged a piece of
+// a named epic outside it or could not tell. None is filed now: she decides such a
+// piece with the epic-piece action.
 const ScopeQuestionRun = "epic-join:"
 
 // ScopeOperatorQuestionRun opens the run identifier of the one question the
-// harness puts to the operator about such a piece, once her handling of its
-// question about scope named him. The harness writes it from the identifiers,
-// with her words beside it, so it is said to the operators directly, once, and
-// her handling is not said to him as a question of its own
-// (docs/designs/epic-mode-design.md, section 7, "What records the answer on
-// scope").
+// harness put to the operator about such a piece, once her handling of its
+// question about scope named him. None is filed now, and the thread of one still
+// unanswered says that she decides the piece (internal/slack/epicanswers.go).
 const ScopeOperatorQuestionRun = "epic-operator-question:"
+
+// AsksWhetherAPieceJoins reports a question the harness filed about whether one
+// piece a reviewer session judged belongs in a named epic, which the Lead Product
+// Manager decides.
+func (r Report) AsksWhetherAPieceJoins() bool {
+	return r.Role == HarnessReporter && (strings.HasPrefix(r.RunID, ScopeQuestionRun) || strings.HasPrefix(r.RunID, ScopeOperatorQuestionRun))
+}
 
 // FindingOperatorQuestionRun opens the run identifier of the one question the
 // harness puts to the operator about a finding, or a build piece of a member's
-// design, the Lead Product Manager admitted naming an open epic, where it did not
-// join (docs/designs/epic-mode-design.md, section 5, "A finding admitted while
-// epic mode is on" and "A build piece a member's design names"). Nothing waits on his
+// design, the Lead Product Manager admitted naming an open epic, where it was
+// judged inside and as many pieces had joined as may. Nothing waits on his
 // answer, so it is said in its item's thread and not to the operators directly
 // (internal/slack/epicanswers.go).
 const FindingOperatorQuestionRun = "epic-finding-question:"

@@ -99,24 +99,24 @@ does not join until you add it with `yoyo epic add`.
 
 **In or out by a role's decision.** The Lead Product Manager can also decide any such
 piece in or out, and the development manager can decide the ones she split or wrote as
-a correction. A reviewer session judges only a piece neither of them decided, and their
-decision stands over its judgment. A piece decided out after it
+a correction. A piece neither of them decided starts nothing, and deciding it is a step the
+Lead Product Manager owes; no reviewer session is asked. A piece decided out after it
 joined stops: a run of it waits with its work kept, and the epic can be delivered
 without it. A piece the Lead Product Manager decided out cannot be let in by the
 development manager, and one you took out can be put back only by you.
 
 **Findings.** When the Lead Product Manager admits work from a report and names an
 open epic it may belong to, it joins on the sentence given with it and may start. Where a
-check kept it out and a reviewer session then judges that the epic does not ask for it, it
-starts nothing and you are asked once, under "Needs your decision", with both
-answers: the `yoyo epic add` that would put it in, and the `yoyo epic remove` with
-your words that keeps it out and takes the question off every list. The epic
+check kept it out, it starts nothing until the Lead Product Manager decides it. The epic
 carries on meanwhile.
 
 At most twelve pieces join one epic without you, or twice the number of members you put
-in where that is more, counting split pieces, corrections and findings together. A piece
-turned away for that limit alone is judged once you make room by adding members. `yoyo status` shows each one that joined,
-where it came from, the reviewer's reason or the role that decided it and why, how many have joined and how many may. See
+in where that is more, counting split pieces, corrections and findings together. You make
+room by adding members. A piece that an earlier build judged inside and turned away for that limit
+alone joins by itself once there is room. Where it is a finding or a build piece you are
+asked once meanwhile, under "Needs your decision", with both answers: the `yoyo epic add`
+that puts it in now, and the `yoyo epic remove` with your words that keeps it out. `yoyo status` shows each one that joined,
+where it came from, the role that decided it and why, how many have joined and how many may. See
 [what joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic).
 
 To take an item out, or to keep out one you were asked about, give your reason:
@@ -197,7 +197,7 @@ What still holds:
 
 What waits for a scheduler:
 
-- **Judging pieces and checking the whole epic.** These happen beside the
+- **Letting in a piece that waited for room, and checking the whole epic.** These happen beside the
   scheduler's pulls of the backlog. `yoyo work` without `--watch` makes them while
   it runs and returns once there is nothing left to start, so after the last member
   lands, run `yoyo work` again and see in `yoyo status` whether the check is still

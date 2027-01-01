@@ -1670,10 +1670,7 @@ func (f *HarnessFeed) operatorActionDeliveries(cursor Cursor, filed []report.Rep
 			continue
 		}
 		advanced = advanced.With(mark)
-		// Her handling of a question about scope that names the operator is not said
-		// to him: the harness writes his one question from the identifiers instead,
-		// and says that (askedByTheHarness).
-		if predates(since, action.Since) || askedByTheHarness(action, filed) {
+		if predates(since, action.Since) {
 			deliveries = append(deliveries, Delivery{Stream: operatorActionStream, Cursor: advanced})
 			continue
 		}
@@ -1799,20 +1796,3 @@ func completion(state runstate.State) time.Time {
 }
 
 func stamp(at time.Time) string { return at.UTC().Format(time.RFC3339Nano) }
-
-// askedByTheHarness reports a finding made by the Lead Product Manager's handling
-// of a question about scope the harness filed her: where it names the operator,
-// the harness puts its own question to him, built from the identifiers with her
-// words beside it (docs/designs/epic-mode-design.md, section 7, "What records
-// the answer on scope"), so her words are not put to him as a second one.
-func askedByTheHarness(action readmodel.OperatorAction, filed []report.Report) bool {
-	if action.ReportID == "" {
-		return false
-	}
-	for _, reported := range filed {
-		if reported.ID == action.ReportID {
-			return reported.Role == report.HarnessReporter && strings.HasPrefix(reported.RunID, report.ScopeQuestionRun)
-		}
-	}
-	return false
-}
