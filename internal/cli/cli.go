@@ -82,6 +82,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return reportStaleness(ctx, args[1:], stdout, stderr)
 	case "document":
 		return runDocument(ctx, args[1:], stdout, stderr)
+	case "workflow":
+		return runWorkflow(args[1:], stdout, stderr)
 	case "conformance":
 		return runConformance(ctx, args[1:], stdout, stderr)
 	case "invariant":
@@ -981,6 +983,7 @@ Commands:
   goals             read the goals and what work serves, and witness and guard it
   stale             read what a change upstream left unanswered downstream
   document          read which documents cover which code and which are behind it, and revise one
+  workflow          draw the roles, their models, and who hands work to whom, from the configuration
   conformance       check the product against what it records about itself
   invariant         record, amend, retire, and read architectural invariants
   directive         record, resolve, and read durable user directives

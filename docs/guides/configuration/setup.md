@@ -915,7 +915,18 @@ yoyo config show --effective --origins    # both
 yoyo config show --effective --json       # machine-readable
 yoyo config drift                         # what the template improved
 yoyo config baseline                      # record one where there is none
+yoyo workflow draw                        # who hands work to whom, as an outline
+yoyo workflow draw --format svg           # the same as a picture, on standard output
 ```
+
+`workflow draw` shows each agent with its model, every handoff of work this
+configuration makes possible, and how an approved change lands. It reads the
+configuration file as it is now, which is not always what a running service has
+loaded, and the output says so. It starts no AI session and writes nothing, so
+redirect the SVG to a file to open it in a browser. A box that says "and others,
+not shown yet" is an agent with another model set for some of its work;
+`config show --effective` lists them. Accounts, tokens, channels and people are
+left out.
 
 `config show` prints the layers it applied, the revision of the configuration in
 force, the effective configuration as YAML, and, with `--origins`, one line per
