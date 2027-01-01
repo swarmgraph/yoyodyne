@@ -3565,6 +3565,45 @@ span.tree-caret {
 
 /* ---- the Workflow page ---------------------------------------------------- */
 
+/* Which boxes' arrows to draw, beside the choice of path. */
+#workflow-controls {
+  align-items: start;
+}
+
+.workflow-roles {
+  flex: 1 1 20rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workflow-roles legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: var(--size-14);
+}
+
+.workflow-roles .panel-note {
+  margin: var(--gap-4) 0;
+}
+
+#workflow-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-4) var(--gap-16);
+  margin: var(--gap-8) 0;
+  overflow-wrap: anywhere;
+}
+
+#workflow-dropped:empty {
+  display: none;
+}
+
+#workflow-widen {
+  margin: var(--gap-8) 0;
+}
+
 /* The bar that follows a path stays in sight over the picture and the list,
    which are both longer than a window. */
 .workflow-follow {
@@ -3622,6 +3661,13 @@ span.tree-caret {
 .workflow-picture .box rect {
   fill: var(--panel-inset);
   stroke: var(--rule-strong);
+}
+
+/* A checked box has a tick in its corner, where its words never reach. */
+.workflow-picture .box .tick {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
 }
 
 .workflow-picture .line path {

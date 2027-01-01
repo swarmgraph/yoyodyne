@@ -70,6 +70,16 @@ In a window at least 640 pixels wide the boxes stand in rows with the arrows bet
 
 A path with nothing on it in your configuration is not offered. The browser remembers the path you chose when you reload the page or come back to it.
 
+### Drawing only some roles' arrows
+
+Where a path still has too many arrows, **Arrows to and from** beside it has a checkbox for every box in the picture, each program manager by its own name. With none checked, as the page first opens, every arrow of the path is drawn. Check one or more, and the page draws only the arrows of the path that leave or reach a checked one. It does not follow the work any further than that.
+
+- Every box stays where it was, and so does each arrow still drawn. A checked box has a tick in its corner. The list under the picture is filtered the same way, and the outline at the foot is always whole.
+- The line under the checkboxes says how many arrows are drawn, and how many more the checked roles have on other paths. **Show all handoffs for the same roles** draws those too. Where nothing on the path leaves or reaches a checked role, the line says so.
+- **Clear** unchecks every role.
+
+The path and the checked roles are chosen apart: changing one keeps the other, and the browser remembers both. If a role you checked is no longer in the configuration, the page says so and unchecks it.
+
 ### Following a path one arrow at a time
 
 Press an arrow or its words in the picture, or the same arrow in the list under it. The bar above the picture says in words who hands what to whom. The chosen arrow has a thicker line, and its words are boxed and underlined.
@@ -79,6 +89,8 @@ Press an arrow or its words in the picture, or the same arrow in the list under 
 - **Reset** clears the choice, and so does Escape.
 
 The bar says when an arrow comes back to a box you have already been to, and when no further arrow on this path leaves a box. Choosing an arrow that does not leave the box you reached starts again from that arrow. Choosing another path clears the arrow.
+
+While roles are checked, Next offers only arrows that are drawn, and the bar says how many others leave the box and are left out. If you change which roles are checked and the chosen arrow is no longer drawn, following ends and the bar says so. Back goes no further than the last arrow that is no longer drawn. Reset leaves the roles checked.
 
 By keyboard, Tab goes through each box and then the arrows that leave it, and Enter or Space chooses an arrow.
 
