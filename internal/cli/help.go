@@ -28,6 +28,7 @@ func commandHelp() string {
 		printGoalsUsage,
 		printStaleUsage,
 		printDocumentUsage,
+		printWorkflowUsage,
 		printConformanceUsage,
 		printInvariantUsage,
 		printDirectiveUsage,
