@@ -443,6 +443,13 @@ func TestARoleMayNotApplyTheIntakeSection(t *testing.T) {
 // internal/workflow/handoffs/conditions.go says whether the handoffs from the
 // reader of outside messages are in use under a configuration. Nothing that
 // launches a role or writes a record asks it that.
+//
+// The workflow picture reads it in one more: internal/readmodel/workflowpicture.go
+// reads whether a query is declared, and each query's name and its reader's
+// provider and model, to draw the reader of outside messages for `yoyo workflow
+// draw`. It writes nothing and launches nothing, and a project with no intake
+// section is drawn with no reader (TestTheReaderOfMessagesIsDrawnOnlyWithAQuery
+// in internal/workflow/drawing).
 var intakeReaders = map[string]bool{
 	"internal/intake/reader.go":                 true,
 	"internal/config/config.go":                 true,
@@ -463,6 +470,7 @@ var intakeReaders = map[string]bool{
 	"internal/cli/slack.go":                     true,
 	"internal/intake/operator.go":               true,
 	"internal/workflow/handoffs/conditions.go":  true,
+	"internal/readmodel/workflowpicture.go":     true,
 }
 
 // intakeNames is every exported name the section's types and values go by.

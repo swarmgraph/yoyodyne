@@ -1,6 +1,7 @@
 package drawing
 
 import (
+	_ "embed"
 	"fmt"
 	"html"
 	"strings"
@@ -12,16 +13,9 @@ import (
 // own style gives, for a light and a dark screen. Every rule below the names
 // uses one of them, so the two can be told apart from dashboard.css only by
 // what is left out, which a test holds.
-const style = `:root { color-scheme: light dark; --ink: #1b1f24; --ink-soft: #3d444d; --paper: #f6f6f3; --panel: #ffffff; --rule-strong: #aab1ba; --accent: #1f5f8b; }
-@media (prefers-color-scheme: dark) { :root { --ink: #e8eaed; --ink-soft: #c5cad1; --paper: #131619; --panel: #1b1f24; --rule-strong: #4a525c; --accent: #7db6e0; } }
-text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink); }
-.heading { font-weight: 600; }
-.strong { fill: var(--ink-soft); }
-.ground { fill: var(--paper); }
-.box rect { fill: var(--panel); stroke: var(--rule-strong); }
-.arrow path { fill: none; stroke: var(--accent); }
-.head { fill: var(--accent); }
-`
+//
+//go:embed picture.css
+var style string
 
 // SVG is the picture as one file that stands alone, in the wide arrangement,
 // with every handoff. Each box and each arrow carries the identifiers the

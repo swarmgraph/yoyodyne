@@ -534,6 +534,26 @@ func TestTheLayoutCheckFindsEachProblem(t *testing.T) {
 	}
 }
 
+func TestTheReaderOfMessagesIsDrawnOnlyWithAQuery(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		content string
+		drawn   bool
+	}{"no intake section": {shipped, false}, "a query": {shipped + intake, true}} {
+		d := draw(t, test.content)
+		for surface, says := range d.each() {
+			if got := strings.Contains(says, "outside messages"); got != test.drawn {
+				t.Errorf("%s: the %s shows the reader of outside messages: %v", name, surface, got)
+			}
+		}
+		for _, h := range d.picture.Handoffs {
+			if !test.drawn && (h.From == "reader" || h.To == "reader") {
+				t.Errorf("%s: %q is drawn", name, h.ID)
+			}
+		}
+	}
+}
+
 func squeeze(words string) string { return strings.Join(strings.Fields(words), "") }
 
 func TestTheTextSaysEverythingThePictureDoes(t *testing.T) {
