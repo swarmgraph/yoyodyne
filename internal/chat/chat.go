@@ -404,7 +404,7 @@ type Options struct {
 	Evidence        EvidenceFacts
 	EvidenceResults EvidenceResults
 	// EpicAnswers says which questions about scope the harness filed have since
-	// been answered by a judgment made once more (epicprogress), so the pile marks
+	// been answered by the piece joining (epicprogress), so the pile marks
 	// them. It is optional, and a conversation without one marks none.
 	EpicAnswers EpicAnswers
 	// EpicChecks is what each check of the whole epic found, given after a read of

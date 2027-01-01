@@ -2,13 +2,17 @@ package slack
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/notify"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
@@ -126,6 +130,95 @@ func TestAnAnsweredEpicQuestionSaysSoInItsThread(t *testing.T) {
 	}
 	if again := answersSaid(third); len(again) != 0 {
 		t.Fatalf("answers said again: %v", again)
+	}
+}
+
+// epicsOnDisk is the named epics as their files hold them, with a progress that can
+// be made unreadable.
+type epicsOnDisk struct {
+	readmodel.EpicRecords
+	err error
+}
+
+func (e *epicsOnDisk) Progress(record epicscope.Record) (epicprogress.View, string, error) {
+	view, files, err := e.EpicRecords.Progress(record)
+	return view, files, errors.Join(err, e.err)
+}
+
+// A question the operator was asked about one piece, and has not answered, is the
+// Lead Product Manager's now: its thread says so once, to nobody directly, and an
+// answer he gives after that is still said.
+func TestAQuestionAboutOnePieceSaysTheLeadProductManagerDecidesItNow(t *testing.T) {
+	t.Parallel()
+
+	harness := newTestHarness(t, time.Time{})
+	finding, asked, scope := "report-0123456789abcdef0123456789abcd31", "report-0123456789abcdef0123456789abcd32", "report-0123456789abcdef0123456789abcd33"
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	root := t.TempDir()
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	must(err)
+	operator = operator.Knowing(epicprogress.Holding(root, "yoyodyne"))
+	started, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", From: "terminal", Description: "stopped-run recovery", Members: []string{"yoyodyne-ep.1"}}, moment.Add(-time.Hour))
+	must(err)
+	store, err := epicprogress.Open(root, "yoyodyne")
+	must(err)
+	store, naming := store.WithClock(func() time.Time { return moment }), epicprogress.Of(started.Epic)
+	outside := epicprogress.Outcome{Answer: epicprogress.AnswerOutside, Why: "it adds a page", Session: "session-1"}
+	must(store.AdmitFinding("yoyodyne-ep", "yoyodyne-found", "report-3f2ac1904e6b48d0b5e7c2a10d9f4a77", "digest"))
+	must(store.Judged(naming, "yoyodyne-found", outside))
+	admitted, err := epicprogress.Read(root, "yoyodyne", started.Record)
+	must(err)
+	entry, _ := admitted.Entry(naming)
+	_, err = store.Questioned(naming, "yoyodyne-found", entry.Pieces[0].Judgment, finding)
+	must(err)
+	must(store.Ask(naming, epicprogress.Piece{WorkItemID: "yoyodyne-ep.1.1", From: "yoyodyne-ep.1", Judgment: "review-2", Digest: "digest", WithSource: true}))
+	must(store.Judged(naming, "yoyodyne-ep.1.1", outside))
+	_, err = store.Questioned(naming, "yoyodyne-ep.1.1", "review-2", scope)
+	must(err)
+	must(store.ScopeAnswered(naming, "yoyodyne-ep.1.1", scope, "needed", moment, ownership.OperatorOwnHold))
+	_, err = store.OperatorAsked(naming, "yoyodyne-ep.1.1", epicprogress.OperatorQuestion{Report: asked, At: moment})
+	must(err)
+	epics := &epicsOnDisk{EpicRecords: readmodel.NewEpicRecords(root, "yoyodyne")}
+	harness.feed.Epics = epics
+	harness.fileQuestion(t, finding, report.FindingOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-found", moment)
+	harness.fileQuestion(t, asked, report.ScopeOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-ep.1.1", moment)
+
+	cursors := harness.start()
+	poll := func() map[string]Delivery {
+		t.Helper()
+		batch, err := harness.feed.Poll(context.Background(), cursors)
+		if err != nil {
+			t.Fatalf("Poll() error = %v", err)
+		}
+		cursors = advanceAll(cursors, batch)
+		return answersSaid(batch)
+	}
+	said := poll()
+	for _, item := range []string{"yoyodyne-found", "yoyodyne-ep.1.1"} {
+		note, found := said[item]
+		if !found || note.Direct || note.Notification.Reach() != notify.ReachThread || !strings.Contains(note.Notification.Event.Text, "The Lead Product Manager now decides whether this item belongs in the epic") {
+			t.Fatalf("the thread of %s says %+v", item, note.Notification.Event)
+		}
+	}
+	if again := poll(); len(again) != 0 {
+		t.Fatalf("it was said again: %v", again)
+	}
+	// A progress file that cannot be read for a while loses nothing already said.
+	epics.err = errors.New("cut short")
+	poll()
+	epics.err = nil
+	if again := poll(); len(again) != 0 {
+		t.Fatalf("it was said again once the progress reads: %v", again)
+	}
+	_, err = operator.Remove("yoyodyne-ep", "yoyodyne-found", "not this", moment.Add(time.Minute))
+	must(err)
+	if answer := poll(); len(answer) != 1 || !strings.Contains(answer["yoyodyne-found"].Notification.Event.Text, "keep it out of the epic") {
+		t.Fatalf("his answer is said as %v", answer)
 	}
 }
 

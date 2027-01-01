@@ -63,7 +63,8 @@ var drivenBy = map[maystart.Path][]drive{
 
 // Every path on the closed list that asks is driven with an item outside the
 // members, and nothing starts; driven with no epic named, something does, so a
-// drive that could never start anything fails too. A path marked wired that
+// drive that could never start anything fails too, except the judgment of a piece,
+// which nothing starts. A path marked wired that
 // nothing here drives fails, and one that is not wired starts whatever is named,
 // which is why it keeps `yoyo epic start` refused.
 func TestEveryPathOnTheClosedListStartsNothingOutsideTheNamedEpics(t *testing.T) {
@@ -115,6 +116,15 @@ func TestEveryPathOnTheClosedListStartsNothingOutsideTheNamedEpics(t *testing.T)
 					}
 				case started != 0:
 					t.Errorf("%d started outside the named epics", started)
+				}
+				if entry.Path == maystart.JoiningJudgment {
+					// A role decides whether a piece joins, so the round that looks at
+					// pieces never asks to judge one and calls no provider, whether
+					// the epics have ended or its own is open.
+					if again := drive(t, nil); len(asked) != 0 || again != 0 {
+						t.Errorf("a piece's judgment was asked for as %v, and %d were made", asked, again)
+					}
+					return
 				}
 				if !slices.Contains(asked, entry.Path) {
 					t.Errorf("asked as %v, want it asked as %s", asked, entry.Path)
@@ -461,8 +471,8 @@ func driveTeamBranchUpdate(t *testing.T, decide StartDecision) int {
 	return f.checks.calls() + f.reviewer.calls()
 }
 
-// driveJoiningJudgment judges a piece of an epic that is open in its own records,
-// which are what is asked where nothing else is.
+// driveJoiningJudgment makes the round over a piece of an epic that is open in its
+// own records, and answers how many judgments of the piece it made.
 func driveJoiningJudgment(t *testing.T, decide StartDecision) int {
 	root := t.TempDir()
 	operator, err := epicscope.ForOperator(root, "yoyodyne")

@@ -60,7 +60,7 @@ func TestACorrectingPieceJoinsOnlyByItsJudgment(t *testing.T) {
 			if owed, err := joiner.Owed(context.Background()); err != nil || !owed {
 				t.Fatalf("owed %t, %v, want its judgment owed", owed, err)
 			}
-			b.must(joiner.Round(context.Background()))
+			b.must(joiner.judgeRound(context.Background()))
 			if !strings.Contains(noted[correcting], "check-1") || !strings.Contains(noted[correcting], "0f35eeff1e4a") || !b.entry().Checks[0].Owed.Noted {
 				t.Fatalf("noted %q, recorded %+v, want the note of fixed form written and recorded", noted, b.entry().Checks[0].Owed)
 			}
@@ -71,7 +71,7 @@ func TestACorrectingPieceJoinsOnlyByItsJudgment(t *testing.T) {
 			if joins && b.entry().Joined[0].Session != "session-1" {
 				t.Errorf("it joined as %+v", b.entry().Joined[0])
 			}
-			b.must(joiner.Round(context.Background()))
+			b.must(joiner.judgeRound(context.Background()))
 			if len(b.requests) != 1 || len(noted) != 1 || strings.Count(noted[correcting], "check-1") != 1 {
 				t.Errorf("a second reading judged %d times and noted %q", len(b.requests), noted)
 			}
@@ -131,7 +131,7 @@ func TestAPieceForAMergedCommentJoinsOnlyByItsJudgment(t *testing.T) {
 			noted := map[string]string{}
 			joiner := b.joiner()
 			joiner.Note = func(_ context.Context, item, note string) error { noted[item] += note; return nil }
-			b.must(joiner.Round(context.Background()))
+			b.must(joiner.judgeRound(context.Background()))
 			if !strings.Contains(noted[correcting], "review comment comment-21 on merged pull request #7") || !b.entry().Comments[0].Owed.Noted {
 				t.Fatalf("noted %q, recorded %+v, want the note of fixed form written and recorded", noted, b.entry().Comments[0].Owed)
 			}
@@ -140,7 +140,7 @@ func TestAPieceForAMergedCommentJoinsOnlyByItsJudgment(t *testing.T) {
 				!strings.Contains(b.requests[0].Prompt, "the flag still has the old name") || !strings.Contains(b.requests[0].Prompt, "merged pull request #7") {
 				t.Fatalf("asked %+v with %d requests", asked, len(b.requests))
 			}
-			b.must(joiner.Round(context.Background()))
+			b.must(joiner.judgeRound(context.Background()))
 			if len(b.requests) != 1 || strings.Count(noted[correcting], "comment-21") != 1 {
 				t.Errorf("a second reading judged %d times and noted %q", len(b.requests), noted)
 			}

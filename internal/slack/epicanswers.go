@@ -10,12 +10,16 @@ package slack
 // does not start until he answers, and a document epic mode keeps from landing.
 // A question that starts nothing and holds nothing up stays in its item's
 // thread and in the pile the Lead Product Manager is handed, where his
-// assistant reads it: a finding admitted naming an epic that did not join, whose
-// epic carries on without his answer, and an open item outside an epic that
+// assistant reads it: a finding admitted naming an epic that has no room for it,
+// whose epic carries on without his answer, and an open item outside an epic that
 // could hold up a member, which waits on the Lead Product Manager first.
 //
 // The question about a document names no work item, so it is posted in a
 // thread of its own, keyed by its report, rather than kept to the record.
+//
+// Whether one piece belongs in an epic is the Lead Product Manager's to decide, so
+// the thread of a question about that the operator was asked, and that nobody has
+// answered, says once that she decides it now (movedToTheLead).
 //
 // Once a question is answered its thread says so, with the answer and who gave
 // it. The answer is read from the records that hold it: the record of named
@@ -32,6 +36,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/notify"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -39,10 +44,16 @@ import (
 )
 
 // answeredStream is the answers said to questions about an epic's scope, one
-// mark for each question whose answer was said.
+// mark for each question whose answer, or whose move to the Lead Product Manager,
+// was said.
 const answeredStream = "answered-questions"
 
 const answeredMark = "answered:"
+
+// movedMark opens the mark of a question whose thread said that the Lead Product
+// Manager decides it now. It is apart from answeredMark, so an answer the operator
+// gives after that is still said.
+const movedMark = "moved:"
 
 // answeredWindow bounds how old an answer may be and still be said. It is what
 // keeps the stream's marks from growing with every question ever answered: an
@@ -110,11 +121,42 @@ func questionTitle(reported report.Report) string {
 	return ""
 }
 
-// questionAnswer is one question's answer as it is to be said.
+// questionAnswer is one question's answer as it is to be said, and the mark that
+// says it was.
 type questionAnswer struct {
+	mark     string
 	question report.Report
 	says     string
 	at       time.Time
+}
+
+// epicProgress is a record of named epics that also reads what each epic has come
+// to, which says whose each question about one piece is now.
+type epicProgress interface {
+	Progress(epicscope.Record) (epicprogress.View, string, error)
+}
+
+// movedToTheLead is the questions put to the operator about one piece that the Lead
+// Product Manager decides now, by report identifier. read is false where that could
+// not be told.
+func (f *HarnessFeed) movedToTheLead(record epicscope.Record, recordRead bool) (moved map[string]string, read bool) {
+	records, reads := f.Epics.(epicProgress)
+	if !reads || !recordRead {
+		return nil, recordRead
+	}
+	view, _, err := records.Progress(record)
+	if err == nil {
+		for _, epic := range record.OpenEpics() {
+			if why := view.Unreadable(epicprogress.Of(epic)); why != "" {
+				err = fmt.Errorf("the progress of epic %s: %s", epic.WorkItemID, why)
+			}
+		}
+	}
+	if err != nil {
+		f.say("what the named epics have come to could not be read, so a question that is the Lead Product Manager's now may not be said this pass: %v", err)
+		return nil, false
+	}
+	return view.LeadDecidesNow(), true
 }
 
 // answeredDeliveries says, once, the answer to each question about an epic's
@@ -139,6 +181,7 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 		}
 	}
 	now := f.now()
+	moved, movedRead := f.movedToTheLead(record, recordRead)
 
 	standing := map[string]bool{}
 	var answers []questionAnswer
@@ -148,18 +191,26 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 			continue
 		}
 		answer, found := answerTo(reported, epic, kind, record, handlings)
+		if mark := movedMark + reported.ID; moved[reported.ID] != "" && !found {
+			standing[mark] = true
+			if !cursor.Has(mark) {
+				answers = append(answers, questionAnswer{mark: mark, question: reported, at: now,
+					says: "The Lead Product Manager now decides whether this item belongs in the epic, in or out, so this question waits on the operator no more."})
+			}
+		}
 		if !found || now.Sub(answer.at) > answeredWindow {
 			continue
 		}
 		mark := answeredMark + reported.ID
 		standing[mark] = true
 		if !cursor.Has(mark) {
+			answer.mark = mark
 			answers = append(answers, answer)
 		}
 	}
 	var kept []string
 	for _, mark := range cursor.Delivered {
-		if standing[mark] || !recordRead {
+		if standing[mark] || !recordRead || !movedRead && strings.HasPrefix(mark, movedMark) {
 			kept = append(kept, mark)
 		}
 	}
@@ -168,7 +219,7 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 
 	var deliveries []Delivery
 	for _, answer := range answers {
-		marked.Delivered = append(marked.Delivered, answeredMark+answer.question.ID)
+		marked.Delivered = append(marked.Delivered, answer.mark)
 		delivery := Delivery{Stream: answeredStream, Cursor: Cursor{Delivered: append([]string(nil), marked.Delivered...)}}
 		// A question filed before the channel was reporting was never said in
 		// its thread, so its answer is not said there either.

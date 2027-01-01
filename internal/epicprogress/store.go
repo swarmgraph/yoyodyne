@@ -298,32 +298,35 @@ func (s *Store) Reread(naming Naming, item, judgment string) error {
 	})
 }
 
-// JudgeForRoom begins the judgment of a piece turned away for the limit alone, under
-// a new reservation, once there is room (View.HasRoomAgain). began is false, and
-// nothing is written, where there is none. The latest outcome is kept among the
-// earlier ones, and question, the one that stands about the piece, is carried as
-// Reread carries one: judged inside it is answered, and otherwise it stands.
-func (s *Store) JudgeForRoom(naming Naming, item, judgment, digest, question string) (began bool, err error) {
+// JoinForRoom lets in a piece a reviewer judged inside and turned away for the limit
+// alone, once there is room (View.HasRoomAgain) and while its text is the one that
+// was judged. It makes no judgment. joined is false, and nothing is written, where it
+// may not join now. A question filed about the piece is answered by its joining.
+func (s *Store) JoinForRoom(naming Naming, item, digest string) (joined bool, err error) {
 	err = epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
 		view, epic, err := s.open(record, naming)
 		if err != nil {
 			return err
 		}
-		return s.changePiece(naming, item, func(piece *Piece) error {
-			if judgment == "" || digest == "" || !view.HasRoomAgain(epic, *piece) {
+		return s.change(naming, func(entry *Entry) error {
+			at := entry.piece(item)
+			if at < 0 || entry.Pieces[at].Digest != digest || !view.HasRoomAgain(epic, entry.Pieces[at]) {
 				return errUnchanged
 			}
+			piece := &entry.Pieces[at]
 			piece.Earlier = append(piece.Earlier, EarlierJudgment{Judgment: piece.Judgment, Digest: piece.Digest, Outcome: *piece.Outcome, Question: piece.Question})
-			piece.Judgment, piece.Digest, piece.Outcome, piece.Question, piece.Answered, piece.Seen = judgment, digest, nil, "", nil, nil
-			piece.WithSource, piece.Reread = true, nil
-			if question != "" {
-				piece.Reread = &Reread{Question: question}
+			inside := Outcome{At: s.now().UTC(), Answer: AnswerInside, Session: piece.Outcome.Session,
+				Why: "a reviewer judged it inside the epic while there was no room for it, and there is room now"}
+			if piece.Question != "" {
+				piece.Reread = &Reread{Question: piece.Question, Answered: true}
 			}
-			began = true
+			piece.Outcome, piece.Question, piece.Answered, piece.WithSource = &inside, "", nil, true
+			entry.Joined = append(entry.Joined, Joined{WorkItemID: item, From: piece.From, Judgment: piece.Judgment + ": " + inside.Why, Session: inside.Session, At: inside.At})
+			joined = true
 			return nil
 		})
 	})
-	return began && err == nil, err
+	return joined && err == nil, err
 }
 
 // CopyLate copies the text of a member that has no copy in the operator's

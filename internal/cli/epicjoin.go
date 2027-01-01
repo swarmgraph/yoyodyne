@@ -19,8 +19,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
-// epicJoins judges the pieces that may join a named epic (internal/epicjoin) with
-// the reviewer agent's own model, account and provider, in a session of its own.
+// epicJoins makes the round over the pieces that may join a named epic, and judges
+// a review comment with the reviewer agent's own model, account and provider, in a
+// session of its own (internal/epicjoin).
 type epicJoins struct {
 	parts  components
 	runner execution.ProcessRunner
@@ -35,7 +36,7 @@ func epicJoinsFrom(parts components) orchestrator.ScheduleEpicJoins {
 
 // epicCommentsFrom judges a change request on a pull request waiting for a
 // person's merge against the named epic its item is in (epicjoin.Joiner.
-// JudgeComment), in a session of the same kind as a piece's judgment. It is nil
+// JudgeComment), in a reviewer session. It is nil
 // where these parts have no reviewer to judge with, and a change request is then
 // answered as it is without epic mode.
 func epicCommentsFrom(parts components) orchestrator.EpicComments {

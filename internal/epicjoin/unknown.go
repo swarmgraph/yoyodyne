@@ -26,7 +26,9 @@ type unknownProgress interface {
 // (docs/designs/epic-mode-design.md, section 9, step 2 of "The steps that
 // needed a record").
 // A start whose reservation another record holds is that record's, a run's
-// among them, and is left to it.
+// among them, and is left to it. A judgment of a piece is passed over: a role
+// decides the piece now, so nothing is asked about the call and it is never made
+// again.
 func (j Joiner) unknownCalls() error {
 	progress, writes := j.Progress.(unknownProgress)
 	if !writes || j.Evidence.Reports == nil {
@@ -43,7 +45,7 @@ func (j Joiner) unknownCalls() error {
 			continue
 		}
 		for _, reserved := range view.UnknownResults(naming) {
-			if reserved.HeldBy != "" {
+			if reserved.HeldBy != "" || reserved.JudgedAPiece() {
 				continue
 			}
 			owed = append(owed, func(filed map[string]bool, handled map[string]report.Handling) error {

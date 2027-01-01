@@ -1,41 +1,28 @@
-// Package epicjoin decides whether a piece made inside a named epic joins it. A
-// reviewer session that wrote nothing it judges is asked whether the piece asks
-// only for what the epic's description, as the operator named it, or the text of
-// what the piece came from already asks: a member's text as it was copied when the
-// operator put it in, so a piece carrying out part of a member he added joins.
-// docs/designs/epic-mode-design.md states the rule, in section 5 (piece 9)
-// and its subsection on a piece split from a member.
+// Package epicjoin is the harness's round over the pieces made to join a named
+// epic. It asks no reviewer session whether a piece belongs: the role that makes a
+// piece decides that, in the act that makes it, and a piece no role decided is a step
+// the Lead Product Manager owes (epicprogress.View.LeadDecides).
+// docs/decisions/roles-decide-what-joins-an-epic.md states the rule.
+//
+// For a piece the round does three things, and calls no provider for any of them
+// (pieces.go). It records one that an act made and no role decided, so that status
+// names it and her pass is started for it. It lets in one a reviewer judged inside
+// and that was turned away for the limit alone, oldest first, once there is room
+// (docs/decisions/how-many-pieces-may-join-an-epic.md). And it asks the operator
+// about such a finding or build piece while there is no room (finding.go).
+//
+// It knows an act by what the act wrote: the note a split writes, the owed
+// correction of a check of the whole epic or of a review comment that names the
+// piece, and the record an admission wrote of a finding or a build piece.
 //
 // It also asks the Lead Product Manager, by a report, for the evidence a check of
-// the whole epic that could not tell lacked, and reads her handling of it.
+// the whole epic that could not tell lacked (evidence.go), and about open work
+// outside an epic that could block a member (blockers.go), and reports a paid call
+// whose result cannot be known (unknown.go).
 //
-// It knows two of the rule's acts: the development manager splitting a member, read
-// from the note a split writes, and a correction owed by a check of the whole epic,
-// read only from the owed correction in the epic's progress that names the piece.
-// A correction a review comment owes is read the same way, and a finding the Lead
-// Product Manager admitted naming the epic from the record its admission wrote
-// (finding.go), whose question, where it does not join, is the operator's. A
-// build piece of a member's landed design she admitted is read and asked about in
-// the same way (buildpiece.go).
-//
-// A change request on a member's open pull request is judged by the same kind
-// of session before the existing repair from pull request feedback answers it
-// (comment.go).
-//
-// A piece made by one of those acts is let in by the role that made it, in that
-// act, so what is judged here is a piece no role let in. One that joined is never
-// judged again: a new text of it is the Lead Product Manager's to decide, or is
-// decided by the role that edits it (epicprogress.Decision.Edit). The code that
-// starts a developer reads the same record (epicprogress.View.TextWait).
-//
-// It also judges again a piece that did not join whose title, description or
-// acceptance criteria changed since it was judged, and puts each judgment of
-// outside or cannot tell to the Lead Product Manager as a report, whose handling is
-// her answer. The rule is the design's "What records the answer on scope". A piece
-// turned away only because as many had joined as may is judged once there is room,
-// oldest first (docs/decisions/how-many-pieces-may-join-an-epic.md). Where her
-// handling names the operator, the harness puts its own one question to him
-// (operator.go).
+// A change request on a member's open pull request is still judged by a reviewer
+// session before the existing repair from pull request feedback answers it
+// (comment.go). The judging of a piece (judgeRound) is started by nothing.
 package epicjoin
 
 import (
@@ -67,9 +54,9 @@ const (
 	RetryAfter  = 30 * time.Minute
 	maxFailures = 6
 
-	// SettlesWithin is how long after an item is made its first judgment waits, so
-	// that the role making it lets it in within its own act and no session is paid
-	// for to say the same.
+	// SettlesWithin is how long after an item is made the round leaves it alone, so
+	// that the role making it lets it in within its own act and it is never named as
+	// a step nobody took.
 	SettlesWithin = 2 * time.Minute
 
 	maxWhyBytes = 2 << 10
@@ -82,7 +69,7 @@ type Progress interface {
 	Judged(naming epicprogress.Naming, item string, outcome epicprogress.Outcome) error
 	Rejudge(naming epicprogress.Naming, item, judgment, digest string) error
 	Reread(naming epicprogress.Naming, item, judgment string) error
-	JudgeForRoom(naming epicprogress.Naming, item, judgment, digest, question string) (began bool, err error)
+	JoinForRoom(naming epicprogress.Naming, item, digest string) (joined bool, err error)
 	CopyLate(naming epicprogress.Naming, item string, text epicscope.Text) (epicscope.Text, error)
 	Questioned(naming epicprogress.Naming, item, judgment, report string) (string, error)
 	SawText(naming epicprogress.Naming, item, digest string) error
@@ -114,7 +101,7 @@ type Request struct {
 	Permission budget.Permission
 }
 
-// Joiner judges the pieces that may join the open epics.
+// Joiner makes the round over the open epics, and judges a review comment.
 type Joiner struct {
 	StateRoot string
 	Product   domain.ProductID
@@ -179,17 +166,14 @@ const (
 	// the Lead Product Manager's handling of a piece's question about scope named
 	// him (operator.go).
 	askOperator
-	// judgeForRoom is the judgment of a piece turned away for the limit alone, once
-	// there is room (epicprogress.View.HasRoomAgain).
-	judgeForRoom
 )
 
-// Owed reports whether a judgment, a note on a correcting piece, or a question
-// about evidence or scope or its answer is owed now. It calls no provider.
+// Owed reports whether the round has something to do now: a piece to record or let
+// in, a note on a correcting piece, or a question to file or whose answer to read.
+// It calls no provider.
 func (j Joiner) Owed(ctx context.Context) (bool, error) {
-	found, _, err := j.owed(ctx)
-	if err != nil || len(found) > 0 {
-		return len(found) > 0, err
+	if steps, err := j.pieceSteps(ctx); err != nil || len(steps) > 0 {
+		return len(steps) > 0, err
 	}
 	notes, err := j.unnoted()
 	if err != nil || len(notes) > 0 {
@@ -275,20 +259,29 @@ type commentNotes interface {
 	NotedComment(epic, comment string) error
 }
 
-// Round makes the judgments that are owed. Where another process is making them it
-// does nothing.
-func (j Joiner) Round(ctx context.Context) error {
+// Round does what is owed. Where another process is doing it, it does nothing.
+func (j Joiner) Round(ctx context.Context) error { return j.round(ctx, j.settlePieces) }
+
+// judgeRound is a round in which a reviewer session judges each piece. Nothing in
+// the harness starts one.
+func (j Joiner) judgeRound(ctx context.Context) error { return j.round(ctx, j.judgePieces) }
+
+func (j Joiner) round(ctx context.Context, pieces func(context.Context) error) error {
 	release, held, err := j.Progress.Alone()
 	if err != nil || !held {
 		return err
 	}
 	defer release()
-	noted := errors.Join(j.note(ctx), j.evidence(), j.unknownCalls(), j.askBlockers(ctx))
+	return errors.Join(j.note(ctx), j.evidence(), j.unknownCalls(), j.askBlockers(ctx), pieces(ctx))
+}
+
+// judgePieces has a reviewer session judge each piece that owes a judgment.
+func (j Joiner) judgePieces(ctx context.Context) error {
 	found, items, err := j.owed(ctx)
 	if err != nil {
-		return errors.Join(noted, err)
+		return err
 	}
-	problems := []error{noted}
+	var problems []error
 	for _, one := range found {
 		if ctx.Err() != nil {
 			return errors.Join(append(problems, ctx.Err())...)
@@ -336,7 +329,6 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 		if !j.decide(naming).MayStart() {
 			continue
 		}
-		first := len(found)
 		entry, _ := view.Entry(naming)
 		for _, item := range listed {
 			if item.Status == "closed" || epic.TakenOut(item.ID) {
@@ -361,9 +353,6 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 			if err != nil {
 				return nil, nil, err
 			}
-			if view.HasRoomAgain(epic, piece) {
-				next, due = judgeForRoom, true
-			}
 			if due {
 				one := owed{epic, piece, item, true, next, nil}
 				if comment, correcting := entry.CorrectingComment(item.ID); correcting {
@@ -372,67 +361,12 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 				found = append(found, one)
 			}
 		}
-		oldestFirst(found[first:])
 	}
 	return found, items, nil
 }
 
-// oldestFirst puts the pieces waiting for one of the places in an epic ahead of
-// those first seen now, oldest first, so that what room there is goes to the
-// piece that has waited longest.
-func oldestFirst(found []owed) {
-	waited := func(one owed) bool { return one.asked && (one.step == judgeForRoom || one.step == judgeIt) }
-	slices.SortStableFunc(found, func(a, b owed) int {
-		switch {
-		case waited(a) && waited(b):
-			return a.piece.At.Compare(b.piece.At)
-		case waited(a):
-			return -1
-		case waited(b):
-			return 1
-		}
-		return 0
-	})
-}
-
-// standingQuestion is the question already filed about a piece turned away for the
-// limit, which its judgment once there is room answers or leaves standing: the
-// operator's, for a finding or a build piece; and otherwise the Lead Product
-// Manager's, about scope or about the piece as an outside item that could block a
-// member. One she has handled was answered before this judgment, so it does not
-// stand, and an answer other than inside files a new one.
-func (j Joiner) standingQuestion(entry epicprogress.Entry, piece epicprogress.Piece) (string, error) {
-	var carried string
-	if piece.Reread != nil && !piece.Reread.Answered {
-		carried = piece.Reread.Question
-	}
-	if piece.Admitted() {
-		if piece.Question != "" {
-			return piece.Question, nil
-		}
-		return carried, nil
-	}
-	if j.Evidence.Reports == nil {
-		return "", nil
-	}
-	pile := &pile{reports: j.Evidence.Reports}
-	blocker, _ := entry.Blocker(piece.WorkItemID)
-	for _, question := range []string{carried, blocker.Report} {
-		filed, err := pile.filed(question)
-		if err != nil {
-			return "", err
-		}
-		if _, handled, err := pile.answer(question); err != nil {
-			return "", err
-		} else if filed && !handled {
-			return question, nil
-		}
-	}
-	return "", nil
-}
-
-// undecided is each open item in no open epic whose judgment, which may let it
-// join this one, is owed or not yet answered.
+// undecided is each open item in no open epic that was made to join this one and
+// that nobody has decided yet, or that joins at the next round.
 func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epicprogress.Entry, items []beads.WorkItem) map[string]bool {
 	waiting := map[string]bool{}
 	for _, item := range items {
@@ -440,7 +374,7 @@ func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epi
 			continue
 		}
 		if piece, asked := entry.Asked(item.ID); asked {
-			waiting[item.ID] = piece.Outcome == nil || view.HasRoomAgain(epic, piece)
+			waiting[item.ID] = view.LeadDecides(epic, item) || view.HasRoomAgain(epic, piece)
 			continue
 		}
 		_, _, waiting[item.ID] = view.MadeFrom(epic, item, j.SplitFrom)
@@ -645,26 +579,6 @@ func (j Joiner) judge(ctx context.Context, one owed, items map[string]beads.Work
 		}
 		piece.Judgment, piece.Outcome = id, nil
 		if err := j.Progress.Reread(naming, piece.WorkItemID, piece.Judgment); err != nil {
-			return err
-		}
-	case judgeForRoom:
-		view, err := j.read()
-		if err != nil {
-			return err
-		}
-		entry, _ := view.Entry(naming)
-		question, err := j.standingQuestion(entry, piece)
-		if err != nil {
-			return err
-		}
-		id, err := j.NewID()
-		if err != nil {
-			return err
-		}
-		piece.Judgment, piece.Digest, piece.Outcome = id, epicprogress.TextDigest(one.item), nil
-		// A piece judged just before it may have taken the last place. It then stays
-		// turned away as it was.
-		if began, err := j.Progress.JudgeForRoom(naming, piece.WorkItemID, piece.Judgment, piece.Digest, question); err != nil || !began {
 			return err
 		}
 	}

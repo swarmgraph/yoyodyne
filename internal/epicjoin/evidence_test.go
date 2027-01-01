@@ -126,7 +126,7 @@ func TestAQuestionAStopKeptFromBeingFiledIsFiledUnderItsIdentifier(t *testing.T)
 
 // Her handling is her answer: one naming the operator's reason owes nothing and
 // waits on him; any other owes one correction naming its reason, and the
-// development manager's piece for it joins only after its judgment.
+// development manager's piece for it joins only once a role decides it.
 func TestTheHandlingOfTheQuestionIsTheAnswer(t *testing.T) {
 	t.Parallel()
 	answered := namedAt.Add(3 * time.Hour)
@@ -157,11 +157,11 @@ func TestTheHandlingOfTheQuestionIsTheAnswer(t *testing.T) {
 			}
 			b.corrected(correcting, "check-1")
 			if b.starts(correcting) {
-				t.Fatal("the piece giving the evidence starts before it is judged")
+				t.Fatal("the piece giving the evidence starts before a role decides it")
 			}
 			b.must(joiner.Round(context.Background()))
-			if asked := b.wants(correcting, epicprogress.AnswerInside, true); asked.From != epicprogress.FromCheck("check-1") || len(reports.filed) != 1 {
-				t.Fatalf("asked %+v, filed %d", asked, len(reports.filed))
+			if asked, _ := b.entry().Asked(correcting); asked.From != epicprogress.FromCheck("check-1") || asked.Outcome != nil || !b.leadDecides(correcting) || len(b.requests) != 0 || len(reports.filed) != 1 {
+				t.Fatalf("asked %+v, filed %d after %d calls", asked, len(reports.filed), len(b.requests))
 			}
 		})
 	}

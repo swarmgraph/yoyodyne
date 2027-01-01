@@ -64,12 +64,12 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 		role  domain.AgentRole
 		says  string
 	}{
-		"a question about scope": {func(b *stateBench) {
+		"a piece judged outside": {func(b *stateBench) {
 			b.landed(stateOne, stateTwo)
 			b.deliver(hours(3))
 			b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1),
 				Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}}}
-		}, lead, "is a question about scope"},
+		}, lead, "decides it in or out with the `epic-piece` action"},
 		"a check that could not tell": {func(b *stateBench) {
 			b.landed(stateOne, stateTwo)
 			b.check(epicprogress.FoundCannotTell, hours(2))
@@ -105,14 +105,14 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 			b.landed(stateOne, stateTwo)
 			b.check(epicprogress.FoundNotMet, hours(2))
 		}, manager, "write the piece"},
-		"a piece to rewrite after the answer on scope": {func(b *stateBench) {
+		"a piece judged outside whose question was handled": {func(b *stateBench) {
 			b.landed(stateOne, stateTwo)
 			b.deliver(hours(3))
 			b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1),
 				Outcome: &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"},
 				Digest:  epicprogress.TextDigest(b.items[statePiece]), Question: "report-0123456789abcdef0123456789abcdef",
 				Answered: &epicprogress.ScopeAnswer{At: hours(3)}}}
-		}, manager, "rewrite it to fit"},
+		}, lead, "decides it in or out with the `epic-piece` action"},
 		"a paid call whose result cannot be known": {func(b *stateBench) {
 			b.landed(stateOne, stateTwo)
 			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("check-1", "", 0)}
@@ -137,18 +137,12 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 			b.entry.Comments = []epicprogress.Comment{{ID: "PRR_1", Became: "read", At: hours(3), Member: stateTwo, PullRequest: 7, Judgment: "judgment-1"}}
 			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("judgment-1", "report-2", 1)}
 		}, lead, "so no repair answers it: decide about it by handling report report-2"},
-		"a piece's judgment whose result cannot be known": {func(b *stateBench) {
+		"a piece whose judgment was never answered": {func(b *stateBench) {
 			b.landed(stateOne, stateTwo)
 			b.deliver(hours(3))
 			b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1)}}
 			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("review-1", "", 0)}
-		}, manager, "was sent to be judged and has no known answer (nothing shows whether it was sent): the harness is filing the development manager a report"},
-		"a piece's judgment whose result cannot be known a second time": {func(b *stateBench) {
-			b.landed(stateOne, stateTwo)
-			b.deliver(hours(3))
-			b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1)}}
-			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("review-1", "report-2", 1)}
-		}, lead, "was sent to be judged and has no known answer (nothing shows whether it was sent): decide about it by handling report report-2"},
+		}, lead, "no role has decided whether it belongs in the epic"},
 		"a follow-up of a member that fell due": {func(b *stateBench) {
 			b.followUps = []followup.FollowUp{{ID: "fu-1", Owner: MoverOf(domain.RoleDevelopmentManager), State: followup.StateOpen, BackToOwnerAt: moment.Add(-1),
 				About: []followup.Subject{{Kind: followup.SubjectWorkItem, ID: stateOne}}}}
