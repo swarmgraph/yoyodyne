@@ -2,14 +2,18 @@ package epicjoin
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
@@ -148,5 +152,134 @@ func TestACommentKeptInsideSaysWhatBecameOfIt(t *testing.T) {
 	kept, _ := b.entry().Comment("PRR_1")
 	if kept.Outcome.Answer != epicprogress.AnswerInside || !strings.Contains(kept.Became, "pull request #7") {
 		t.Errorf("it is kept as %+v", kept)
+	}
+}
+
+func TestAnAnswerAboutACommentThatCannotBeReadIsCannotTell(t *testing.T) {
+	t.Parallel()
+	for _, answer := range []string{"yes", `{"answer":"yes","why":"it does"}`, `{"answer":"inside"}`} {
+		b := newBench(t)
+		b.answer = answer
+		if verdict, err := b.judgeComment(changeRequest()); verdict != AskedAboutScope || err != nil {
+			t.Errorf("%s: the verdict is %v, %v", answer, verdict, err)
+		}
+		if kept, _ := b.entry().Comment("PRR_1"); kept.Outcome == nil || kept.Outcome.Answer != epicprogress.AnswerCannotTell {
+			t.Errorf("%s: it is kept as %+v", answer, kept.Outcome)
+		}
+	}
+}
+
+func TestTheJudgingSessionIsGivenTheCopyAndWhatWasTakenOut(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.items = append(b.items, beads.WorkItem{ID: epic, Status: "open", Description: "edited since"}, beads.WorkItem{ID: "yoyodyne-ep.2", Title: "The one taken out", Status: "open"})
+	_, err := b.operator().Remove(epic, "yoyodyne-ep.2", "we do not need the second part", b.now)
+	b.must(err)
+	_, err = b.judgeComment(changeRequest())
+	b.must(err)
+	asked := b.requests[0]
+	for _, want := range []string{"as it read when named", "yoyodyne-ep.2", "The one taken out", "we do not need the second part"} {
+		if !strings.Contains(asked.Prompt, want) {
+			t.Errorf("the prompt does not say %q:\n%s", want, asked.Prompt)
+		}
+	}
+	if strings.Contains(asked.Prompt, "edited since") || !asked.Permission.Granted() {
+		t.Error("it was given the description as it reads now, or nothing permitted the call")
+	}
+}
+
+// cutOff stops the process at a step of the one call.
+type cutOff struct {
+	Log
+	at execution.EventType
+}
+
+func (c cutOff) AppendEvent(event execution.Event) error {
+	if event.Type == c.at && event.Source == source {
+		return errors.New("the process stopped")
+	}
+	return c.Log.AppendEvent(event)
+}
+
+func TestACommentsCallIsLookedUpAfterARestartBeforeItIsMadeAgain(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		at          execution.EventType
+		sent, calls int
+		verdict     Verdict
+	}{
+		"reserved and never sent":           {at: execution.EventReviewStarted, sent: 0, calls: 1, verdict: Repair},
+		"sent and nothing shows the answer": {at: execution.EventReviewCompleted, sent: 1, calls: 1, verdict: Later},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t)
+			stopped := b.joiner()
+			stopped.Log = cutOff{stopped.Log, test.at}
+			if verdict, err := stopped.JudgeComment(context.Background(), changeRequest()); verdict != Later || err == nil || len(b.requests) != test.sent {
+				t.Fatalf("stopped, the verdict is %v, %v after %d calls", verdict, err, len(b.requests))
+			}
+			for range 2 {
+				if verdict, err := b.judgeComment(changeRequest()); verdict != test.verdict || len(b.requests) != test.calls {
+					t.Errorf("the verdict is %v, %v after %d calls; want %v after %d", verdict, err, len(b.requests), test.verdict, test.calls)
+				}
+			}
+		})
+	}
+}
+
+// A session that did not complete answered nothing. After several the development
+// manager decides. A refusal costs nothing, so a long one never uses up what may fail.
+func TestASessionThatFailedIsNotAnAnswerAndARefusalIsNotAFailure(t *testing.T) {
+	t.Parallel()
+	ended := func(status execution.ProcessStatus) backend.RunResult {
+		return backend.RunResult{IsError: true, SessionID: "session-x", Process: execution.ProcessResult{Status: status}}
+	}
+	for name, test := range map[string]struct {
+		result backend.RunResult
+		err    error
+		counts bool
+	}{
+		"stalled":           {result: ended(execution.ProcessStalled), counts: true},
+		"timed out":         {result: ended(execution.ProcessTimedOut), counts: true},
+		"model unavailable": {result: backend.RunResult{IsError: true, SessionID: "session-x", ModelUnavailable: &backend.ModelUnavailable{}}, counts: true},
+		"process failed":    {result: backend.RunResult{SessionID: "session-x"}, err: errors.New("exit status 1"), counts: true},
+		"refused":           {result: backend.RunResult{UsageLimit: &backend.UsageLimit{}, IsError: true, SessionID: "session-x"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t)
+			fails := func(times int) {
+				t.Helper()
+				b.failed, b.err = &test.result, test.err
+				for range times {
+					if verdict, err := b.judgeComment(changeRequest()); verdict != Later || err == nil {
+						t.Fatalf("a session that failed answers %v, %v", verdict, err)
+					}
+				}
+				b.failed, b.err = nil, nil
+			}
+			fails(maxFailures - 1)
+			again := newBench(t)
+			fails(4)
+			verdict, err := b.judgeComment(changeRequest())
+			kept, _ := b.entry().Comment("PRR_1")
+			reserved, _ := b.entry().Reservation(kept.Judgment)
+			if !test.counts {
+				if verdict != Repair || err != nil || len(b.requests) != maxFailures+4 || b.requests[0].ID != kept.Judgment || b.requests[1].LastSequence <= b.requests[0].LastSequence {
+					t.Errorf("after refusals the verdict is %v, %v over %d calls", verdict, err, len(b.requests))
+				}
+				return
+			}
+			if verdict != Later || len(b.requests) != maxFailures || kept.Outcome != nil || reserved.Result == nil || !reserved.Result.Unknown || reserved.Result.Says != "6 sessions ended without answering" {
+				t.Errorf("the verdict is %v after %d calls, and the reservation %+v", verdict, len(b.requests), reserved.Result)
+			}
+			// One failure is made again and answers.
+			b = again
+			fails(1)
+			if verdict, err := b.judgeComment(changeRequest()); verdict != Repair || err != nil || len(b.requests) != 2 {
+				t.Errorf("made again, the verdict is %v, %v after %d calls", verdict, err, len(b.requests))
+			}
+		})
 	}
 }

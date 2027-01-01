@@ -104,8 +104,8 @@ func (j Joiner) settlePieces(ctx context.Context) error {
 func (j Joiner) settlePiece(step pieceStep) error {
 	switch step.act {
 	case recordPiece:
-		// The record names a judgment for every piece, and a build that still judges
-		// would reserve one under it.
+		// The record names a judgment for every piece, and a build from before roles
+		// decided would reserve one under it.
 		id, err := j.NewID()
 		if err != nil {
 			return err

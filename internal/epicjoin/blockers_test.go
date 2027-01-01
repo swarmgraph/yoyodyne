@@ -7,10 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
@@ -37,7 +35,7 @@ func TestOpenWorkOutsideAnEpicThatCouldBlockAMemberIsAskedAboutOnce(t *testing.T
 	b.blocked()
 	reports := &fakeReports{}
 	b.owes(b.asking(reports), true)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 
 	if len(reports.filed) != 2 {
 		t.Fatalf("filed %d reports, want one for each open item outside: %+v", len(reports.filed), reports.filed)
@@ -61,12 +59,12 @@ func TestOpenWorkOutsideAnEpicThatCouldBlockAMemberIsAskedAboutOnce(t *testing.T
 		}
 	}
 	if len(b.entry().Joined) != 0 || len(b.requests) != 0 {
-		t.Fatalf("joined %+v and judged %d, want nothing", b.entry().Joined, len(b.requests))
+		t.Fatalf("joined %+v and made %d calls, want nothing", b.entry().Joined, len(b.requests))
 	}
 
 	// Started again: nothing owed, nothing filed.
 	b.owes(b.asking(reports), false)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 2 {
 		t.Fatalf("filed %d reports after a restart, want still two", len(reports.filed))
 	}
@@ -86,14 +84,14 @@ func TestWorkReopenedOrLinkedOutsideAnEpicIsAskedAboutAtTheNextPass(t *testing.T
 		beads.WorkItem{ID: "yoyodyne-later", Title: "Linked later", Status: "open"})
 	reports := &fakeReports{}
 	b.owes(b.asking(reports), false)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 0 {
 		t.Fatalf("filed %+v about closed work, want nothing", reports.filed)
 	}
 
 	b.edit("yoyodyne-finished", func(item *beads.WorkItem) { item.Status = "open" })
 	b.owes(b.asking(reports), true)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 1 || reports.filed[0].WorkItemID != "yoyodyne-finished" ||
 		!strings.Contains(reports.filed[0].Message, "`yoyo epic add "+epic+" yoyodyne-finished`") {
 		t.Fatalf("filed %+v, want one question about the reopened item naming the add", reports.filed)
@@ -103,14 +101,14 @@ func TestWorkReopenedOrLinkedOutsideAnEpicIsAskedAboutAtTheNextPass(t *testing.T
 		item.Dependencies = append(item.Dependencies, beads.Dependency{ID: "yoyodyne-later", Type: beads.BlocksDependency})
 	})
 	b.owes(b.asking(reports), true)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 2 || reports.filed[1].WorkItemID != "yoyodyne-later" ||
 		!strings.Contains(reports.filed[1].Message, "could block its member yoyodyne-ep.2") {
 		t.Fatalf("filed %+v, want a second question about the item linked by hand", reports.filed)
 	}
 
 	b.owes(b.asking(reports), false)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 2 || len(b.entry().Joined) != 0 {
 		t.Fatalf("filed %d and joined %+v after more passes, want still two and nothing joined", len(reports.filed), b.entry().Joined)
 	}
@@ -123,7 +121,7 @@ func TestAQuestionAboutAnOutsideBlockerAStopKeptBackIsFiledUnderItsIdentifier(t 
 	b := newBench(t)
 	b.blocked()
 	reports := &fakeReports{appendErr: errors.New("the disk is full")}
-	if err := b.asking(reports).judgeRound(context.Background()); err == nil {
+	if err := b.asking(reports).Round(context.Background()); err == nil {
 		t.Fatal("a question that could not be filed is not an error")
 	}
 	kept, asked := b.entry().Blocker("yoyodyne-outside")
@@ -132,7 +130,7 @@ func TestAQuestionAboutAnOutsideBlockerAStopKeptBackIsFiledUnderItsIdentifier(t 
 	}
 	reports.appendErr = nil
 	b.owes(b.asking(reports), true)
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 2 || reports.filed[0].ID != kept.Report {
 		t.Fatalf("filed %+v, want the kept report %s and the other once each", reports.filed, kept.Report)
 	}
@@ -156,7 +154,7 @@ func TestATrackerThatCannotBeReadFilesNoQuestionAboutOutsideBlockers(t *testing.
 	if len(reports.filed) != 0 || len(b.entry().Blockers) != 0 {
 		t.Fatalf("filed %d and kept %+v, want nothing", len(reports.filed), b.entry().Blockers)
 	}
-	b.must(b.asking(reports).judgeRound(context.Background()))
+	b.must(b.asking(reports).Round(context.Background()))
 	if len(reports.filed) != 2 {
 		t.Fatalf("filed %d once the tracker reads, want two", len(reports.filed))
 	}
@@ -169,57 +167,32 @@ func (b *bench) splitBeneath(id, from string) {
 	b.edit(id, func(item *beads.WorkItem) { item.Parent = from })
 }
 
-// A piece split from a member joins with no person where a reviewer finds it asks
-// for nothing beyond that member, and no question is filed about it: not before
-// its judgment, not while the provider refuses the judgment, and not after it
-// joined. The same holds of a piece split from it before it joined.
-func TestASplitPieceUnderAMemberJoinsWithNoQuestionToAnyone(t *testing.T) {
+// No question is filed about a piece split from a member: not before a role has
+// decided it, and not after it was let in. The same holds of a piece split from it.
+func TestASplitPieceUnderAMemberIsNoOutsideBlocker(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
 	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The member", Status: "open"})
 	b.splitBeneath(piece, member)
+	reports := &fakeReports{}
+	settled := func() {
+		t.Helper()
+		b.must(b.asking(reports).Round(context.Background()))
+		b.owes(b.asking(reports), false)
+		if len(reports.filed) != 0 || len(b.entry().Blockers) != 0 {
+			t.Fatalf("filed %+v about a split piece, want nothing", reports.filed)
+		}
+	}
+	settled()
+	b.decides(domain.RoleDevelopmentManager, true, piece)
+	settled()
+	b.now = b.now.Add(time.Hour)
 	b.splitBeneath(piece+".1", piece)
-	b.edit(piece+".1", func(item *beads.WorkItem) { item.CreatedAt = b.now.Add(time.Second) })
-	reports := &fakeReports{}
-
-	b.failed = &backend.RunResult{IsError: true, UsageLimit: &backend.UsageLimit{}}
-	if err := b.asking(reports).judgeRound(context.Background()); err == nil {
-		t.Fatal("a judgment the provider refused is not said")
-	}
-	if len(reports.filed) != 0 || len(b.entry().Blockers) != 0 {
-		t.Fatalf("filed %+v about a piece still to be judged, want nothing", reports.filed)
-	}
-
-	b.failed, b.now = nil, b.now.Add(RetryAfter)
-	b.edit(piece+".1", func(item *beads.WorkItem) { item.CreatedAt = b.now.Add(time.Second) })
-	b.must(b.asking(reports).judgeRound(context.Background()))
-	b.wants(piece, epicprogress.AnswerInside, true)
-	b.must(b.asking(reports).judgeRound(context.Background()))
-	b.wants(piece+".1", epicprogress.AnswerInside, true)
-	b.owes(b.asking(reports), false)
-	if len(reports.filed) != 0 || len(b.entry().Blockers) != 0 {
-		t.Fatalf("filed %+v about pieces that joined on their own, want nothing", reports.filed)
-	}
-}
-
-// A split piece found to ask for more than its member does not join, starts
-// nothing, and is put to the Lead Product Manager as a question about the epic's
-// scope that gives the judgment's reason. The first report about it is that one.
-func TestASplitPieceUnderAMemberThatAsksForMoreIsAQuestionAboutScope(t *testing.T) {
-	t.Parallel()
-	b := newBench(t)
-	b.items = append(b.items, beads.WorkItem{ID: member, Title: "The member", Status: "open"})
-	b.splitBeneath(piece, member)
-	b.says("outside")
-	reports := &fakeReports{}
-	b.must(b.asking(reports).judgeRound(context.Background()))
-	judged := b.wants(piece, epicprogress.AnswerOutside, false)
-	if len(reports.filed) != 1 {
-		t.Fatalf("filed %d reports, want the one question: %+v", len(reports.filed), reports.filed)
-	}
-	question := reports.filed[0]
-	if question.ID != judged.Question || question.For != domain.RoleProductManager || question.WorkItemID != piece || question.DuringEpic != epic ||
-		!strings.HasPrefix(question.Message, "A question about scope: "+piece) || !strings.Contains(question.Message, "because of the text") {
-		t.Fatalf("filed %+v, want the question about the piece's scope to the Lead Product Manager", question)
+	b.edit(piece+".1", func(item *beads.WorkItem) { item.CreatedAt = b.now.Add(-time.Minute) })
+	settled()
+	b.now = b.now.Add(SettlesWithin)
+	settled()
+	if !b.starts(piece) || !b.leadDecides(piece+".1") {
+		t.Errorf("the piece let in starts: %t, and the undecided one is hers: %t", b.starts(piece), b.leadDecides(piece+".1"))
 	}
 }

@@ -228,7 +228,7 @@ func TestAnotherPaidCallIsCountedAsUnknown(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
 	naming := epicprogress.Naming{WorkItemID: epicID, NamedAt: at}
-	if _, err := b.progress.Call(naming, "judgment:1", "judging a piece", nil, func() (string, error) { return "inside", nil }); err != nil {
+	if _, err := b.progress.CallWhileOpen(naming, "judgment:1", "judging a piece", nil, func() (string, error) { return "inside", nil }); err != nil {
 		t.Fatal(err)
 	}
 	got := b.read(epicID)
@@ -295,7 +295,7 @@ func TestJudgmentsAndChecksOfTheWholeEpicAreInItsCost(t *testing.T) {
 	b.ran(member, 1)
 	naming := epicprogress.Naming{WorkItemID: epicID, NamedAt: at}
 	for _, id := range []string{"review-judgment", "review-check", "review-unpriced", epicprogress.ChecksRun("review-check", "abc")} {
-		if _, err := b.progress.Call(naming, id, "a call", nil, func() (string, error) { return "{}", nil }); err != nil {
+		if _, err := b.progress.CallWhileOpen(naming, id, "a call", nil, func() (string, error) { return "{}", nil }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -355,7 +355,7 @@ func TestJoiningJudgmentsAreInTheEpicsCostAsTheCostLogRecordsThem(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = b.progress.Call(naming, id, epicprogress.JudgmentFor+"whether "+piece+" joins", nil, func() (string, error) {
+		_, err = b.progress.CallWhileOpen(naming, id, epicprogress.JudgmentFor+"whether "+piece+" joins", nil, func() (string, error) {
 			if provider == nil {
 				return `{"answer":"inside"}`, nil // the session ended before any cost was written
 			}
@@ -434,7 +434,7 @@ func TestACostLogLineThatCannotBeReadIsSaidBesideTheEpicsCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.progress.Call(naming, id, epicprogress.JudgmentFor+"whether "+piece+" joins", nil, func() (string, error) {
+	if _, err := b.progress.CallWhileOpen(naming, id, epicprogress.JudgmentFor+"whether "+piece+" joins", nil, func() (string, error) {
 		metered := spend.Metered{Provider: judgingProvider{usd: 0.4, reported: true}, Log: log, Attribution: spend.Attribution{
 			ProductID: product, Agent: "reviewer", Phase: runstate.SpendPhaseReview, AccountAlias: "default",
 			ConfigRevision: "cfg-0123456789ab", Backend: domain.BackendClaudeCode, BranchReviewID: id,

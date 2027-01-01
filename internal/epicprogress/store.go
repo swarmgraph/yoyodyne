@@ -192,9 +192,11 @@ func (s *Store) Ask(naming Naming, piece Piece) error {
 	})
 }
 
-// Judged records what became of a piece that was asked about, and lets it join in
-// the same write where the judgment says it may and nothing has happened since
-// that keeps it out. The operator's record is held still meanwhile, as in Join.
+// Judged records a reviewer's judgment of a piece that was asked about, as an
+// earlier build did, and lets the piece join in the same write where the judgment
+// says it may and nothing has happened since that keeps it out. The operator's
+// record is held still meanwhile, as in Join. No part of the harness has a piece
+// judged, so only tests call it, to make the records earlier builds left.
 func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 	return epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
 		view, epic, err := s.open(record, naming)
@@ -213,9 +215,6 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 			outcome.At = s.now().UTC()
 			joins := outcome.Answer == AnswerInside
 			switch holders := view.Holders(item); {
-			case entry.Has(item):
-				// A later judgment of a piece that joined keeps its one place.
-				joins = false
 			case !joins:
 			case len(holders) > 0:
 				joins = false
@@ -234,65 +233,6 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 			if joins {
 				entry.Joined = append(entry.Joined, Joined{WorkItemID: item, From: piece.From, Judgment: piece.Judgment + ": " + outcome.Why, Session: outcome.Session, At: outcome.At})
 			}
-			// A judgment made once more answers the question it carries where it
-			// was inside, and otherwise leaves that question standing.
-			switch reread := piece.Reread; {
-			case reread == nil:
-			case outcome.Answer == AnswerInside:
-				reread.Answered = true
-			case piece.asksQuestion():
-				piece.Question = reread.Question
-			}
-			return nil
-		})
-	})
-}
-
-// Rejudge begins a new judgment of a piece's text, under a new reservation, once
-// its latest judgment is settled and no judgment judged that text. The latest is
-// kept among the earlier ones. A piece a role left out is judged no more.
-func (s *Store) Rejudge(naming Naming, item, judgment, digest string) error {
-	return epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
-		if _, _, err := s.open(record, naming); err != nil {
-			return err
-		}
-		return s.changePiece(naming, item, func(piece *Piece) error {
-			if piece.Outcome == nil {
-				return fmt.Errorf("the judgment of work item %s is not settled", item)
-			}
-			if _, judged := piece.JudgedAs(digest); judged || digest == "" || judgment == "" {
-				return errUnchanged
-			}
-			if decided, made := piece.Decided(); made && decided.Answer == AnswerOutside {
-				return errUnchanged
-			}
-			piece.Earlier = append(piece.Earlier, EarlierJudgment{Judgment: piece.Judgment, Digest: piece.Digest, Outcome: *piece.Outcome, Question: piece.Question})
-			piece.Judgment, piece.Digest, piece.Outcome, piece.Question, piece.Answered, piece.Seen = judgment, digest, nil, "", nil, nil
-			// Every judgment this build makes is given the text of what the piece
-			// came from (internal/epicjoin).
-			piece.WithSource, piece.Reread = true, nil
-			return nil
-		})
-	})
-}
-
-// Reread begins the one judgment made once more, under a new reservation, of a
-// piece whose latest judgment was outside or cannot tell, made without the text
-// of what it came from, and whose question has no recorded handling
-// (Piece.MayReread). The latest is kept among the earlier ones, and its question
-// is carried, so that judged outside again the same report stands.
-func (s *Store) Reread(naming Naming, item, judgment string) error {
-	return epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
-		if _, _, err := s.open(record, naming); err != nil {
-			return err
-		}
-		return s.changePiece(naming, item, func(piece *Piece) error {
-			if !piece.MayReread() || judgment == "" {
-				return errUnchanged
-			}
-			piece.Earlier = append(piece.Earlier, EarlierJudgment{Judgment: piece.Judgment, Digest: piece.Digest, Outcome: *piece.Outcome, Question: piece.Question})
-			piece.Reread = &Reread{Question: piece.Question}
-			piece.Judgment, piece.Outcome, piece.Question, piece.Seen, piece.WithSource = judgment, nil, "", nil, true
 			return nil
 		})
 	})
@@ -329,35 +269,6 @@ func (s *Store) JoinForRoom(naming Naming, item, digest string) (joined bool, er
 	return joined && err == nil, err
 }
 
-// CopyLate copies the text of a member that has no copy in the operator's
-// record into the naming's entry, once, and answers the copy that stands, which
-// is this one or one made before. A later edit of the member changes nothing.
-func (s *Store) CopyLate(naming Naming, item string, text epicscope.Text) (epicscope.Text, error) {
-	standing := text
-	err := epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
-		_, epic, err := s.open(record, naming)
-		if err != nil {
-			return err
-		}
-		if kept, copied := epic.MemberText(item); copied {
-			standing = kept
-			return nil
-		}
-		if !epic.Has(item) {
-			return fmt.Errorf("work item %s is not a member of epic %s", item, naming.WorkItemID)
-		}
-		return s.change(naming, func(entry *Entry) error {
-			if kept, _, found := entry.MemberText(epic, item); found {
-				standing = kept
-				return errUnchanged
-			}
-			entry.CopiedLate = append(entry.CopiedLate, CopiedLate{WorkItemID: item, Text: text, At: s.now().UTC()})
-			return nil
-		})
-	})
-	return standing, err
-}
-
 // Questioned writes the identifier of the report that puts a piece's latest
 // judgment to the Lead Product Manager, before that report is filed. It answers
 // the identifier that stands, which is this one or one written before.
@@ -375,66 +286,6 @@ func (s *Store) Questioned(naming Naming, item, judgment, report string) (string
 		return nil
 	})
 	return standing, err
-}
-
-// ScopeAnswered writes the Lead Product Manager's recorded handling of the
-// question about scope a piece's latest judgment put to her: when it was
-// recorded, and the operator's reason and what it said, where it recorded that
-// only he can act. An answer already written is left as it is.
-func (s *Store) ScopeAnswered(naming Naming, item, reportID, reason string, recorded time.Time, operator ownership.OperatorReason) error {
-	if recorded.IsZero() || operator.Valid() && strings.TrimSpace(reason) == "" {
-		return errors.New("when the handling was recorded, and its reason where it names the operator, are required")
-	}
-	return s.changePiece(naming, item, func(piece *Piece) error {
-		switch {
-		case piece.Question != reportID || reportID == "":
-			return fmt.Errorf("the latest judgment of work item %s did not ask its question in %s", item, reportID)
-		case piece.Answered != nil:
-			return errUnchanged
-		}
-		answer := ScopeAnswer{At: recorded.UTC()}
-		if operator.Valid() {
-			answer.Operator, answer.Says = operator, strings.TrimSpace(reason)
-		}
-		piece.Answered = &answer
-		return nil
-	})
-}
-
-// OperatorAsked writes the identifier of the one question the harness puts to the
-// operator about a piece, once the Lead Product Manager's handling of its question
-// about scope named him, before that question is filed. It answers the question
-// that stands, which is this one or one written before.
-func (s *Store) OperatorAsked(naming Naming, item string, asked OperatorQuestion) (OperatorQuestion, error) {
-	if !report.ValidID(asked.Report) || asked.At.IsZero() {
-		return OperatorQuestion{}, errors.New("the question to the operator needs a report identifier and a time")
-	}
-	standing := asked
-	err := s.changePiece(naming, item, func(piece *Piece) error {
-		switch answer := piece.Answered; {
-		case answer == nil || answer.Operator == "":
-			return fmt.Errorf("the Lead Product Manager's answer about work item %s does not name the operator", item)
-		case answer.Asked != nil:
-			standing = *answer.Asked
-			return errUnchanged
-		}
-		asked.At = asked.At.UTC()
-		piece.Answered.Asked = &asked
-		return nil
-	})
-	return standing, err
-}
-
-// SawText writes when a text no judgment judged was first seen, while the piece
-// waits on its question. A text already seen keeps its first time.
-func (s *Store) SawText(naming Naming, item, digest string) error {
-	return s.changePiece(naming, item, func(piece *Piece) error {
-		if _, seen := piece.SeenAt(digest); seen || digest == "" {
-			return errUnchanged
-		}
-		piece.Seen = append(piece.Seen, Seen{Digest: digest, At: s.now().UTC()})
-		return nil
-	})
 }
 
 func (s *Store) changePiece(naming Naming, item string, apply func(*Piece) error) error {
@@ -720,8 +571,8 @@ func (s *Store) open(record epicscope.Record, naming Naming) (View, epicscope.Ep
 	return view, epic, err
 }
 
-// Alone holds the making of judgments against every other process, so that two do
-// not make the same call at once. Nothing is held where another process has it.
+// Alone holds the round over the epics against every other process, so that two do
+// not file the same question at once. Nothing is held where another process has it.
 func (s *Store) Alone() (release func() error, held bool, err error) {
 	root, err := runstate.PinStateRoot(s.stateRoot)
 	if err != nil {
@@ -735,7 +586,7 @@ func (s *Store) Alone() (release func() error, held bool, err error) {
 	defer product.Close()
 	lock, err := product.OpenLock(judgingLockName, 0o600)
 	if err != nil {
-		return nil, false, fmt.Errorf("open the lock on joining judgments: %w", err)
+		return nil, false, fmt.Errorf("open the lock on the round over the epics: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -865,40 +716,32 @@ const (
 	Found
 )
 
-// Call makes one paid call for an epic, once. It is reserved before send. A
-// reservation already there is never sent again without looking it up first: a
-// result kept, or found by lookUp, is the answer; one that was never sent is
-// sent; and one that cannot be told is kept as unknown, with what lookUp says of
-// it, and is ErrResultUnknown from then on. A send that fails leaves the reservation to be looked up. The
-// caller makes sure no other process makes the same call at once.
-func (s *Store) Call(naming Naming, id, purpose string, lookUp func() (string, Looked, error), send func() (string, error)) (string, error) {
-	return s.call(naming, id, purpose, s.reserve, lookUp, send)
-}
-
-// CallWhileOpen is Call for a naming that has not ended. The reservation is made
-// while the operator's record is held still, and is refused for a naming that has
-// ended, was never made, or whose progress cannot be read, so nothing is paid for
-// one whatever the one decision answered. Epic mode being off does not refuse it.
+// CallWhileOpen makes one paid call for an epic that has not ended, once. It is
+// reserved before send. A reservation already there is never sent again without
+// looking it up first: a result kept, or found by lookUp, is the answer; one that
+// was never sent is sent; and one that cannot be told is kept as unknown, with what
+// lookUp says of it, and is ErrResultUnknown from then on. A send that fails leaves
+// the reservation to be looked up. The caller makes sure no other process makes the
+// same call at once.
+//
+// The reservation is made while the operator's record is held still, and is refused
+// for a naming that has ended, was never made, or whose progress cannot be read, so
+// nothing is paid for one whatever the one decision answered. Epic mode being off
+// does not refuse it.
 func (s *Store) CallWhileOpen(naming Naming, id, purpose string, lookUp func() (string, Looked, error), send func() (string, error)) (string, error) {
-	reserve := func(naming Naming, reservation Reservation) (standing Reservation, made bool, err error) {
-		err = epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
-			view, _, err := s.open(record, naming)
-			if err != nil {
-				return err
-			}
-			if why := view.Unreadable(naming); why != "" {
-				return fmt.Errorf("the progress of epic %s cannot be read: %s", naming.WorkItemID, why)
-			}
-			standing, made, err = s.reserve(naming, reservation)
+	var reserved Reservation
+	var made bool
+	err := epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
+		view, _, err := s.open(record, naming)
+		if err != nil {
 			return err
-		})
-		return standing, made, err
-	}
-	return s.call(naming, id, purpose, reserve, lookUp, send)
-}
-
-func (s *Store) call(naming Naming, id, purpose string, reserve func(Naming, Reservation) (Reservation, bool, error), lookUp func() (string, Looked, error), send func() (string, error)) (string, error) {
-	reserved, made, err := reserve(naming, Reservation{ID: id, For: purpose})
+		}
+		if why := view.Unreadable(naming); why != "" {
+			return fmt.Errorf("the progress of epic %s cannot be read: %s", naming.WorkItemID, why)
+		}
+		reserved, made, err = s.reserve(naming, Reservation{ID: id, For: purpose})
+		return err
+	})
 	if err != nil {
 		return "", err
 	}

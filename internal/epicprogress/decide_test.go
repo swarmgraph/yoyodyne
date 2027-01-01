@@ -258,10 +258,8 @@ func TestADecisionStandsOverAnyJudgmentAndKeepsWhoAndWhy(t *testing.T) {
 	if says := view(t, b.root).AnsweredByRereading()[question]; !strings.Contains(says, "decided in by the development manager") {
 		t.Errorf("the question is said to be answered as %q", says)
 	}
-	// A new text is judged as any is; a stopped piece is judged no more.
-	must(t, b.store.Rejudge(b.naming, piece, "judge-2", "another text"))
 	b.decided(lead, false, piece)
-	must(t, errors.Join(b.store.Judged(b.naming, piece, Outcome{Answer: AnswerInside, Why: "late", Session: "session-2"}), b.store.Rejudge(b.naming, piece, "judge-3", "a third text")))
+	must(t, b.store.Judged(b.naming, piece, Outcome{Answer: AnswerInside, Why: "late", Session: "session-2"}))
 	if kept, _ := entry(t, b.root, b.naming).Asked(piece); kept.Outcome == nil || kept.Outcome.Role != lead || b.inEpic(piece) {
 		t.Errorf("a judgment undid the stop: %+v", kept.Outcome)
 	}

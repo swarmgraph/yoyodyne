@@ -117,7 +117,7 @@ func TestEveryFieldIsWrittenAndReadBack(t *testing.T) {
 	// A reservation another record holds is only pointed to, and once.
 	must(t, errors.Join(store.Point(a, "run-1", "a run", "the record of run run-1"), store.Point(a, "run-1", "a run", "again")))
 	wantError(t, store.settle(a, "run-1", Result{Says: "landed"}), "another record holds it")
-	_, err := store.Call(a, "judge-1", "a joining judgment", nil, func() (string, error) { return "inside", nil })
+	_, err := store.CallWhileOpen(a, "judge-1", "a joining judgment", nil, func() (string, error) { return "inside", nil })
 	must(t, err)
 	want := Entry{Naming: a, BegunAt: at, NamedBeforeKept: true,
 		Joined: []Joined{joins(piece)}, Comments: kept.Comments, Checks: kept.Checks, Deliveries: kept.Deliveries,
@@ -328,9 +328,9 @@ func TestACallIsReservedBeforeItIsMadeAndMadeOnce(t *testing.T) {
 	t.Parallel()
 	root, a, _ := twoNamed(t)
 	must(t, storeAt(t, root).Point(a, "run-1", "a run", "the record of run run-1"))
-	_, err := storeAt(t, root).Call(a, "run-1", "a run", nil, nil)
+	_, err := storeAt(t, root).CallWhileOpen(a, "run-1", "a run", nil, nil)
 	wantError(t, err, "already reserved in the record of run")
-	_, err = storeAt(t, root).Call(a, "judge-1", "a judgment", nil, func() (string, error) {
+	_, err = storeAt(t, root).CallWhileOpen(a, "judge-1", "a judgment", nil, func() (string, error) {
 		got := entry(t, root, a).Reservations
 		if len(got) != 2 || got[1].ID != "judge-1" || got[1].Result != nil {
 			t.Errorf("while it was made the reservations were %+v", got)
@@ -338,8 +338,8 @@ func TestACallIsReservedBeforeItIsMadeAndMadeOnce(t *testing.T) {
 		return "inside", nil
 	})
 	must(t, err)
-	if says, err := storeAt(t, root).Call(a, "judge-1", "a judgment", nil, nil); err != nil || says != "inside" {
-		t.Fatalf("made again, Call() = %q, %v", says, err)
+	if says, err := storeAt(t, root).CallWhileOpen(a, "judge-1", "a judgment", nil, nil); err != nil || says != "inside" {
+		t.Fatalf("made again, CallWhileOpen() = %q, %v", says, err)
 	}
 }
 
@@ -361,11 +361,11 @@ func TestAReservationWithNoResultIsLookedUpBeforeAnythingIsSentAgain(t *testing.
 			t.Parallel()
 			root, a, _ := twoNamed(t)
 			cut := errors.New("cut off")
-			if _, err := storeAt(t, root).Call(a, "judge-1", "a judgment", nil, func() (string, error) { return "", cut }); !errors.Is(err, cut) {
+			if _, err := storeAt(t, root).CallWhileOpen(a, "judge-1", "a judgment", nil, func() (string, error) { return "", cut }); !errors.Is(err, cut) {
 				t.Fatal(err)
 			}
 			looked, sent := false, false
-			_, err := storeAt(t, root).Call(a, "judge-1", "a judgment",
+			_, err := storeAt(t, root).CallWhileOpen(a, "judge-1", "a judgment",
 				func() (string, Looked, error) { looked = true; return test.says, test.looked, nil },
 				func() (string, error) {
 					if !looked {
@@ -383,7 +383,7 @@ func TestAReservationWithNoResultIsLookedUpBeforeAnythingIsSentAgain(t *testing.
 				t.Fatalf("the result kept is %+v, want %+v", got, test.result)
 			}
 			if unknown {
-				if _, err := storeAt(t, root).Call(a, "judge-1", "a judgment", nil, nil); !errors.Is(err, ErrResultUnknown) {
+				if _, err := storeAt(t, root).CallWhileOpen(a, "judge-1", "a judgment", nil, nil); !errors.Is(err, ErrResultUnknown) {
 					t.Fatalf("asked once more: %v", err)
 				}
 			}
@@ -635,7 +635,7 @@ type heldForDigest beads.LongText
 
 func (h heldForDigest) LongText() beads.LongText { return beads.LongText(h) }
 
-// The digest a joining judgment is kept under is the same for an item whose
+// The digest a decision about a piece is kept under is the same for an item whose
 // text a saved tracker reading holds undecoded as for the item read whole.
 func TestTextDigestReadsHeldText(t *testing.T) {
 	t.Parallel()

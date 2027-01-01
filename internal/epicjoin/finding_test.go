@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
@@ -54,54 +53,6 @@ func (b *bench) findingQuestions() []report.Report {
 		}
 	}
 	return questions
-}
-
-func TestAFindingJudgedInsideJoinsAndMayStart(t *testing.T) {
-	t.Parallel()
-	b := newBench(t)
-	b.items = append(b.items, beads.WorkItem{ID: member, Title: "Make retries bounded", Description: "Every retry loop stops.", Status: "open"})
-	from := b.admit(finding)
-	if b.starts(finding) {
-		t.Fatal("the finding starts before it is judged")
-	}
-	b.round()
-	b.wants(finding, epicprogress.AnswerInside, true)
-	joined := b.entry().Joined[0]
-	if joined.From != epicprogress.FromFinding(from) || joined.Reason() != "because of the text" || joined.Session != "session-1" {
-		t.Errorf("it joined as %+v", joined)
-	}
-	request := b.requests[0]
-	// The session judging it is given the epic, each member's text and the report,
-	// and is a fresh one: it is neither the finder's nor the Lead Product Manager's.
-	for _, want := range []string{"as it read when named", "Every retry loop stops.", "the member's retry loop never gives up", from, "Text of " + finding} {
-		if !strings.Contains(request.Prompt, want) {
-			t.Errorf("the judging session is not given %q:\n%s", want, request.Prompt)
-		}
-	}
-	if request.System != findingSystem || !strings.Contains(request.System, "You did not find the finding, you did not write it") {
-		t.Errorf("the judging session is told %q", request.System)
-	}
-	if len(b.findingQuestions()) != 0 || len(b.questions()) != 0 {
-		t.Errorf("a finding that joined asks somebody: %+v %+v", b.findingQuestions(), b.questions())
-	}
-	if _, late, found := b.entry().MemberText(b.recordEpic(), member); !found || !late {
-		t.Error("the member's text was not copied, late, for the judgment")
-	}
-}
-
-func TestAFindingThatWaitsOnOpenWorkOutsideDoesNotJoin(t *testing.T) {
-	t.Parallel()
-	b := newBench(t)
-	b.admit(finding)
-	b.edit(finding, func(item *beads.WorkItem) {
-		item.Dependencies = []beads.Dependency{{ID: "yoyodyne-outside", Type: beads.BlocksDependency}, {ID: "yoyodyne-finished", Type: beads.BlocksDependency}}
-	})
-	b.items = append(b.items, beads.WorkItem{ID: "yoyodyne-outside", Status: "open"}, beads.WorkItem{ID: "yoyodyne-finished", Status: "closed"})
-	b.round()
-	asked := b.wants(finding, epicprogress.AnswerOutside, false)
-	if len(b.requests) != 0 || strings.Join(asked.Outcome.Blocking, " ") != "yoyodyne-outside" {
-		t.Fatalf("made %d calls and kept it as %+v", len(b.requests), asked.Outcome)
-	}
 }
 
 // Only the item the admitting act creates is recorded, only while epic mode is on

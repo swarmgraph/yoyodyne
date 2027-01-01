@@ -8,18 +8,34 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
-// sentAndLost makes the judgment of the piece once with nothing kept of its
-// answer, so its result cannot be known once it is looked up.
-func (b *bench) sentAndLost() {
+// sentAndLost records a split piece whose judgment an earlier build sent, and whose
+// result cannot be known.
+func (b *bench) sentAndLost(id string) {
 	b.t.Helper()
-	stopped := b.joiner()
-	stopped.Log = cutOff{stopped.Log, execution.EventReviewCompleted}
-	if stopped.judgeRound(context.Background()) == nil {
-		b.t.Fatal("it was not stopped")
+	store, err := b.store()
+	b.must(err)
+	naming := epicprogress.Of(b.recordEpic())
+	b.must(store.Ask(naming, epicprogress.Piece{WorkItemID: id, From: member, Judgment: "judge-" + id, Digest: epicprogress.TextDigest(b.read(id)), WithSource: true}))
+	b.lost("judge-"+id, epicprogress.PieceJudgmentFor+id+" joins", new(int))
+}
+
+// lost makes a paid call that is sent, answers nothing that was kept, and is looked
+// up with no trace of it found, and counts the times it is sent.
+func (b *bench) lost(call, purpose string, sent *int) {
+	b.t.Helper()
+	store, err := b.store()
+	b.must(err)
+	cannotTell := func() (string, epicprogress.Looked, error) { return "", epicprogress.CannotTell, nil }
+	for range 2 {
+		if _, err := store.CallWhileOpen(epicprogress.Of(b.recordEpic()), call, purpose, cannotTell, func() (string, error) {
+			*sent++
+			return "", errors.New("the process stopped")
+		}); err == nil {
+			b.t.Fatal("the lost call answered")
+		}
 	}
 }
 
@@ -45,21 +61,10 @@ func (b *bench) handle(id string, role domain.AgentRole) {
 
 const lostCheck = "check-lost"
 
-// checkLost makes a check of the whole epic that is sent, answers nothing that was
-// kept, and is looked up with no trace of it found, and counts the times it is sent.
+// checkLost is a check of the whole epic that was lost.
 func (b *bench) checkLost(sent *int) {
 	b.t.Helper()
-	store, err := b.store()
-	b.must(err)
-	cannotTell := func() (string, epicprogress.Looked, error) { return "", epicprogress.CannotTell, nil }
-	for range 2 {
-		if _, err := store.Call(epicprogress.Of(b.recordEpic()), lostCheck, epicprogress.CheckFor+" "+epic+" at commit abc", cannotTell, func() (string, error) {
-			*sent++
-			return "", errors.New("the process stopped")
-		}); err == nil {
-			b.t.Fatal("the lost check answered")
-		}
-	}
+	b.lost(lostCheck, epicprogress.CheckFor+" "+epic+" at commit abc", sent)
 }
 
 // A paid call whose result cannot be known files one report to the development

@@ -120,8 +120,8 @@ type Entry struct {
 	Deliveries      []Delivery    `json:"deliveries,omitempty"`
 	Reservations    []Reservation `json:"reservations,omitempty"`
 	// CopiedLate is the text of each member put in before the operator's record
-	// copied members' texts, copied the first time a piece of it was judged and
-	// used from then on.
+	// copied members' texts, which an earlier build copied the first time a
+	// reviewer judged a piece of it. It is kept and nothing reads it.
 	CopiedLate []CopiedLate `json:"copied_late,omitempty"`
 	// Blockers is each open item outside the epic found able to block a member,
 	// with the question about scope filed for it. One item files one question
@@ -139,18 +139,6 @@ type CopiedLate struct {
 
 // RecordKey is the member copied (recordjson.Keyed).
 func (c CopiedLate) RecordKey() string { return c.WorkItemID }
-
-// MemberText is the text a piece split from a member is judged against: the copy
-// the operator's act made, or the one copied late. late says it is the second.
-func (e Entry) MemberText(epic epicscope.Epic, item string) (text epicscope.Text, late, found bool) {
-	if text, copied := epic.MemberText(item); copied {
-		return text, false, true
-	}
-	if at := slices.IndexFunc(e.CopiedLate, func(c CopiedLate) bool { return c.WorkItemID == item }); at >= 0 {
-		return e.CopiedLate[at].Text, true, true
-	}
-	return epicscope.Text{}, false, false
-}
 
 // Blocker is an open item outside the epic that a scheduler pass found able to
 // block a member, the member, how it is linked, and the report that asks the
@@ -204,9 +192,11 @@ const LeastMayJoin = 12
 func MayJoin(epic epicscope.Epic) int { return max(LeastMayJoin, 2*len(epic.Members)) }
 
 // Piece is one made by an act that may let it join, and whether it did. Judgment
-// is the reservation of its latest judgment, and Outcome is nil until it is
-// judged. docs/designs/epic-mode-design.md says in section 5 how a piece
-// edited after it was judged is judged again.
+// names its latest decision, and Outcome is nil until it is decided.
+//
+// A role decides a piece (decide.go). In earlier builds a reviewer session judged
+// it, and what those builds recorded is still read and written back: every field
+// that only such a judgment fills says so.
 type Piece struct {
 	WorkItemID string    `json:"work_item_id"`
 	From       string    `json:"from"`
@@ -223,8 +213,8 @@ type Piece struct {
 	// has read her recorded handling of it.
 	Answered *ScopeAnswer `json:"answered,omitempty"`
 	// Seen is when each text that no judgment judged was first seen while the
-	// piece waited on its question, so that only an edit seen after her answer
-	// is judged.
+	// piece waited on its question. Only a reviewer's judgment needed it: it is
+	// kept and nothing reads it.
 	Seen []Seen `json:"seen,omitempty"`
 	// Earlier is each judgment of an earlier text, oldest first.
 	Earlier []EarlierJudgment `json:"earlier,omitempty"`
@@ -249,20 +239,13 @@ type Piece struct {
 // RecordKey is the piece (recordjson.Keyed).
 func (p Piece) RecordKey() string { return p.WorkItemID }
 
-// Reread is a question about scope that a judgment made once more answers. Judged
-// inside, Answered is set: the judgment answered the question, which the Lead
-// Product Manager's next pass is shown unhandled. Judged otherwise, the piece's
-// Question is that same report again, so no second one is filed.
+// Reread is a question about scope that a later judgment answered, or was made to
+// answer. Answered is set where that judgment was inside, or where a piece turned
+// away for the limit joined once there was room: the Lead Product Manager's next
+// pass is shown the question with its answer.
 type Reread struct {
 	Question string `json:"question"`
 	Answered bool   `json:"answered,omitempty"`
-}
-
-// MayReread reports a piece whose latest judgment, of outside or cannot tell, was
-// made without the text of what it came from, and whose question has no recorded
-// handling: it is judged once more with that text.
-func (p Piece) MayReread() bool {
-	return !p.WithSource && p.Reread == nil && p.Outcome != nil && p.Outcome.Answer.Asks() && p.Question != "" && p.Answered == nil
 }
 
 // turnedAwayBefore reports a piece an earlier judgment of which was not made
@@ -273,11 +256,9 @@ func (p Piece) turnedAwayBefore() bool {
 
 // ScopeAnswer is what the Lead Product Manager's handling of a question about
 // scope recorded: when, and, where it recorded that only the operator can act,
-// the reason from his closed list and her words. Naming him decides only that he
-// is asked: the harness puts one question to him (Asked), and the piece waits and
-// is judged no more. Any other answer has the development manager act on it: a
-// piece rewritten is judged again at the first edit seen after it, and one she
-// leaves out stays as it is.
+// the reason from his closed list and her words. Only a build in which a reviewer
+// judged pieces writes it. Where it named the operator, that build put one question
+// to him (Asked), and his answer to it still stands.
 type ScopeAnswer struct {
 	At       time.Time                `json:"at"`
 	Operator ownership.OperatorReason `json:"operator,omitempty"`
@@ -288,7 +269,7 @@ type ScopeAnswer struct {
 	Asked *OperatorQuestion `json:"asked,omitempty"`
 }
 
-// OperatorQuestion is the question about scope the harness put to the operator
+// OperatorQuestion is the question about scope an earlier build put to the operator
 // once the Lead Product Manager's handling named him. It is built from the
 // identifiers and offers what where the piece stands allows: a piece that never
 // joined is offered the add, and one that joined, whose edited text was judged
@@ -341,8 +322,8 @@ type EarlierJudgment struct {
 // RecordKey is the judgment and the text it judged (recordjson.Keyed).
 func (e EarlierJudgment) RecordKey() string { return e.Judgment + " " + e.Digest }
 
-// TextDigest is the digest of what a joining judgment judges of an item: its
-// title, description and acceptance criteria. Its notes, priority and labels are
+// TextDigest is the digest of what is decided about an item that may join an epic:
+// its title, description and acceptance criteria. Its notes, priority and labels are
 // not part of it.
 func TextDigest(item beads.WorkItem) string {
 	item = item.WithText()
@@ -365,15 +346,6 @@ func (p Piece) JudgedAs(digest string) (Answer, bool) {
 		}
 	}
 	return "", false
-}
-
-// SeenAt is when a text was first seen while the piece waited on its question.
-func (p Piece) SeenAt(digest string) (time.Time, bool) {
-	at := slices.IndexFunc(p.Seen, func(seen Seen) bool { return seen.Digest == digest })
-	if at < 0 {
-		return time.Time{}, false
-	}
-	return p.Seen[at].At, true
 }
 
 // TextWaits reads the records and answers TextWait for one reading of an item.
@@ -1333,7 +1305,8 @@ func (e Entry) RunsReserved() []string {
 }
 
 // CallsReserved is each paid call reserved for a naming that is not a run's
-// start: a joining judgment or a check of the whole epic. A run of the declared
+// start: a check of the whole epic, the judgment of a review comment, or the
+// judgment of a piece an earlier build made. A run of the declared
 // checks, or of an environment's test, calls no provider and is not one
 // (ChecksRunsReserved).
 func (e Entry) CallsReserved() []Reservation {
@@ -1346,10 +1319,12 @@ func (e Entry) CallsReserved() []Reservation {
 const CheckFor = "the check of the whole epic"
 
 // JudgmentFor begins what the reservation of a judgment against a named epic is
-// for: of whether a piece joins it, or of whether a review comment is inside it.
+// for: of whether a review comment is inside it or, in earlier builds, of whether
+// a piece joins it.
 const JudgmentFor = "the judgment of "
 
-// PieceJudgmentFor begins what the reservation of a piece's judgment is for.
+// PieceJudgmentFor begins what the reservation of a piece's judgment is for, in the
+// records of the builds that made one.
 const PieceJudgmentFor = JudgmentFor + "whether "
 
 const checksRunPrefix = "checks:"

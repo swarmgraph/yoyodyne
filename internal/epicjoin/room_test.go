@@ -1,6 +1,7 @@
 package epicjoin
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
 // Pieces a reviewer judged inside that were turned away because as many had joined
@@ -24,13 +26,13 @@ func (b *bench) fill() {
 func (b *bench) fillFrom(from string) {
 	b.t.Helper()
 	for at := range epicprogress.LeastMayJoin {
-		b.split(fmt.Sprintf("%s.%d", from, at+1), from)
+		id := fmt.Sprintf("%s.%d", from, at+1)
+		b.split(id, from)
+		b.judged(id, epicprogress.AnswerInside)
 	}
-	b.round()
 	if joined := len(b.entry().Joined); joined != epicprogress.LeastMayJoin {
 		b.t.Fatalf("%d pieces joined, want %d", joined, epicprogress.LeastMayJoin)
 	}
-	b.requests = nil
 }
 
 // members has the operator put in items until the epic has this many members.
@@ -42,6 +44,23 @@ func (b *bench) members(want int) {
 	}
 }
 
+// answeredByRereading is what the Lead Product Manager's pass is shown beside each
+// question about scope that is already answered.
+func (b *bench) answeredByRereading() map[string]string {
+	b.t.Helper()
+	store, err := b.store()
+	b.must(err)
+	answered, err := store.AnsweredByRereading()
+	b.must(err)
+	return answered
+}
+
+// failingAppend stops the process between writing a question's identifier and
+// filing it.
+type failingAppend struct{ Reports }
+
+func (failingAppend) Append(report.Report) error { return errors.New("the process stopped") }
+
 func (b *bench) take(id string) {
 	b.t.Helper()
 	_, err := b.operator().Remove(epic, id, "not needed", b.now)
@@ -51,13 +70,7 @@ func (b *bench) take(id string) {
 // turnedAway records a piece a reviewer judged inside when there was no room.
 func (b *bench) turnedAway(id string) {
 	b.t.Helper()
-	store, err := b.store()
-	b.must(err)
-	naming := epicprogress.Of(b.recordEpic())
-	if _, asked := b.entry().Asked(id); !asked {
-		b.must(store.Ask(naming, epicprogress.Piece{WorkItemID: id, From: member, Judgment: "judge-" + id, Digest: epicprogress.TextDigest(b.read(id)), WithSource: true}))
-	}
-	b.must(store.Judged(naming, id, epicprogress.Outcome{Answer: epicprogress.AnswerInside, Why: "because of the text", Session: "session-" + id}))
+	b.judged(id, epicprogress.AnswerInside)
 	b.wants(id, epicprogress.AnswerLimit, false)
 }
 

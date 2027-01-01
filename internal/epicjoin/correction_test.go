@@ -39,46 +39,6 @@ func (b *bench) corrected(id, check string) {
 	b.split(id, epic)
 }
 
-// A correcting piece is told apart by the owed correction that names it, not by its
-// notes: it is noted, then judged in a session of its own, and joins from the check
-// only where that session answers inside.
-func TestACorrectingPieceJoinsOnlyByItsJudgment(t *testing.T) {
-	t.Parallel()
-	for answer, joins := range map[epicprogress.Answer]bool{epicprogress.AnswerInside: true, epicprogress.AnswerOutside: false} {
-		t.Run(string(answer), func(t *testing.T) {
-			t.Parallel()
-			b := newBench(t)
-			b.checked("check-1")
-			b.corrected(correcting, "check-1")
-			b.says(string(answer))
-			if b.starts(correcting) {
-				t.Fatal("it starts before it is judged")
-			}
-			noted := map[string]string{}
-			joiner := b.joiner()
-			joiner.Note = func(_ context.Context, item, note string) error { noted[item] += note; return nil }
-			if owed, err := joiner.Owed(context.Background()); err != nil || !owed {
-				t.Fatalf("owed %t, %v, want its judgment owed", owed, err)
-			}
-			b.must(joiner.judgeRound(context.Background()))
-			if !strings.Contains(noted[correcting], "check-1") || !strings.Contains(noted[correcting], "0f35eeff1e4a") || !b.entry().Checks[0].Owed.Noted {
-				t.Fatalf("noted %q, recorded %+v, want the note of fixed form written and recorded", noted, b.entry().Checks[0].Owed)
-			}
-			asked := b.wants(correcting, answer, joins)
-			if asked.From != epicprogress.FromCheck("check-1") || len(b.requests) != 1 || !strings.Contains(b.requests[0].Prompt, "made from the check check-1") {
-				t.Fatalf("asked %+v with %d requests", asked, len(b.requests))
-			}
-			if joins && b.entry().Joined[0].Session != "session-1" {
-				t.Errorf("it joined as %+v", b.entry().Joined[0])
-			}
-			b.must(joiner.judgeRound(context.Background()))
-			if len(b.requests) != 1 || len(noted) != 1 || strings.Count(noted[correcting], "check-1") != 1 {
-				t.Errorf("a second reading judged %d times and noted %q", len(b.requests), noted)
-			}
-		})
-	}
-}
-
 // A note of the fixed form that no owed correction matches makes nothing join, and
 // a piece written under the epic that names no check is not a correction.
 func TestANoteNoCorrectionMatchesMakesNothingJoin(t *testing.T) {
@@ -97,7 +57,7 @@ func TestANoteNoCorrectionMatchesMakesNothingJoin(t *testing.T) {
 	if owed, err := b.joiner().Owed(context.Background()); err != nil || owed {
 		t.Fatalf("owed %t, %v, want nothing owed", owed, err)
 	}
-	b.round()
+	b.rounds()
 	for _, id := range []string{"yoyodyne-claims", "yoyodyne-names-nothing"} {
 		if _, asked := b.entry().Asked(id); asked || b.starts(id) || len(b.requests) != 0 {
 			t.Errorf("%s was asked about (%t) or starts (%t)", id, asked, b.starts(id))
@@ -105,45 +65,53 @@ func TestANoteNoCorrectionMatchesMakesNothingJoin(t *testing.T) {
 	}
 }
 
-// A piece the development manager wrote for a comment on a member's merged pull
-// request is told apart by the comment's owed correction: it is noted, judged in a
-// session given the member and the comment, and joins only where it answers inside.
-func TestAPieceForAMergedCommentJoinsOnlyByItsJudgment(t *testing.T) {
+// A correcting piece is told apart by the owed correction that names it, a check's
+// or a review comment's, and not by its notes: it is noted once, recorded as made
+// from that correction, and the Lead Product Manager decides it where no role has.
+func TestACorrectingPieceIsNotedOnceAndRecordedFromItsCorrection(t *testing.T) {
 	t.Parallel()
-	for answer, joins := range map[epicprogress.Answer]bool{epicprogress.AnswerInside: true, epicprogress.AnswerOutside: false} {
-		t.Run(string(answer), func(t *testing.T) {
-			t.Parallel()
-			b := newBench(t)
+	for name, test := range map[string]struct {
+		owe  func(*bench)
+		from string
+		note []string
+	}{
+		"a check": {from: epicprogress.FromCheck("check-1"), note: []string{"check-1", "0f35eeff1e4a"}, owe: func(b *bench) {
+			b.checked("check-1")
+			b.corrected(correcting, "check-1")
+		}},
+		"a review comment": {from: epicprogress.FromComment("comment-21"), note: []string{"review comment comment-21 on merged pull request #7"}, owe: func(b *bench) {
 			store, err := b.store()
 			b.must(err)
-			record, err := epicscope.Read(b.root, product)
-			b.must(err)
-			named, _ := record.Named(epic)
-			_, _, err = store.MergedCommentRead(epicprogress.Of(named), epicprogress.Comment{ID: "comment-21", Member: member, PullRequest: 7}, "teammate said: the flag still has the old name")
+			_, _, err = store.MergedCommentRead(epicprogress.Of(b.recordEpic()), epicprogress.Comment{ID: "comment-21", Member: member, PullRequest: 7}, "teammate said: the flag still has the old name")
 			b.must(err)
 			_, err = store.CorrectingComment(epic, "comment-21", correcting)
 			b.must(err)
 			b.split(correcting, epic)
-			b.says(string(answer))
-			if b.starts(correcting) {
-				t.Fatal("it starts before it is judged")
-			}
-			noted := map[string]string{}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t)
+			test.owe(b)
+			var noted []string
 			joiner := b.joiner()
-			joiner.Note = func(_ context.Context, item, note string) error { noted[item] += note; return nil }
-			b.must(joiner.judgeRound(context.Background()))
-			if !strings.Contains(noted[correcting], "review comment comment-21 on merged pull request #7") || !b.entry().Comments[0].Owed.Noted {
-				t.Fatalf("noted %q, recorded %+v, want the note of fixed form written and recorded", noted, b.entry().Comments[0].Owed)
+			joiner.Note = func(_ context.Context, item, note string) error { noted = append(noted, item+": "+note); return nil }
+			b.owes(joiner, true)
+			b.must(joiner.Round(context.Background()))
+			b.must(joiner.Round(context.Background()))
+			if len(noted) != 1 || !strings.HasPrefix(noted[0], correcting) {
+				t.Fatalf("noted %q, want one note on the piece", noted)
 			}
-			asked := b.wants(correcting, answer, joins)
-			if asked.From != epicprogress.FromComment("comment-21") || len(b.requests) != 1 ||
-				!strings.Contains(b.requests[0].Prompt, "the flag still has the old name") || !strings.Contains(b.requests[0].Prompt, "merged pull request #7") {
-				t.Fatalf("asked %+v with %d requests", asked, len(b.requests))
+			for _, says := range test.note {
+				if !strings.Contains(noted[0], says) {
+					t.Errorf("the note does not say %q: %s", says, noted[0])
+				}
 			}
-			b.must(joiner.judgeRound(context.Background()))
-			if len(b.requests) != 1 || strings.Count(noted[correcting], "comment-21") != 1 {
-				t.Errorf("a second reading judged %d times and noted %q", len(b.requests), noted)
+			asked, _ := b.entry().Asked(correcting)
+			if asked.From != test.from || asked.Outcome != nil || b.starts(correcting) || !b.leadDecides(correcting) || len(b.requests) != 0 {
+				t.Errorf("recorded as %+v after %d calls, and it starts: %t", asked, len(b.requests), b.starts(correcting))
 			}
+			b.owes(joiner, false)
 		})
 	}
 }

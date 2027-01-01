@@ -17,33 +17,33 @@ type gatedJoins struct {
 
 func (g *gatedJoins) Owed(context.Context) (bool, error) { return g.owed, nil }
 
-func (g *gatedJoins) Judge(context.Context) (float64, error) {
+func (g *gatedJoins) Round(context.Context) error {
 	g.calls <- struct{}{}
 	<-g.gate
-	return 2, g.err
+	return g.err
 }
 
-// The judgments are made beside the pull, one round at a time, and what they cost
-// and what went wrong are on the schedule once the round is collected.
-func TestPiecesOfANamedEpicAreJudgedBesideThePull(t *testing.T) {
+// The pieces are settled beside the pull, one round at a time, and what went wrong
+// is on the schedule once the round is collected.
+func TestPiecesOfANamedEpicAreSettledBesideThePull(t *testing.T) {
 	t.Parallel()
-	joins := &gatedJoins{calls: make(chan struct{}, 2), gate: make(chan struct{}), err: errors.New("no capacity")}
+	joins := &gatedJoins{calls: make(chan struct{}, 2), gate: make(chan struct{}), err: errors.New("the disk is full")}
 	firings := newRecurringFirings(context.Background())
 	defer firings.cancel(nil)
 	scheduler := Scheduler{Now: time.Now}
 	var schedule Schedule
-	judge := func(pull Pull, starting bool) {
-		scheduler.judgeEpicPieces(context.Background(), &schedule, pull, firings, starting)
+	round := func(pull Pull, starting bool) {
+		scheduler.settleEpicPieces(context.Background(), &schedule, pull, firings, starting)
 	}
-	judge(Pull{}, true)
-	judge(Pull{EpicJoins: joins}, true)
+	round(Pull{}, true)
+	round(Pull{EpicJoins: joins}, true)
 	joins.owed = true
-	judge(Pull{EpicJoins: joins}, false)
+	round(Pull{EpicJoins: joins}, false)
 	if firings.taking(epicJoinsTask) {
 		t.Fatal("a round was started with nothing owed, or while the session drains")
 	}
-	judge(Pull{EpicJoins: joins}, true)
-	judge(Pull{EpicJoins: joins}, true)
+	round(Pull{EpicJoins: joins}, true)
+	round(Pull{EpicJoins: joins}, true)
 	select {
 	case <-joins.calls:
 	case <-time.After(30 * time.Second):
@@ -51,7 +51,7 @@ func TestPiecesOfANamedEpicAreJudgedBesideThePull(t *testing.T) {
 	}
 	close(joins.gate)
 	scheduler.collectFirings(&schedule, firings, &recurringWatch{}, true)
-	if len(joins.calls) != 0 || schedule.SpentUSD != 2 || firings.taking(epicJoinsTask) || !strings.Contains(schedule.Render(), "no capacity") {
+	if len(joins.calls) != 0 || schedule.SpentUSD != 0 || firings.taking(epicJoinsTask) || !strings.Contains(schedule.Render(), "the disk is full") {
 		t.Errorf("%d more rounds, spent %v, and the schedule says\n%s", len(joins.calls), schedule.SpentUSD, schedule.Render())
 	}
 }
