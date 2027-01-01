@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: 0442860e9358b59d35027014823c27793671db22
+checked_at: 5f056351f225388efad12f8312b4e0a53c72fb01
 built: partly built
 parent: configuration
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T18:40:51.475233Z
-    reason: Carries the approved change that adds a path named Requests between the roles and keeps Delivery to the handoffs on the way to a landed change. With this project's configuration the page opened on 34 of 48 arrows, because six handoffs that are not on that route had no other path to be on. It also states the test that limits what Delivery draws. Read against the list of handoffs at main 9a6f521d2. No test was run.
+    at: 2027-01-01T19:43:04.738714Z
+    reason: Marks pieces 3 and 4 built in the list of build pieces, as the development manager asked. The list still gave them as pieces to build, though the picture from the command line (yoyodyne-ifd.436.29) landed on December 31, 2026 and the Workflow page (yoyodyne-ifd.436.33) on January 1, 2027. Their reasons for being over the usual size are taken out, because they are no longer to be built. Read in the history of main at 5f056351f. No rule changes and no test was run.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2027-01-01T18:40:51.475233Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 516, for document-516.1 under the automatic approval policy
+    at: 2027-01-01T19:43:04.738714Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 539, for document-539.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -396,15 +396,17 @@ In this order. Sizes are changed lines, code and tests together. The Lead Produc
 |---|---|---|---|
 | 1 | **One place for each fact the running code decides.** | built | yoyodyne-7i1g6.6 |
 | 2 | **The list of handoffs,** with its paths and words and the tests that hold it. | built | yoyodyne-7i1g6.7 |
-| 3 | **The roles picture from the command line.** The reading of agents, each agent's own model, program managers and how a change lands; the drawing component with text and the wide SVG; `yoyo workflow draw`. | about 800 | yoyodyne-ifd.436.29 |
-| 4 | **The Workflow page.** The page and its place in the menu, both arrangements, both colour schemes, the choice of path, following a path from the picture and from the list, the outline, and the guide to the page and the command. | about 900 | yoyodyne-ifd.436.33 |
+| 3 | **The roles picture from the command line.** The reading of agents, each agent's own model, program managers and how a change lands; the drawing component with text and the wide SVG; `yoyo workflow draw`. | built; about 800 was expected | yoyodyne-ifd.436.29 |
+| 4 | **The Workflow page.** The page and its place in the menu, both arrangements, both colour schemes, the choice of path, following a path from the picture and from the list, the outline, and the guide to the page and the command. | built; about 900 was expected | yoyodyne-ifd.436.33 |
 | 5 | **Every model, and boxes that open.** The remaining model lines with the test that keeps the list whole; the panel, the plain sentence for each permission, and the settings each box came from. | about 700 | yoyodyne-7i1g6.2 |
 | 6 | **Which configuration is drawn.** The scheduler's file, the sentences at the top, what changed, and drawing again in place. | about 500 | yoyodyne-7i1g6.3 |
 | 7 | **The steps of a run,** with their labels, below the roles and as `yoyo workflow draw run`; the seven facts, with the reworded summaries and their test, and the sentences about a run that stopped. | about 600 | yoyodyne-ifd.436.30 |
 
-**Three of the pieces left are over the usual range on purpose.** Piece 3's reading alone would give the operator nothing to open. In piece 4, a page without the choice of path would open on every arrow at once, which is what the review found unreadable. In piece 5 the panel is where a reader sees when each model is used, so its lines and the panel are checked together.
+The first four pieces are on main. The fourth landed on January 1, 2027.
 
-Piece 4 needs piece 3. Pieces 5 and 6 need piece 4. Piece 7 needs piece 4 too, because its steps go on the page.
+**One of the pieces left is over the usual range on purpose.** In piece 5 the panel is where a reader sees when each model is used, so its lines and the panel are checked together.
+
+Pieces 5, 6 and 7 each need piece 4, because what they add goes on the page. None of them needs another.
 
 Until piece 5 is on main, a box whose agent has another model set says "and others, not shown yet". Until piece 6 is, the page and the command draw the file as it is now and say exactly that.
 
