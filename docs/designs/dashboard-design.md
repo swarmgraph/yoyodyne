@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 3b633ff2038bc77ba38f941cefea6011f93269a2
+checked_at: a098bd368bd74e04613f60c9ec79bf1a98ba0dd8
 built: partly built
 parent: dashboard
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T19:01:53.805284Z
-    reason: The section on acting from the dashboard still described an earlier plan. It said the record of named epics and the record of a step each gain a field for who took an act from the page, and that the acts about epics wait for rule 2 of the epic mode part to change. The design for answering a decision on its item, on main, rules that neither record gains a field and that who acted is kept in a file of its own, and rule 2 already allows the three acts. The section now says both, names that design as the one that holds the rules and the build pieces, and links down to the design of the decisions window, which this document did not do. No act, grant or refusal changes. It replaces the whole revision document-426.1, which was refused for being over the size limit; this one is shorter than that. Read on main at 8ec26f87e. No test was run.
+    at: 2027-01-01T20:07:46.55238Z
+    reason: Three corrections the development manager asked for when returning document-519.1, in one revision. The header's links and the list of further pages now name the Workflow page, which is on main. The list of what is built names that page and the diagram of work item states, which opens as a window over the main page and has an address of its own, and the list of what is not built no longer gives that diagram as an example. For what else the workflow picture plans, it points to that design. No decision, act or rule changes. Read on main at 5f056351f. No test was run.
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-31T19:01:53.805284Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 432, for document-432.1 under the automatic approval policy
+    at: 2027-01-01T20:07:46.55238Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 536, for document-536.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -47,11 +47,13 @@ On December 16, 2026 this design replaced four designs, under the documents pass
 
 ## What is built and what is not
 
-Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the view of every work item and its state on the main page; the Blocked list in groups and the separate list of reports not yet handled; the summary; each account's usage limits; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline, ask about it first, and answering a role's question under Waiting on you; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
+Built, as the part description says: the read model and every query below; the main page in the order below, with its rules on figures, folding, labels and times; the view of every work item and its state on the main page, and the diagram of those states, which opens as a window over the main page and has an address of its own; the Blocked list in groups and the separate list of reports not yet handled; the summary; each account's usage limits; what the spend accomplished; the backlog, delivery and Design Documents pages and the page for one document, with the acts that page takes; the security rules; approve, decline, ask about it first, and answering a role's question under Waiting on you; the supervisor's handling of the dashboard and its generated token; and the browser tests, with the machine set up for them.
+
+The Workflow page draws who hands work to whom in this factory, and [the workflow picture's design](workflow-diagrams.md) describes it. That page is built; what else that design plans is listed there.
 
 Not built:
 
-- the pieces of the view of every work item that [its design](every-work-item-and-its-state.md) lists as not built, such as the diagram of its states;
+- the pieces of the view of every work item that [its design](every-work-item-and-its-state.md) lists as not built;
 - the rest of the operator's decisions on a work item: answering one on the item's row or card, recording a step only a person can take, the acts about open epics and their budgets, and the link to a pull request a person merges. Acting from the dashboard, below, sets each of them;
 - the two acts on an item's card, starting a run and releasing a hold, also described there.
 
@@ -121,9 +123,9 @@ On December 3, 2026 the operator wrote that the dashboard was a mess: the layout
 16. **MCP calls,** only where the product has made some.
 17. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
-The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, a link to the problems, a link to the work items in section 4, and links to the backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
+The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, a link to the problems, a link to the work items in section 4, and links to the backlog, delivery, Workflow and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
 
-Further pages sit beside the main page: the backlog page; the delivery page; the Design Documents page that [design document upkeep](design-document-upkeep.md) describes; and a page for each document. Each is linked from the header, except a document's page, which the Design Documents page links to, and each links back. They are separate pages so the main page stays about what is happening now. The view of every work item had a page of its own before it moved here, and that page's address, `/work-items`, now leads to section 4.
+Further pages sit beside the main page: the backlog page; the delivery page; the Workflow page that [the workflow picture's design](workflow-diagrams.md) describes; the Design Documents page that [design document upkeep](design-document-upkeep.md) describes; and a page for each document. Each is linked from the header, except a document's page, which the Design Documents page links to, and each links back. They are separate pages so the main page stays about what is happening now. The view of every work item had a page of its own before it moved here, and that page's address, `/work-items`, now leads to section 4.
 
 ### Rules for the page
 
