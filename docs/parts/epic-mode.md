@@ -12,7 +12,7 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 55e3fc31239dee6dfd5038b0f30422e7e7e3926d
+checked_at: 3b53c77beabbe4f56a4b125e3324049af4f1a0cd
 parent: overview
 passages:
     - id: p9.1
@@ -46,7 +46,7 @@ passages:
     - id: p9.8
       at: rules-that-must-hold/8
       words: A run that publishes a document starts only
-      changed: 9
+      changed: 13
     - id: p9.9
       at: rules-that-must-hold/9
       words: What a budget refuses is stated in the
@@ -58,7 +58,7 @@ passages:
     - id: p9.11
       at: rules-that-must-hold/11
       words: A member's text is copied when the operator
-      changed: 9
+      changed: 13
     - id: p9.12
       at: rules-that-must-hold/12
       words: At most twelve pieces may join one naming,
@@ -74,57 +74,52 @@ passages:
     - id: p9.15
       at: rules-that-must-hold/15
       words: A report the harness files for a question
-      changed: 9
+      changed: 13
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T06:23:57.665578Z
-    reason: The first build piece of the decision on who decides what joins an epic lets a role stop a piece that joined. Rule 1 now says such a piece is no item of the epic while that decision stands, and rule 12 says it still counts toward the number that may join. Both are point 5 of that decision. No other rule changes.
+    at: 2027-01-01T18:27:36.628813Z
+    reason: 'Rule 11 said a piece edited after it joined waits for its new text to be judged. Point 6 of the decision on who decides what joins an epic ends that: the role that edits says why the piece is still inside, or the Lead Product Manager decides it afterwards. Rules 8 and 15 are shortened with no change of meaning, to keep the description inside its size limit.'
     outcomes:
-        - passage: p9.1
+        - passage: p9.8
+          outcome: wording-only
+        - passage: p9.11
           outcome: existing-work
-          names: yoyodyne-ifd.428.250
-        - passage: p9.12
-          outcome: existing-work
-          names: yoyodyne-ifd.428.250
+          names: yoyodyne-ifd.428.251
+        - passage: p9.15
+          outcome: wording-only
     impact:
         passages:
-            - passage: p9.1
+            - passage: p9.11
               answers:
-                - item: yoyodyne-ifd.428.250
-                  why: 'It builds exactly this: a stopped piece starts nothing and the epic can be delivered without it.'
+                - item: yoyodyne-ifd.428.251
+                  why: 'It builds exactly this: an edit by either role carries the sentence, and any other edit waits as a step the Lead Product Manager owes.'
                 - item: yoyodyne-8a8zs.17
-                  why: It builds the operator's own acts of adding an item and keeping one out. Those write the operator's record, which this change leaves alone.
+                  why: It builds the operator's own acts of adding an item and keeping one out. An item he added is never compared again, before this change or after it.
                 - item: yoyodyne-l9py6
-                  why: It builds answers to approvals, proposed changes and a role's question. None of those decides what is in an epic.
-                - item: yoyodyne-56z8w
-                  why: It asked for the decision this rule now follows, so the two agree.
-                - item: yoyodyne-k6p43
-                  why: Its members are the operator's and do not change. A piece leaves only if a role decides so.
-                - item: yoyodyne-ifd.435.57
-                  why: What a message admits still starts nothing until the operator adds it to an open epic.
-                - item: yoyodyne-ifd.433.44.1
-                  why: It adds a list of labels to the configuration and does not read what is in an epic.
+                  why: It builds answers to approvals, proposed changes and a role's question. None of those edits a piece or decides whether one is in an epic.
                 - item: yoyodyne-3wiii
-                  why: It brings documents on landing, ordering and releases up to date, and none of them rests on this rule.
+                  why: It brings documents on landing, ordering and releases up to date, and none of them rests on who decides an edited piece.
+                - item: yoyodyne-ifd.433.44.1
+                  why: It adds a list of labels to the configuration. Labels are not part of a piece's text, so a change to them still holds nothing.
+                - item: yoyodyne-ifd.435.57
+                  why: What a message admits starts nothing until the operator adds it to an open epic, and an item he added is not a piece this rule holds.
                 - item: yoyodyne-l6y23
-                  why: It brings the documents about documents up to date, and what is in an epic is not among what they state.
-                - item: yoyodyne-wk3ma.3
-                  why: It revises documents listed as contradicting another. This keeps the rule in step with the decision and adds no contradiction.
+                  why: It brings the documents about documents up to date, and who decides an edited piece is not among what they state.
                 - item: yoyodyne-ue11m
                   why: It rewords one warning about the size of the shipped documentation and does not touch epics.
-            - passage: p9.12
+                - item: yoyodyne-wk3ma.3
+                  why: It revises documents listed as contradicting another. This brings the rule into step with the decision on who decides what joins, and adds no contradiction.
         follows:
-            - Once the first build piece lands, the epic mode design's sections 1 and 5 need the same exception. The architect revises them as the build pieces of that decision land.
-            - The number of pieces that may join an epic does not change, and a stopped piece frees no room.
+            - Once the later build pieces of the decision remove the reviewer's judgment of pieces, the words in this rule about judging a split piece against the copied text change too.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2027-01-01T06:23:57.665578Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 469, for document-469.1 under the automatic approval policy
+    at: 2027-01-01T18:27:36.628813Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 502, for document-502.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -153,14 +148,14 @@ Two more folders, `internal/epicwake` (what starts a role's pass while epic mode
 5. The operator's own conversation with a role, and a question one role asks another inside a turn already allowed, always may start, even where the record cannot be read.
 6. An item in more than one open epic may not start until the operator ends all but one or takes it out of the others. An epic whose progress cannot be read lets nothing in it start, and other open epics carry on.
 7. A query in the project's intake configuration is still read on its own schedule, whether or not an epic is open, because only the operator writes that section; where the record of named epics or the progress files cannot be read, the reading is refused with the reason. An item a message admits starts nothing until the operator adds it to an open epic or epic mode ends. Which role passes start while epic mode is on is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 1.
-8. A run that publishes a document starts only where the document answers an open epic or a member of one, or covers code a member touches. A write a person's own command asked for is never refused, and the operator's answer letting one write land lifts the refusal for that write alone. A run publishing a revision that only adds links down to the document's children, each asked for by an open follow-up its owner owns, may start too (`ForChildLinks`; [the design](../designs/missing-child-links-reach-their-owner.md), decision 4). A quick check of a document after a landing runs for every document that covers the landed code, inside the open epics or outside them, wherever the record of named epics can be read (`CheckOfADocument`). While epic mode is on, what that check finds untrue is rewritten only for a document inside an open epic: one that answers an open epic or a member of one, or covers code a member touches (`DocumentWritingOf`). Any other document is not rewritten and stays listed with what its check found.
+8. A run that publishes a document starts only where the document answers an open epic or a member of one, or covers code a member touches. A write a person's own command asked for is never refused, and the operator's answer letting one write land lifts the refusal for that write alone. A run publishing a revision that only adds links down to the document's children, each asked for by an open follow-up its owner owns, may start too (`ForChildLinks`; [the design](../designs/missing-child-links-reach-their-owner.md), decision 4). A quick check of a document after a landing runs for every document that covers the landed code, wherever the record of named epics can be read (`CheckOfADocument`). While epic mode is on, what that check finds untrue is rewritten only for a document that answers an open epic or a member of one, or covers code a member touches (`DocumentWritingOf`). Any other stays listed with what its check found.
 9. What a budget refuses is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 2.
 10. How cost that cannot be priced is shown and shared is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 3.
-11. A member's text is copied when the operator puts it in, and a piece split from it is judged against that copy, so a later edit of the member cannot widen what its pieces may ask. A piece's text, for judging, is its title, description and acceptance criteria only. A piece that joined and was edited since starts no developer until its new text is judged.
+11. A member's text is copied when the operator puts it in, and a piece split from it is judged against that copy, so a later edit of the member cannot widen what its pieces may ask. A piece's text is its title, description and acceptance criteria only. A piece that joined and was edited since starts no developer until the Lead Product Manager or the development manager says in the edit why it is still inside (`epic_why`), or the Lead Product Manager decides so afterwards (`epic-piece`).
 12. At most twelve pieces may join one naming, or twice the members the operator has in it now, whichever is larger. Only his own acts change that number: a piece that joined is not a member, and no setting raises it. A piece the operator took out still counts, and so does one a role's decision stopped after it joined; an item he added does not. Where the number falls below what has joined, those pieces stay. The decision is [how many pieces may join an epic](../decisions/how-many-pieces-may-join-an-epic.md).
 13. Every paid call is reserved in the epic's progress before it is made, and its identifier is written down before the call. A reservation with no answer kept is looked up before anything is sent again, so a restart never pays twice for one judgment. A result nobody can know is kept as unknown and shown in status.
 14. The answer to a check of the whole epic is kept only from a session that did none of the epic's work; [checking a whole epic](checking-a-whole-epic.md) states this rule whole.
-15. A report the harness files for a question about scope has its identifier written into the piece first, so a stop between the two writes files the same report once at the next round, never a second.
+15. A report the harness files for a question about scope has its identifier written into the piece first, so a stop between the two writes never files it twice.
 
 ## What it connects to
 
