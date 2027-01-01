@@ -68,6 +68,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/directive"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
@@ -100,22 +101,26 @@ type Admission struct {
 
 // PerItemApproval reports the operator being asked about every work item before
 // it is admitted.
-func (a Admission) PerItemApproval() bool { return a.WorkItems != domain.ApprovalAutomatic }
+func (a Admission) PerItemApproval() bool { return a.settings().AsksPerItem() }
+
+// AdmitsUnasked reports that the policy lets work of this class into the queue
+// without the operator being asked about the item.
+func (a Admission) AdmitsUnasked(class domain.WorkItemClass) bool {
+	return a.settings().AdmitsUnasked(class)
+}
+
+// settings is the policy as the configuration holds it, where the questions
+// about it are answered (config.Approvals).
+func (a Admission) settings() config.Approvals {
+	return config.Approvals{WorkItems: a.WorkItems, WorkItemExemptions: a.Exempt}
+}
 
 // Exempts reports work of this class being admissible without the operator
 // being asked about the item. An unclassified item is never exempt: work that
 // claims no class is ordinary work, and this is the one question where silence
 // has to mean the gate rather than the exception.
 func (a Admission) Exempts(class domain.WorkItemClass) bool {
-	if class == "" {
-		return false
-	}
-	for _, exempt := range a.Exempt {
-		if exempt == class {
-			return true
-		}
-	}
-	return false
+	return a.settings().Exempts(class)
 }
 
 // ExemptClasses reports the classes this project exempts, in the order the

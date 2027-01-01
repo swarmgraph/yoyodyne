@@ -21,6 +21,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // The decision a development manager records when the ground moved under a
@@ -1254,6 +1256,7 @@ func TestARerunHandsTheDevelopmentManagersGuidanceToTheDeveloper(t *testing.T) {
 	if fresh.Selection == nil || fresh.Selection.By != runstate.SelectedByDevelopmentManager {
 		t.Fatalf("recorded selection = %#v, want the development manager's", fresh.Selection)
 	}
+	crossing.Crossed(t, handoffs.RerunDecided, recordedDecisionGives(t, pipelined.runs, docketedItem, priorRunID), asked(pipelined.provider.RequestsMade()[0]))
 	if !strings.Contains(fresh.Selection.Reason, rerunReasoning) {
 		t.Fatalf("recorded reason = %q, want the triage reasoning", fresh.Selection.Reason)
 	}

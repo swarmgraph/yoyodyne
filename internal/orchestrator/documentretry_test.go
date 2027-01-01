@@ -19,6 +19,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // The work item the documents in these tests name at the start of their
@@ -285,6 +287,8 @@ func TestADocumentWhoseEveryAttemptJudgedNothingIsHandedToTheDevelopmentManager(
 	if len(entries) != 1 || entries[0].RunID != last.RunID {
 		t.Fatalf("docket = %+v, want the last run put to the development manager", entries)
 	}
+	// The list the run is on is decided by the one role whose conversation may.
+	crossing.Crossed(t, handoffs.DocumentNotPublished, handoffs.By(handoffs.Role(last.Document.Owner)), handoffs.Role(decidesIn(t, string(handoffs.Triage))), last.Document.Owner)
 	saved := conversationRecord(t, store)
 	told := toldArchitect(provider, saved)
 	if len(saved.DocumentReturns) != 0 || len(saved.PendingWrites) != 0 || !strings.Contains(told, "handed to the development manager") || strings.Contains(told, "must revise") {

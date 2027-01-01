@@ -1,6 +1,11 @@
 package config
 
-import "github.com/mason-bryant/yoyodyne/internal/domain"
+import (
+	"maps"
+	"slices"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+)
 
 // AgentNameForRole names the configured agent that does a role's work: the
 // first by name of those filling the role, so one configuration always chooses
@@ -21,4 +26,16 @@ func (c Config) AgentNameForRole(role domain.AgentRole) string {
 // zero settings where it names none.
 func (c Config) AgentForRole(role domain.AgentRole) AgentConfig {
 	return c.Agents[c.AgentNameForRole(role)]
+}
+
+// TaskForRole is the first enabled task, in name order, that wakes a role: the
+// one a pass of that role's is taken as where something other than the schedule
+// starts it. It reports none where no enabled task wakes the role.
+func TaskForRole(tasks map[string]RecurringTask, role domain.AgentRole) (string, RecurringTask, bool) {
+	for _, name := range slices.Sorted(maps.Keys(tasks)) {
+		if task := tasks[name]; task.Enabled && task.Role == role {
+			return name, task, true
+		}
+	}
+	return "", RecurringTask{}, false
 }

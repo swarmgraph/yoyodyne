@@ -13,6 +13,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 const finishedItem = "yoyodyne-9j7"
@@ -55,6 +57,7 @@ func TestTheDevelopmentManagerRecordsHerConversationWorkFinished(t *testing.T) {
 	if len(open) != 1 || open[0].Owner != ownership.MoverProductManager || open[0].Waits != ownership.MoverDevelopmentManager || open[0].Check.Name != followup.CheckItemClosed {
 		t.Fatalf("follow-ups = %+v", kept)
 	}
+	crossing.Crossed(t, handoffs.WorkFinished, actionGives(t, reply, domain.RoleDevelopmentManager), handoffs.Of(open[0].Owner))
 }
 
 // An item another role carries is refused with nothing written, so a role

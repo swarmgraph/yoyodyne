@@ -10,6 +10,9 @@ import (
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // autonomyGoal is the autonomy goal in the words v1-goals states it in. It is
@@ -76,6 +79,7 @@ func TestAConcernNamingARecordedGoalIsPutToTheOperator(t *testing.T) {
 			if len(reply.Concerns) != 1 || reply.Concerns[0].Concern.Goal != named || len(reply.ConcernRefusals) != 0 {
 				t.Fatalf("concerns = %#v, refusals = %#v, want the concern raised", reply.Concerns, reply.ConcernRefusals)
 			}
+			crossing.Crossed(t, handoffs.ConcernRaised, blockGives(concernFence), waitsWith(t, readmodel.Sources{Conversations: options.Store.(readmodel.Conversations)}, readmodel.AttentionConcern))
 		})
 	}
 }

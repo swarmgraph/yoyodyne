@@ -21,6 +21,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // The developer implements the item and, on the way, finds the design it was
@@ -66,6 +68,7 @@ func TestAProposedChangeIsRecordedWithoutChangingWhatTheRunDid(t *testing.T) {
 	if proposed.Role != domain.RoleDeveloper || proposed.RunID != outcome.RunID || proposed.WorkItemID != tracker.Item.ID {
 		t.Fatalf("proposal is not attributed to the run that made it: %#v", proposed)
 	}
+	crossing.Crossed(t, handoffs.RunProposesAmendment, handoffs.By(handoffs.Role(proposed.Role)), proposedTo(proposed.Owner, proposed.ReservedForOperator()), domain.RoleArchitect)
 	// Both channels came out of one reply, and neither took the other with it.
 	if len(outcome.Reports) != 1 {
 		t.Fatalf("reports = %#v", outcome.Reports)
@@ -125,6 +128,7 @@ func TestAChangeProposedToTheProductManagersOwnDocumentReachesTheProductManager(
 	if pending := amendment.PendingFor([]amendment.Record{{Proposal: &proposed}}, domain.RoleProductManager); len(pending) != 1 {
 		t.Fatalf("the proposal is not pending for the role it names: %#v", pending)
 	}
+	crossing.Crossed(t, handoffs.RunProposesIntent, handoffs.By(handoffs.Role(proposed.Role)), proposedTo(proposed.Owner, proposed.ReservedForOperator()), domain.RoleProductManager)
 	// And it is still a proposal rather than an edit: the goals say what they said.
 	current, err := os.ReadFile(filepath.Join(repository, goals))
 	if err != nil {

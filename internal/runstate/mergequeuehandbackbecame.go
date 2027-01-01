@@ -3,6 +3,7 @@ package runstate
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -32,12 +33,13 @@ const (
 	HandbackItemClosed MergeQueueHandbackAnswer = "item-closed"
 )
 
+// MergeQueueHandbackAnswers is every thing that can become of such a change.
+func MergeQueueHandbackAnswers() []MergeQueueHandbackAnswer {
+	return []MergeQueueHandbackAnswer{HandbackToDeveloper, HandbackToDevelopmentManager, HandbackToDocumentOwner, HandbackBackInQueue, HandbackTakenUpByHarness, HandbackItemClosed}
+}
+
 func (a MergeQueueHandbackAnswer) valid() bool {
-	switch a {
-	case HandbackToDeveloper, HandbackToDevelopmentManager, HandbackToDocumentOwner, HandbackBackInQueue, HandbackTakenUpByHarness, HandbackItemClosed:
-		return true
-	}
-	return false
+	return slices.Contains(MergeQueueHandbackAnswers(), a)
 }
 
 // MergeQueueHandbackBecame is what became of a change the merge queue sent

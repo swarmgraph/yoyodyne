@@ -12,6 +12,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // stoppedPublication is a document publication whose every attempt stopped
@@ -131,6 +133,11 @@ func TestRetryingAStoppedDocumentPublicationLandsTheSameTextThroughAFreshRun(t *
 	if fresh.RunID != stopped.DocumentDecision.RetriedAs || fresh.Status != runstate.StatusSucceeded || fresh.Integration == nil {
 		t.Fatalf("fresh run %s = %s, want the retried text landed by run %s", fresh.RunID, fresh.Status, stopped.DocumentDecision.RetriedAs)
 	}
+	if fresh.ReviewSessionID == "" {
+		t.Fatal("the retried text was not put to the reviewer")
+	}
+	requests := pipeline.Backend.(*orchestratortest.Backend).RequestsMade()
+	crossing.Crossed(t, handoffs.DocumentRetried, decisionGives(stopped.DocumentDecision.Decision), asked(requests[len(requests)-1]))
 	if !strings.Contains(fresh.Selection.Reason, "It retries run "+last.RunID) || !strings.Contains(fresh.Selection.Reason, "newest copy") {
 		t.Fatalf("selection = %q, want the decision it was started on", fresh.Selection.Reason)
 	}

@@ -81,6 +81,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
 )
 
 // GoalReviewSource reads what the review goes through: the goals in force and
@@ -139,25 +140,19 @@ type GoalReviewRunStarts interface {
 	LastRunStartedSince(since time.Time) (time.Time, error)
 }
 
-// goalReviewWired reports a trigger that runs the daily review, and the Lead
-// Product Manager's task it is delivered through.
+// goalReviewWired reports a trigger that runs the daily review, and the task it
+// is delivered through: that of the role the list of handoffs says takes it.
 func (t Trigger) goalReviewWired() (string, config.RecurringTask, bool) {
 	if t.GoalReview == nil || t.GoalReviews == nil {
 		return "", config.RecurringTask{}, false
 	}
-	return t.productManagerTask()
+	return t.taskForRole(handoffs.TakerRole(handoffs.GoalsReviewed))
 }
 
-// architectTask is the first enabled task, in name order, that wakes the
-// architect: the one a review's first pass is taken as.
-func (t Trigger) architectTask() (string, config.RecurringTask, bool) {
-	for _, name := range t.names() {
-		task := t.Tasks[name]
-		if task.Enabled && task.Role == domain.RoleArchitect {
-			return name, task, true
-		}
-	}
-	return "", config.RecurringTask{}, false
+// goalReviewFirstTask is the task the review's first pass is taken as: that of
+// the role the list of handoffs says hands the review over.
+func (t Trigger) goalReviewFirstTask() (string, config.RecurringTask, bool) {
+	return t.taskForRole(handoffs.GiverRole(handoffs.GoalsReviewed))
 }
 
 // goalReviewStep is what the review owes at one pull.
@@ -360,7 +355,7 @@ func (t Trigger) goalReview(ctx context.Context, name string, task config.Recurr
 	for _, item := range raised {
 		review.Raised = append(review.Raised, item.ID)
 	}
-	architect, architectTask, hasArchitect := t.architectTask()
+	architect, architectTask, hasArchitect := t.goalReviewFirstTask()
 	if hasArchitect {
 		review.Architect = &runstate.GoalReviewArchitect{Task: architect, StartedAt: now}
 	}

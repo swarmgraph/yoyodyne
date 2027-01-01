@@ -438,6 +438,11 @@ func TestARoleMayNotApplyTheIntakeSection(t *testing.T) {
 // him where Slack is not in use; internal/cli/slack.go, which builds that only
 // where a query is declared; and internal/intake/operator.go, which says who
 // a sender is from a query's list for the question he is shown.
+//
+// The list of who hands work to whom reads it in one more:
+// internal/workflow/handoffs/conditions.go says whether the handoffs from the
+// reader of outside messages are in use under a configuration. Nothing that
+// launches a role or writes a record asks it that.
 var intakeReaders = map[string]bool{
 	"internal/intake/reader.go":                 true,
 	"internal/config/config.go":                 true,
@@ -457,6 +462,7 @@ var intakeReaders = map[string]bool{
 	"internal/cli/intakecommand.go":             true,
 	"internal/cli/slack.go":                     true,
 	"internal/intake/operator.go":               true,
+	"internal/workflow/handoffs/conditions.go":  true,
 }
 
 // intakeNames is every exported name the section's types and values go by.

@@ -75,16 +75,10 @@ const (
 	overdueTextBytes = 240
 )
 
-// productManagerTask is the first enabled task, in name order, that wakes the
-// Lead Product Manager: the one a critical report is delivered through.
-func (t Trigger) productManagerTask() (string, config.RecurringTask, bool) {
-	for _, name := range t.names() {
-		task := t.Tasks[name]
-		if task.Enabled && task.Role == domain.RoleProductManager {
-			return name, task, true
-		}
-	}
-	return "", config.RecurringTask{}, false
+// taskForRole is the task a pass of a role's is taken as where something other
+// than its schedule starts it.
+func (t Trigger) taskForRole(role domain.AgentRole) (string, config.RecurringTask, bool) {
+	return config.TaskForRole(t.Tasks, role)
 }
 
 // criticalsWaiting is the Lead Product Manager's task a critical report is
@@ -96,7 +90,7 @@ func (t Trigger) criticalsWaiting() (string, config.RecurringTask, []report.Repo
 	if t.Pile == nil {
 		return "", config.RecurringTask{}, nil, nil
 	}
-	name, task, found := t.productManagerTask()
+	name, task, found := t.taskForRole(domain.RoleProductManager)
 	if !found {
 		return "", config.RecurringTask{}, nil, nil
 	}

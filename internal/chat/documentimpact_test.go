@@ -9,6 +9,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // affectingSession is settlingSession with a second design whose decision links
@@ -91,6 +93,7 @@ func TestADeclinedQuestionGoesBackToItsRoleWithTheReason(t *testing.T) {
 	if shown := strings.Join(waiting[0].body(), "\n"); !strings.Contains(shown, "asks you: May a loan be ten days?\nyours because: it weakens or removes an agreed passage") || !strings.Contains(shown, "answering unblocks: The reminders.") {
 		t.Fatalf("the operator is shown\n%s", shown)
 	}
+	crossing.Crossed(t, handoffs.DesignAsksQuestion, documentGives(session), waitsWith(t, readmodel.Sources{Conversations: session.options.Store.(readmodel.Conversations)}, readmodel.AttentionDocumentApproval))
 	if _, confirmed, err := session.options.Documents.(artifact.Store).PrepareConfirmation(domain.RoleArchitect, waiting[0].Write, session.options.DocumentPolicy, "r", fixedClock{}.Now()); err != nil || confirmed {
 		t.Fatalf("the harness would confirm it by itself: %v, %v", confirmed, err)
 	}

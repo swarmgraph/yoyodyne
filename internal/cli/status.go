@@ -1138,7 +1138,7 @@ func standingSources(configPath string) readmodel.Sources {
 	}
 	// Where the target branch stands against the team's branch, which only a
 	// project with execution.upstream_branch set has a record of.
-	if cfg.Execution.UpstreamBranch != "" {
+	if cfg.Execution.NamesTeamBranch() {
 		if store, err := runstate.NewTeamBranchUpdateStore(stateRoot, cfg.Product.ID); err == nil {
 			sources.TeamBranchUpdates = store
 		}
@@ -1300,7 +1300,7 @@ type documentConfirmer struct {
 func documentConfirmations(repository string, cfg config.Config) documentConfirmer {
 	return documentConfirmer{
 		store:                   artifactStore(repository, cfg.Product),
-		policy:                  artifact.Policy{Brief: cfg.Approvals.Brief, Goals: cfg.Approvals.Goals, Designs: cfg.Approvals.Designs, SpecificationsHome: cfg.Product.Specifications},
+		policy:                  artifact.PolicyOf(cfg.Approvals, cfg.Product),
 		integratesAutomatically: !cfg.ChangeLands(false).ByPerson(),
 		now:                     time.Now,
 	}

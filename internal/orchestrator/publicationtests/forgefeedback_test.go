@@ -19,6 +19,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // These drive yoyodyne-ifd.429.100: what people say on a pull request waiting
@@ -248,6 +250,7 @@ func TestARequestedChangeStartsARepairRoundOnTheSameRun(t *testing.T) {
 	if strings.Contains(prompt, "the factory's own words") {
 		t.Fatalf("repair prompt carries the factory's own review:\n%s", prompt)
 	}
+	crossing.Crossed(t, handoffs.ChangesRequested, handoffs.By(handoffs.Landing), handoffs.Role(developer[len(developer)-1].Role))
 	// The repaired change reached the forge only after a reviewer approved it.
 	if len(fixture.ensuredAfter) != ensuredBefore+1 {
 		t.Fatalf("the request was updated %d time(s) by the round, want once", len(fixture.ensuredAfter)-ensuredBefore)

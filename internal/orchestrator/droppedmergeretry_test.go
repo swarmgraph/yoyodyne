@@ -16,6 +16,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // A merge the forge's merge queue dropped leaves a run that is not landed and
@@ -37,6 +39,7 @@ func TestADroppedQueuedMergeIsLeftUnmergedOnFileAndItsDecidedRetryIsCarriedOut(t
 	if dropped.MergeDrop.Unsettled {
 		t.Fatalf("merge drop = %#v, want it settled once the item and the docket were told", dropped.MergeDrop)
 	}
+	crossing.Crossed(t, handoffs.MergeDropped, landingGives, publishedWith(dropped))
 
 	// Her list: the publication, under the key the re-arm is counted by.
 	if _, err := docketerOverStore(fixture.docket, fixture.store, rearmConfig()).Build(); err != nil {

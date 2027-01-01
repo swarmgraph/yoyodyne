@@ -12,6 +12,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // humanApprovalPublishing is a publishing pipeline whose integration a person
@@ -140,6 +142,13 @@ func TestAHumanApprovalRunReturnsReviewFindingsToTheDeveloper(t *testing.T) {
 	if len(opensAtReview) != 1 || opensAtReview[0] != 2 {
 		t.Fatalf("pull request opened after %v review(s), want once, after the approving second review", opensAtReview)
 	}
+	requests := provider.RequestsMade()
+	if len(requests) != 4 {
+		t.Fatalf("%d requests, want the developer and the reviewer asked twice each", len(requests))
+	}
+	crossing.Crossed(t, handoffs.ChangeToJudge, handoffs.By(asked(requests[0])), asked(requests[1]))
+	crossing.Crossed(t, handoffs.ChangeToFix, handoffs.By(asked(requests[1])), asked(requests[2]))
+	crossing.Crossed(t, handoffs.PullRequestToMerge, landingGives, publishedWith(state))
 }
 
 // TestAHumanApprovalRunThatNeverPassesReviewBlocksWithNothingPublished holds the
@@ -169,6 +178,7 @@ func TestAHumanApprovalRunThatNeverPassesReviewBlocksWithNothingPublished(t *tes
 	if listed := strings.TrimSpace(gitOutput(t, remote, "branch", "--list", state.Branch)); listed != "" {
 		t.Fatalf("remote carries %q, want the unapproved branch never pushed", listed)
 	}
+	crossing.Crossed(t, handoffs.RunStopped, handoffs.By(asked(provider.RequestsMade()[0])), stoppedWith(t, store, state.RunID))
 }
 
 // TestAPullRequestLeftForAPersonSaysTheHarnessDoesNotMergeIt holds the body a
