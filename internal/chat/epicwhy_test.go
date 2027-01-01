@@ -203,11 +203,6 @@ func TestAPieceThatCannotJoinSaysWhichCheckStoppedIt(t *testing.T) {
 		"open work outside the epic could block it": {domain.RoleDevelopmentManager, splitFirst, func(b whyBench) {
 			b.waitsOn = beads.WorkItem{ID: "yoyodyne-far", Title: "Far work", Status: "open"}
 		}, "could be blocked by open work outside epic " + noteEpic + ", so it cannot be let in: Far work (yoyodyne-far)"},
-		"there is no room": {domain.RoleDevelopmentManager, splitFirst, func(b whyBench) {
-			for at := range epicprogress.LeastMayJoin {
-				b.must(b.progress.Join(noteEpic, epicprogress.Joined{WorkItemID: fmt.Sprintf("yoyodyne-k6p43.1.%d", at+20), From: noteItem, Judgment: "judge-1", Session: "session-1", At: noteFinished}))
-			}
-		}, "is the most that may"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -218,6 +213,22 @@ func TestAPieceThatCannotJoinSaysWhichCheckStoppedIt(t *testing.T) {
 				t.Errorf("outcome = %+v, in the epic %t; want it made, outside, saying %q", made, b.holds(madeItem), test.says)
 			}
 		})
+	}
+	// Where there is no room the decision is kept and the piece waits, created or not.
+	full := newWhyBench(t)
+	for at := range epicprogress.LeastMayJoin {
+		full.must(full.progress.Join(noteEpic, epicprogress.Joined{WorkItemID: fmt.Sprintf("yoyodyne-k6p43.1.%d", at+20), From: noteItem, Judgment: "judge-1", Session: "session-1", At: noteFinished}))
+	}
+	made := full.act(domain.RoleDevelopmentManager, splitFirst)
+	existing := full.decide(domain.RoleDevelopmentManager, "in")
+	again := full.decide(domain.RoleDevelopmentManager, "in")
+	for _, outcome := range []TrackerOutcome{made, existing, again} {
+		if !outcome.Applied || !strings.Contains(outcome.Summary, "waits for room") || !strings.Contains(outcome.Summary, "is the most that may") {
+			t.Errorf("outcome = %+v, want it decided in and waiting for room", outcome)
+		}
+	}
+	if kept, _ := full.entry().Asked(madeItem); full.holds(madeItem) || full.holds(splitItem) || !kept.InsideWithoutRoom() || kept.Outcome.Why != insideWhy {
+		t.Errorf("the record keeps %+v", kept.Outcome)
 	}
 	// The operator takes out a piece that exists, which no role then lets in.
 	b := newWhyBench(t)

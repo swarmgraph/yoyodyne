@@ -632,6 +632,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 			Intake:        intake,
 			Holds:         holds,
 			Epics:         readmodel.NewEpicRecords(stateRoot, productID),
+			Ended:         func(ctx context.Context, id string) (bool, error) { return trackerEnded(ctx, tracker, id) },
 			Watch:         watch,
 			WatchHolding:  watch,
 			WatchPulls:    watch,

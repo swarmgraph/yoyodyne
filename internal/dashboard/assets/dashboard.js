@@ -1310,13 +1310,11 @@ var standingWarningAgeSeconds = 5 * 60;
         });
       }));
     }
-    var findings = epic.findings || [];
-    if (findings.length > 0) {
-      counts.push(findings.length + " asked of you");
-      parts.push(epicList(key + "-findings", "Findings that did not join, asked of you: " + findings.length, null, function (list) {
-        findings.forEach(function (finding) {
-          list.appendChild(el("li", "epic-row", finding.says));
-        });
+    var needRoom = (epic.room && epic.room.pieces) || [];
+    if (needRoom.length > 0) {
+      counts.push(needRoom.length + " needing room");
+      parts.push(epicList(key + "-room", "Needing room, asked of you in one question: " + needRoom.length, null, function (list) {
+        list.appendChild(el("li", "epic-row", epic.room.says));
       }));
     }
     var landed = epic.landed_by_commit || [];
