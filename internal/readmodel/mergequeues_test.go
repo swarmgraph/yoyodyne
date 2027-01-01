@@ -252,7 +252,7 @@ func TestTheReadModelProjectsEachQueueEntryFromItsRecords(t *testing.T) {
 	for _, line := range []string{
 		"Merge queue for main: 2 waiting to land; 2 left the queue",
 		"last pass: waiting — the review is not asked for while the operator's pause stands",
-		"  most recently left the queue:\n  2. yoyodyne-ifd.2 Handed back — handed back, in the harness's own queue — sent back to its run for repair; the next move is the developer's: make test failed on the candidate",
+		"  most recently left the queue:\n  2. yoyodyne-ifd.2 Handed back — handed back, in the harness's own queue — sent back; not given to anybody yet: make test failed on the candidate",
 		"yoyodyne-ifd.3 Waiting its turn — waiting, in the forge's merge queue",
 		"yoyodyne-ifd.1 Landed already — landed, in the harness's own queue — landed on main as 999999999999, confirmed on the target",
 		"decode generations",
@@ -303,9 +303,9 @@ func TestASetAsideEntryIsShownWithWhoSetItAsideAndWhy(t *testing.T) {
 	}
 	rendered := standing.RenderMergeQueues()
 	for _, line := range []string{
-		"yoyodyne-fo4v Stuck at the head — set aside, in the harness's own queue — set aside by the development manager in conversation chat-1, turn 4: its run's record refuses every hand-back; nothing was written to run " + aside.RunID + ", which keeps its approved commit 111111111111 and its approval, and is on the development manager's list of stopped runs",
+		"yoyodyne-fo4v Stuck at the head — set aside, in the harness's own queue — set aside by the development manager in conversation chat-1, turn 4: its run's record refuses every hand-back; nothing was written to run " + aside.RunID + ", which keeps its approved commit 111111111111 and its approval; given to the development manager at " + localMoment(at),
 		"yoyodyne-onxb Set aside, not listed yet — set aside, in the harness's own queue — set aside by",
-		"is not on the development manager's list of stopped runs yet; the queue's next pass puts it there",
+		"; not given to anybody yet; the queue's next pass puts it on the development manager's list",
 	} {
 		if !strings.Contains(rendered, line) {
 			t.Fatalf("rendered queues lack %q:\n%s", line, rendered)

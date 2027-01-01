@@ -27,7 +27,7 @@ type epicJoins struct {
 }
 
 func epicJoinsFrom(parts components) orchestrator.ScheduleEpicJoins {
-	if parts.branchReviews == nil || agentNameForRole(parts.config, domain.RoleReviewer) == "" {
+	if parts.branchReviews == nil || parts.config.AgentNameForRole(domain.RoleReviewer) == "" {
 		return nil
 	}
 	return epicJoins{parts, parts.runner}
@@ -134,7 +134,7 @@ func (e epicJoins) judge(ctx context.Context, request epicjoin.Request, spent fu
 		return backend.RunResult{}, errors.New("nothing permitted this call")
 	}
 	parts, cfg := e.parts, e.parts.config
-	name := agentNameForRole(cfg, domain.RoleReviewer)
+	name := cfg.AgentNameForRole(domain.RoleReviewer)
 	reviewer := cfg.Agents[name]
 	account, err := cfg.AgentAccountEndpoint(parts.stateRoot, name)
 	if err != nil {

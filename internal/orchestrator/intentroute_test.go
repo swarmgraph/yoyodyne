@@ -67,7 +67,7 @@ func TestADocumentLandingInTheIntentRepositoryPublishesNothingAndJoinsNoQueue(t 
 	t.Parallel()
 
 	var cfg config.Config
-	cfg.Approvals.Publishing = domain.ApprovalAutomatic
+	cfg.Approvals.Integration, cfg.Approvals.Publishing = domain.ApprovalAutomatic, domain.ApprovalAutomatic
 	cfg.Execution.MergeQueue = true
 	own := Pipeline{Config: cfg, MergeQueue: stubAdmissions{}}
 	if !own.publishes() || !(&activeRun{pipeline: own}).admitsToMergeQueue() {

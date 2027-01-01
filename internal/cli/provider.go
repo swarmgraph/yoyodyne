@@ -205,7 +205,7 @@ func providerRuns(cfg config.Config, named domain.Backend) bool {
 func developerBackendsFrom(parts components) orchestrator.DeveloperBackends {
 	cfg := parts.config
 	return orchestrator.DeveloperBackends{
-		Configured: agentForRole(cfg, domain.RoleDeveloper).Backend,
+		Configured: cfg.AgentForRole(domain.RoleDeveloper).Backend,
 		Other:      recordedBackends(cfg, parts.stateRoot, parts.runner),
 		Adapter: func(named domain.Backend) domain.Backend {
 			if descriptor, known := providerDescriptor(cfg, named); known && descriptor.Adapter != "" {

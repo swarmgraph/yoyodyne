@@ -357,12 +357,7 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 // architectConfigured reports a project with an agent in the architect's role,
 // which is what the needs-design label has to wake.
 func architectConfigured(cfg config.Config) bool {
-	for _, agent := range cfg.Agents {
-		if agent.Role == domain.RoleArchitect {
-			return true
-		}
-	}
-	return false
+	return cfg.AgentNameForRole(domain.RoleArchitect) != ""
 }
 
 func passFailureAttribution(cfg config.Config) report.Attribution {
@@ -2016,7 +2011,7 @@ func roleEndpoint(cfg config.Config) func(domain.AgentRole, string) (readmodel.A
 	endpoints := agentEndpoints(cfg)
 	return func(role domain.AgentRole, agent string) (readmodel.AgentEndpoint, bool) {
 		if agent == "" {
-			agent = agentNameForRole(cfg, role)
+			agent = cfg.AgentNameForRole(role)
 		}
 		for _, endpoint := range endpoints {
 			if endpoint.Name == agent && agent != "" {

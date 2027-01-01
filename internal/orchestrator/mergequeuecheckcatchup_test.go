@@ -105,7 +105,7 @@ func TestAChangeWhoseCheckFailsOnlyOnTheMergedCopyCatchesUpAndRejoinsTheQueue(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.catchUpDriver().Promoter.Repair.HandBack(context.Background(), entry, *landing.Handback); err != nil {
+	if _, err := r.catchUpDriver().Promoter.Repair.HandBack(context.Background(), entry, *landing.Handback); err != nil {
 		t.Fatalf("HandBack() again error = %v", err)
 	}
 	if notes := r.tracker.Record().Notes; strings.Count(notes, "gets its one attempt to bring the change up to date") != 1 {

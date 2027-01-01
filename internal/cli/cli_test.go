@@ -578,7 +578,7 @@ func TestChatResolvesTheConfiguredProductManager(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadResolved() error = %v", err)
 	}
-	agent := agentForRole(resolved.Config, domain.RoleProductManager)
+	agent := resolved.Config.AgentForRole(domain.RoleProductManager)
 	if agent.Role != domain.RoleProductManager {
 		t.Fatal("no product-manager agent is configured; chat would have nobody to talk to")
 	}

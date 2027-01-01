@@ -608,7 +608,7 @@ func openCheckRunner(configPath string) (*checkrun.Runner, error) {
 		return nil, err
 	}
 	logins := map[string]checkrun.Login{}
-	if developer := agentForRole(parts.config, domain.RoleDeveloper).Backend; developer != "" {
+	if developer := parts.config.AgentForRole(domain.RoleDeveloper).Backend; developer != "" {
 		logins[string(developer)] = pipelineFrom(parts).Backend
 	}
 	return &checkrun.Runner{
@@ -998,7 +998,7 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 		Build:         buildinfo.Commit(),
 		// The provider a slot without an endpoint pair of its own dispatches onto,
 		// so a hold on one provider passes over only the slots on it.
-		DeveloperProvider: agentForRole(parts.config, domain.RoleDeveloper).Backend,
+		DeveloperProvider: parts.config.AgentForRole(domain.RoleDeveloper).Backend,
 		Developers:        developerEndpoints(parts.config),
 		// What each item's labels map its developer to, so a window that closes
 		// one developer model holds only the items whose runs would ask for it.

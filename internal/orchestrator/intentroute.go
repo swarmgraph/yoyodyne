@@ -47,6 +47,12 @@ func (a *activeRun) landsInIntentRepository() bool {
 	return a.pipeline.intentLanding || a.state.Repository == runstate.RepositoryIntent
 }
 
+// landing is how this run's approved change lands, asked with the repository
+// the run's own record names (config.Config.ChangeLands).
+func (a *activeRun) landing() config.ChangeLanding {
+	return a.pipeline.Config.ChangeLands(a.landsInIntentRepository())
+}
+
 // worktreesFor is the worktree manager that holds a recorded run's worktree and
 // branch: the companion intent repository's for a run that landed there, and the
 // project's otherwise. A pipeline that has no manager for the repository a run

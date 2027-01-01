@@ -72,7 +72,8 @@ func (r *returnedRun) give() error {
 	if err != nil || landing.Handback == nil {
 		r.t.Fatalf("landing = %#v, %v; want it handed back", landing, err)
 	}
-	return r.handback().HandBack(context.Background(), r.entry, *landing.Handback)
+	_, err = r.handback().HandBack(context.Background(), r.entry, *landing.Handback)
+	return err
 }
 
 func (r *returnedRun) state() runstate.State {

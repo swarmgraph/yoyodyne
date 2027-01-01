@@ -1840,7 +1840,7 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	request.EventSink = w.Events
 	request.Spend = spend.Attribution{
 		ProductID:      p.Config.Product.ID,
-		Agent:          p.agentNameForRole(domain.RoleReviewer),
+		Agent:          p.Config.AgentNameForRole(domain.RoleReviewer),
 		Phase:          runstate.SpendPhaseReview,
 		AccountAlias:   billingAlias,
 		ConfigRevision: run.ConfigRevision,

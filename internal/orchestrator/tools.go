@@ -33,7 +33,7 @@ func (a *activeRun) runTool(role domain.AgentRole, id capability.Capability, cou
 	}
 	// The agent's own entry for the tool carries the limits it is held to,
 	// which its tools key may have lowered below the descriptor's.
-	held, allowed := toolcatalog.Lookup(agentTools(role, a.pipeline.agentForRole(role)), id)
+	held, allowed := toolcatalog.Lookup(agentTools(role, a.pipeline.Config.AgentForRole(role)), id)
 	bounds := registered.Tool.Bounds
 	if allowed {
 		bounds = held.Tool.Bounds
@@ -107,7 +107,7 @@ func agentTools(role domain.AgentRole, agent config.AgentConfig) []action.Action
 // it, as it is refused when it asks (runTool). With no developer configured it
 // is the developer role's shipped grant.
 func (p Pipeline) developerTools() toolcatalog.Held {
-	agent := p.agentForRole(domain.RoleDeveloper)
+	agent := p.Config.AgentForRole(domain.RoleDeveloper)
 	if agent.Role == "" {
 		return toolcatalog.RoleHeld(domain.RoleDeveloper)
 	}

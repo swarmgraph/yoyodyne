@@ -131,7 +131,7 @@ func (c Config) subagentProblems(providers *backend.Registry) []string {
 				path, describeUnavailable(providers, c.subagentProviders(providers, name, 0))))
 		}
 	}
-	name := c.developerAgentName()
+	name := c.AgentNameForRole(domain.RoleDeveloper)
 	for index, slot := range c.Execution.DeveloperSlots {
 		if slot.Subagents == nil {
 			continue
@@ -159,7 +159,7 @@ func (c Config) SubagentNotices() []string {
 	if err != nil {
 		return nil
 	}
-	name := c.developerAgentName()
+	name := c.AgentNameForRole(domain.RoleDeveloper)
 	if name == "" {
 		return nil
 	}
@@ -240,15 +240,6 @@ func (c Config) subagentProviders(providers *backend.Registry, name string, slot
 	add(agent.Backend)
 	add(agent.Failover.Provider)
 	return named
-}
-
-func (c Config) developerAgentName() string {
-	for _, name := range sortedNames(c.Agents) {
-		if c.Agents[name].Role == domain.RoleDeveloper {
-			return name
-		}
-	}
-	return ""
 }
 
 func describeUnavailable(providers *backend.Registry, named []domain.Backend) string {

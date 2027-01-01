@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
@@ -45,13 +46,16 @@ import (
 // origin with nothing that reconciles the two.
 
 func (p Pipeline) publishes() bool {
+	switch p.landing() {
+	case config.PersonMergesPullRequest:
+		return true
+	case config.PersonMergesBranch:
+		return false
+	}
 	// The publisher is bound to the project's repository, so a landing in the
 	// companion intent repository publishes nothing: it is promoted locally and
 	// pushed to that repository's own remote where it has one.
-	if p.intentLanding {
-		return false
-	}
-	return p.Config.Approvals.Publishing == domain.ApprovalAutomatic
+	return !p.intentLanding && p.Config.Approvals.Publishing == domain.ApprovalAutomatic
 }
 
 // resolvePublishing decides whether this run publishes. A project that did not

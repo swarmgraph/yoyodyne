@@ -1401,3 +1401,18 @@ func TestAnEpicWaitingOnGitHubOrTheMergeQueueIsMovingAndOnlyALinkBetweenMembersI
 		}
 	})
 }
+
+// Who an epic says a member needing its design waits on is the ownership
+// registry's answer, the one the pass that writes the design starts from.
+func TestAnEpicMemberNeedingADesignWaitsOnTheRegistrysOwner(t *testing.T) {
+	t.Parallel()
+
+	standings := &epicStandings{
+		groups:    map[string]WaitGroup{stateTwo: {}},
+		epicFacts: epicFacts{items: map[string]beads.WorkItem{stateTwo: {ID: stateTwo, Title: "Two", Labels: []string{domain.NeedsDesignLabel}}}},
+	}
+	waits := standings.otherHolds(stateTwo)
+	if len(waits) != 1 || waits[0].step != "design" || waits[0].Owner != ownership.ResolveNeedsDesign() {
+		t.Fatalf("otherHolds() = %+v, want one wait on %s for the design", waits, ownership.ResolveNeedsDesign())
+	}
+}

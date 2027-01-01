@@ -76,7 +76,7 @@
           "mode_label": "the harness's own queue",
           "state": "handed-back",
           "label": "handed back",
-          "why": "sent back to its run for repair; the next move is the developer's: make test failed on the candidate",
+          "why": "sent back; given to the development manager at 2026-10-09 03:00 PDT: make test failed on the candidate",
           "generation": 1
         },
         {

@@ -32,6 +32,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -132,8 +133,15 @@ func outsideFileItemStatus(state runstate.State) string {
 
 // note writes what the queue said onto the item the run is for. A document run
 // writes it onto the item its revision names or the one the harness filed for
-// the publication, and nowhere where it has neither (documentItemRecorder).
+// the publication, and nowhere where it has neither (documentItemRecorder). A
+// note that item already carries is not written again: the bookkeeping item the
+// queue reads has no notes, so the queue cannot tell by itself.
 func (t HarnessRunItems) note(ctx context.Context, state runstate.State, what string) error {
+	if target, _ := runNoteTarget(state, state.WorkItemID); target != "" {
+		if item, err := t.WorkTracker.Show(ctx, target); err == nil && strings.Contains(item.Notes, what) {
+			return nil
+		}
+	}
 	if document := state.Document; document != nil {
 		recordedDocumentItem(t.WorkTracker, state).note(ctx, fmt.Sprintf("Publishing %s (run %s): %s", document.Candidate.Artifact.Path, state.RunID, what))
 		return nil

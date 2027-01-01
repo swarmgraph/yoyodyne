@@ -97,7 +97,7 @@ func (v sideVoice) now() time.Time {
 func (v sideVoice) Answer(ctx context.Context, question sidestream.Question) (sidestream.Spoken, error) {
 	name := strings.TrimSpace(question.Agent)
 	if name == "" {
-		name = agentNameForRole(v.config, question.Role)
+		name = v.config.AgentNameForRole(question.Role)
 	}
 	if name == "" {
 		return sidestream.Spoken{}, fmt.Errorf("no %s agent is configured, so there is nobody to hold a side thread", question.Role)

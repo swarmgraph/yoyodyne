@@ -1628,7 +1628,7 @@ func unresolvedCrossing(stderr io.Writer, agentName string, reason error) conver
 // decides the authority and the name decides the persona and they must agree.
 func conversationAgent(cfg config.Config, role domain.AgentRole, name string) (string, config.AgentConfig, error) {
 	if strings.TrimSpace(name) == "" {
-		resolved := agentNameForRole(cfg, role)
+		resolved := cfg.AgentNameForRole(role)
 		if resolved == "" {
 			return "", config.AgentConfig{}, fmt.Errorf("no %s agent is configured; there is nobody to talk to", role)
 		}

@@ -120,7 +120,7 @@ func TestAMergeQueueHandbackOfAnEndedRunStopsItAfresh(t *testing.T) {
 	handback := MergeQueueRunHandback{Store: docket.Runs(), Tracker: tracker, Now: func() time.Time { return at }}
 	entry := runstate.MergeQueueEntry{RunID: before.RunID, WorkItemID: before.WorkItemID, TargetBranch: "main", ProductID: before.ProductID}
 	returned := runstate.MergeQueueHandback{Reason: "the queue's checks failed on the candidate", Branch: before.Branch}
-	if err := handback.HandBack(context.Background(), entry, returned); err != nil {
+	if _, err := handback.HandBack(context.Background(), entry, returned); err != nil {
 		t.Fatalf("HandBack() error = %v", err)
 	}
 	after := assertStoppedAfresh(t, docket, before, at)
@@ -129,7 +129,7 @@ func TestAMergeQueueHandbackOfAnEndedRunStopsItAfresh(t *testing.T) {
 	}
 
 	handback.Now = func() time.Time { return at.Add(time.Hour) }
-	if err := handback.HandBack(context.Background(), entry, returned); err != nil {
+	if _, err := handback.HandBack(context.Background(), entry, returned); err != nil {
 		t.Fatalf("second HandBack() error = %v", err)
 	}
 	if settled, err := docket.Runs().Load(before.RunID); err != nil || len(settled.Stops) != len(after.Stops) || !settled.CompletedAt.Equal(at) {

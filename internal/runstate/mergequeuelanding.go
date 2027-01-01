@@ -605,8 +605,8 @@ func (c MergeQueueContinuation) valid() bool {
 // its candidate is defective, and what follows for the work. It is written
 // once its merge, if one was asked for, is confirmed withdrawn, and ends the
 // entry's turn in the queue: neither the worker nor the promotion takes the
-// entry up again. Everything but HandedBackAt, ReportedAt, SetAside, and
-// SetAsideAt is fixed when it is written.
+// entry up again. Everything but HandedBackAt, ReportedAt, Became, and the
+// set-aside fields is fixed when it is written.
 //
 // The failed candidate's evidence stays on its generation, which is never
 // removed; this names it, and the run, branch, and approved head that are the
@@ -686,6 +686,11 @@ type MergeQueueHandback struct {
 	SetAsideAt *time.Time `json:"set_aside_at,omitempty"`
 	SetAsideBy string     `json:"set_aside_by,omitempty"`
 	DocketedAt *time.Time `json:"docketed_at,omitempty"`
+	// Became is what became of the change, written in the save that records when
+	// it was given (GivenAt) and never changed. It is empty until then, on a
+	// handback given before this was recorded, on a move to the other queue
+	// mode, and on a change found already landed.
+	Became *MergeQueueHandbackBecame `json:"became,omitempty"`
 }
 
 // IsSetAside reports a handback kept for the development manager rather than
@@ -855,6 +860,9 @@ func (h MergeQueueHandback) validate() []error {
 	}
 	if h.HandedBackAt != nil && (!(h.GoesToRun() || outside) || h.HandedBackAt.IsZero()) {
 		problems = append(problems, fmt.Errorf("a %s is not handed back to its run", h.Continuation))
+	}
+	if err := h.validateBecame(); err != nil {
+		problems = append(problems, err)
 	}
 	return problems
 }
@@ -1491,6 +1499,8 @@ func extendsLanding(recorded, revised MergeQueueLanding) error {
 			return conflict("a handback, once set aside, is never taken back or rewritten")
 		case was.DocketedAt != nil && !sameTime(was.DocketedAt, now.DocketedAt):
 			return conflict("an entry set aside, once on the development manager's list, is never taken off it")
+		case was.GivenAt() != nil && !sameBecame(was.Became, now.Became):
+			return conflict("what became of a change handed back is never rewritten")
 		case !sameHandback(*was, *now):
 			return conflict("a handback is never rewritten")
 		}
@@ -1499,8 +1509,8 @@ func extendsLanding(recorded, revised MergeQueueLanding) error {
 }
 
 // sameHandback compares everything a handback fixes when it is written, which
-// is all of it but when it was given to its run or put on the docket, and
-// whether it was set aside.
+// is all of it but when it was given to its run or put on the docket, what
+// became of it, and whether it was set aside.
 func sameHandback(a, b MergeQueueHandback) bool {
 	if len(a.Heads) != len(b.Heads) || !a.At.Equal(b.At) {
 		return false
@@ -1511,7 +1521,7 @@ func sameHandback(a, b MergeQueueHandback) bool {
 		}
 	}
 	a.Heads, b.Heads, a.HandedBackAt, b.HandedBackAt, a.At, b.At = nil, nil, nil, nil, time.Time{}, time.Time{}
-	a.ReportedAt, b.ReportedAt = nil, nil
+	a.ReportedAt, b.ReportedAt, a.Became, b.Became = nil, nil, nil, nil
 	a.SetAside, b.SetAside, a.SetAsideAt, b.SetAsideAt = "", "", nil, nil
 	a.SetAsideBy, b.SetAsideBy, a.DocketedAt, b.DocketedAt = "", "", nil, nil
 	return reflect.DeepEqual(a, b)

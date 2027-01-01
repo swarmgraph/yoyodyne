@@ -50,7 +50,7 @@ func accountLoginCommand(cfg config.Config, named domain.Backend, account config
 func outageLoginCommand(cfg config.Config, stateRoot string) func(domain.Backend, string) string {
 	return func(provider domain.Backend, alias string) string {
 		if provider == "" {
-			provider = agentForRole(cfg, domain.RoleDeveloper).Backend
+			provider = cfg.AgentForRole(domain.RoleDeveloper).Backend
 		}
 		if strings.TrimSpace(alias) == "" {
 			alias = cfg.AccountAlias()
@@ -142,7 +142,7 @@ func (p accountPool) ChooseAccount() (config.AccountEndpoint, error) {
 		spent = reading.Spent()
 	}
 	lastServed := reading.LastServed
-	developer := agentNameForRole(p.config, domain.RoleDeveloper)
+	developer := p.config.AgentNameForRole(domain.RoleDeveloper)
 	if developer == "" {
 		// A project with no developer agent has no run to serve, so there is no
 		// endpoint to choose one for. Configuration validation refuses such a
@@ -158,7 +158,7 @@ func (p accountPool) ChooseAccount() (config.AccountEndpoint, error) {
 	// so the cursor is that alias read into the endpoint family the pool is
 	// choosing over. That is the rotation the pool has always made; the day a run
 	// records its endpoint, the cursor is that record rather than this assembly.
-	agent := agentForRole(p.config, domain.RoleDeveloper)
+	agent := p.config.AgentForRole(domain.RoleDeveloper)
 	cursor := backend.Endpoint{Provider: agent.Backend, Model: agent.Model, AccountAlias: lastServed}
 	choice, err := p.config.ChooseEndpointHolding(providers, p.stateRoot, developer, cursor, spent, reading.Held)
 	if err != nil {
