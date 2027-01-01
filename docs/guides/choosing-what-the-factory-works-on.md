@@ -294,8 +294,8 @@ What an epic has spent is the provider reported cost of every run whose start wa
 written down for that naming of it, each run's developer, reviewer and repairs
 included. A run written down for two epics, such as a document answering both, is
 shared equally between them, so nothing is counted twice, and what an item cost
-before you took it out stays counted. Each judgment of a review comment, and each an
-earlier build made of a piece that may join, and each check of the whole epic is added
+before you took it out stays counted. Each check of the whole epic, and each judgment an
+earlier build made of a piece or of a change request, is added
 at the provider reported cost recorded under its own identifier, and so is each role
 pass an event of the epic woke. A run that cannot be priced from all of its record,
 and a judgment, check or pass whose cost is not all recorded, is counted beside the
@@ -501,39 +501,29 @@ or the reviewer's reason where an earlier build judged it; each piece a role sto
 how many have joined and how many may, and the one question about pieces that need room.
 
 A watching scheduler records the pieces no role decided, and lets in those waiting for
-room, beside its other work; neither calls a provider. It makes each judgment of a review
-comment, described next, the same way. The pause is read
-before each judgment, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record
-is looked up first: one that was never sent is sent, one that answered is used, and one
-whose result nothing shows is not sent again, and the development manager decides, as
-after six sessions that ended without an answer. Its cost
-is in the cost log under its own `review-` identifier. Once a piece is recorded, a build older than this
-refuses the file and starts nothing while epic mode is on.
+room, beside its other work; neither calls a provider. Once a piece is recorded, a build
+older than this refuses the file and starts nothing while epic mode is on.
 
 ### A change request on a member's pull request
 
 Where a member's change waits on a pull request for a person to merge, a review that
-requests changes, or a comment on a line of the change, is judged against the epic
-before any repair answers it. The harness first writes the comment's forge identifier
-into the epic's entry in `epic-progress.json`, and then reserves the judgment. A session
-in the reviewer's role that wrote neither the change nor the comment is given the
-epic's description as it read when you named it, the items you took out with your
-words, the member, and the comment. Where it answers that the comment asks only for
-what the description already asks, the existing repair answers it on the same pull
-request, once. Where it answers that the comment asks for more, or cannot tell, no
-repair starts, and it is one question about scope for the Lead Product Manager, a
-report naming the comment, the member and the judgment. Its identifier is written into
-the comment's entry before the report is filed. Because a person asked for it in
-review, she may ask you whether to add it as a new item, with `yoyo epic add`.
+requests changes, or a comment on a line of the change, goes straight to the ordinary
+repair, as it does with epic mode off. No session judges first whether what it asks for
+belongs in the epic. The repair answers it on the same pull request, once, and the
+repaired change goes through the checks and the independent review before it is pushed.
+The developer is told that what a person asks for in review does not widen the work item,
+and says in its summary what it did not do for that reason. An ordinary comment still
+goes on the development manager's list, and a pull request the harness merges itself, such
+as a merge queue candidate's, is not read for feedback at all, as without epic mode. The
+member still has to be in an open epic, as for any repair: see
+[reviews and comments on a pull request waiting for you](configuration/publishing.md#reviews-and-comments-on-a-pull-request-waiting-for-you).
 
-The same comment read twice, or read again after a restart, is judged once: the
-judgment written down with it is looked up rather than sent again, and one whose result
-nothing shows is not sent again, and status names it as the development manager's to
-decide. A judgment that cannot be made now, because the pause stands or the naming has
-ended, leaves everything that was said on the pull request for the next check. An
-ordinary comment still goes on the development manager's list unjudged, and a pull
-request the harness merges itself, such as a merge queue candidate's, is not read for
-feedback at all, as without epic mode.
+Earlier builds had a reviewer session judge each change request first, repaired only one it
+judged inside the epic, and put any other to the Lead Product Manager as a question. Where
+she answered one, her answer stands and nothing repairs it. One she has not answered is
+repaired at the next check of its pull request, while the pull request is still open, and
+her list then says the question is over. One whose judgment was never answered is repaired
+too, and no role owes anything about that judgment.
 
 This holds while the epic shows Delivered, handed over, too. While the repair runs the
 epic is Working, and status names the repair. Once the repaired change is approved, the

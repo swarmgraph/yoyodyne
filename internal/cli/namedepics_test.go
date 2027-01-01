@@ -108,11 +108,6 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		t.Fatal(err)
 	}
 	wiredTo[maystart.WholeEpicCheck] = []orchestrator.StartDecision{checker.MayStart}
-	commentJudge, err := epicComments{epicJoins{parts, parts.runner}}.joins.joiner()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wiredTo[maystart.CommentJudgment] = []orchestrator.StartDecision{commentJudge.MayStart}
 	wiredTo[maystart.DocumentCheck] = []orchestrator.StartDecision{documentCheckMayStart(parts)}
 	wiredTo[maystart.DocumentWriting] = []orchestrator.StartDecision{documentCheckMayStart(parts)}
 	notRuns := map[maystart.Path]maystart.Start{
@@ -121,7 +116,6 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		maystart.NeedsDesignPass: maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect),
 		maystart.UnmetGoalReview: maystart.GoalReview(),
 		maystart.WholeEpicCheck:  maystart.CheckOfTheEpic(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
-		maystart.CommentJudgment: maystart.JudgmentOfAComment(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.DocumentWriting: maystart.DocumentWritingOf(maystart.Scope{On: true}, []string{"yoyodyne-other"}, nil),
 	}
 	if trigger.WouldStart(notRuns[maystart.RecurringPass]).MayStart() || trigger.EpicsChanged().IsZero() {

@@ -761,7 +761,7 @@ func (f epicFacts) progressProblems(runs Runs, files string) []string {
 			continue
 		}
 		for _, reserved := range f.view.UnknownResults(epicprogress.Of(epic)) {
-			if reserved.JudgedAPiece() {
+			if reserved.Judged() {
 				continue
 			}
 			if why, refused := reserved.Result.Refusal(); refused {

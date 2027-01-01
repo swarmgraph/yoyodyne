@@ -9,8 +9,8 @@
 // run reserved for two namings, a document answering two epics, is shared
 // equally between them, so no figure is counted twice.
 //
-// A judgment of a review comment, one of a piece that an earlier build made, and a
-// check of the whole epic are paid calls reserved for the epic, each priced from the provider reported cost of the calls recorded under
+// A judgment an earlier build made of a piece or of a change request, and a check
+// of the whole epic, are paid calls reserved for the epic, each priced from the provider reported cost of the calls recorded under
 // its identifier. A run of the project's declared checks for a check of the whole
 // epic is charged to the epic too, and is counted, because it calls no provider.
 //
@@ -107,7 +107,7 @@ type Spend struct {
 	Calls         int `json:"calls,omitempty"`
 	UnpricedCalls int `json:"unpriced_calls,omitempty"`
 	// Judgments is how many of those calls were judgments of what joins the epic,
-	// of a piece or of a review comment (epicprogress.JudgmentFor), and
+	// of a piece or of a change request, by an earlier build (epicprogress.JudgmentFor), and
 	// UnpricedJudgments how many of them could not be priced in whole. Both are
 	// already in Calls and UnpricedCalls.
 	Judgments         int `json:"judgments,omitempty"`

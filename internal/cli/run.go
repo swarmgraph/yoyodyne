@@ -1325,9 +1325,9 @@ func reconcilerFrom(parts components) orchestrator.Reconciler {
 		// development manager's list as a report.
 		Feedback: forge,
 		Reports:  reportsOf(parts),
-		// While the item is in an epic the operator named, a change request is
-		// judged against the epic before a repair answers it.
-		EpicComments: epicCommentsFrom(parts),
+		// A change request an earlier build put to the Lead Product Manager instead
+		// of repairing it is repaired unless she answered it.
+		EarlierChangeRequests: epicChangeRequestsFrom(parts),
 		// While a naming is open, feedback on its members' merged pull requests is
 		// read too, and owes a correcting piece while the epic is not delivered.
 		EpicMerged:  epicMergedFrom(parts),

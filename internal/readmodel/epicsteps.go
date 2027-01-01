@@ -129,10 +129,10 @@ func (s *epicStandings) recordedSteps(epic epicscope.Epic, entry epicprogress.En
 		}
 	}
 	for _, reserved := range entry.Reservations {
-		// A review comment's judgment is named with the comment (commentsUnknown), by
-		// the same unknownStep. A piece's is nobody's step: a role decides the piece
-		// (piecesAsked), and the call is not made again.
-		if reserved.HeldBy != "" || reserved.JudgedAPiece() || reserved.Result == nil || !reserved.Result.Unknown ||
+		// A judgment an earlier build asked for is nobody's step: a role decides the
+		// piece (piecesAsked), a change request is repaired without one, and the call
+		// is not made again.
+		if reserved.HeldBy != "" || reserved.Judged() || reserved.Result == nil || !reserved.Result.Unknown ||
 			slices.ContainsFunc(entry.Comments, func(comment epicprogress.Comment) bool { return comment.Judgment == reserved.ID }) ||
 			slices.ContainsFunc(entry.Pieces, func(piece epicprogress.Piece) bool { return piece.Judgment == reserved.ID }) {
 			continue

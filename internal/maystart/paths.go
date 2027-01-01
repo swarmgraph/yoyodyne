@@ -29,7 +29,6 @@ const (
 	MessagesForWork  Path = "messages-for-work"
 	TeamBranchUpdate Path = "team-branch-update"
 	WholeEpicCheck   Path = "whole-epic-check"
-	CommentJudgment  Path = "comment-judgment"
 	DocumentCheck    Path = "document-check"
 	DocumentWriting  Path = "document-writing"
 	OperatorReview   Path = "operator-review"
@@ -61,7 +60,6 @@ const (
 	startsMessageReading
 	startsTeamBranchUpdate
 	startsWholeEpicCheck
-	startsCommentJudgment
 	startsDocumentCheck
 	startsDocumentWriting
 	// startsByAPerson is an AlwaysStarts path. Nothing that asks is on it.
@@ -95,7 +93,6 @@ func Paths() []PathEntry {
 		{Path: MessagesForWork, Says: "reading outside messages for work", Wired: true, starts: startsMessageReading},
 		{Path: TeamBranchUpdate, Says: "bringing the target branch up to date with the team's branch", Wired: true, starts: startsTeamBranchUpdate},
 		{Path: WholeEpicCheck, Says: "the check of the whole epic", Wired: true, starts: startsWholeEpicCheck},
-		{Path: CommentJudgment, Says: "the judgment of a review comment", Wired: true, starts: startsCommentJudgment},
 		{Path: DocumentCheck, Says: "the check of a document against the code it covers, after a landing or on the daily document pass", Wired: true, starts: startsDocumentCheck},
 		{Path: DocumentWriting, Says: "the daily document pass's turn that rewrites a document a check found untrue", Wired: true, starts: startsDocumentWriting},
 		{Path: OperatorReview, Says: "a review of a branch that a person asks for with yoyo review", Wired: true, AlwaysStarts: true, starts: startsByAPerson},

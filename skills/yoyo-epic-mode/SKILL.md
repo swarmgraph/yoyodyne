@@ -95,6 +95,9 @@ worked out from the tracker afterwards.
   or out, which status shows as her step. She may decide any piece, and the
   development manager the ones she split or wrote as a correction. No reviewer
   session is asked.
+- **Changes a person asks for on a member's open pull request** go straight to
+  the ordinary repair, and the repaired change is reviewed like any other. No
+  session judges first whether they belong in the epic.
 - **A piece that joined and was edited by hand** waits for the Lead Product
   Manager to decide the new text in or out.
 - At most twelve pieces join one

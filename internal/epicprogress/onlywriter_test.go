@@ -30,7 +30,7 @@ var writers = []struct {
 	{[]string{"epic-scope.json", "epic-scope-document-answers.jsonl"}, "internal/epicscope", []string{"ForOperator", "Operator"},
 		[]string{"AddAll", "End", "Remove", "SetBudget", "Start", "TurnOff", "UnderLock", "addAnswerLine", "change", "write"}, []string{"internal/cli/epic.go"}},
 	{[]string{progressName, begunName}, "internal/epicprogress", []string{"Open", "Store"},
-		[]string{"AdmitBuildPiece", "AdmitFinding", "Ask", "AskEvidence", "Begin", "BlockerAsked", "CallWhileOpen", "Checked", "CloseNoFile", "CommentRead", "Correcting", "DecidePiece", "DeliveredCommentRead", "EvidenceAnswered", "Join", "JoinForRoom", "Judged", "Listed", "MergedCommentRead", "Noted", "Point", "ReserveRunOf", "RoomEnded", "RoomQuestioned", "Tie", "UnknownHandled", "UnknownReported", "change", "changeComment", "changePiece", "refuse", "reserve", "sendingAgain", "settle", "under", "write"}, []string{"internal/cli/epicmerged.go", "internal/cli/run.go"}},
+		[]string{"AdmitBuildPiece", "AdmitFinding", "Ask", "AskEvidence", "Begin", "BlockerAsked", "CallWhileOpen", "ChangeRequestToRepair", "Checked", "CloseNoFile", "Correcting", "CorrectingComment", "DecidePiece", "DeliveredCommentFiled", "DeliveredCommentRead", "EvidenceAnswered", "Join", "JoinForRoom", "Judged", "Listed", "MergedCommentRead", "Noted", "NotedComment", "Point", "ReserveRunOf", "RoomEnded", "RoomQuestioned", "Tie", "UnknownHandled", "UnknownReported", "change", "changeComment", "changePiece", "refuse", "reserve", "sendingAgain", "settle", "under", "write"}, []string{"internal/cli/epicmerged.go", "internal/cli/run.go"}},
 }
 
 // TestEveryWriterOfTheThreeFilesIsListed reads every Go file of the module, tests
@@ -150,7 +150,7 @@ func uses(node ast.Node, names ...string) bool {
 func writing(file *ast.File) []string {
 	var found []string
 	for _, declared := range file.Decls {
-		if function, ok := declared.(*ast.FuncDecl); ok && uses(function.Body, "WriteFile", "FileWriter", "write", "change", "reserve", "settle") {
+		if function, ok := declared.(*ast.FuncDecl); ok && uses(function.Body, "WriteFile", "FileWriter", "write", "change", "changeComment", "reserve", "settle") {
 			found = append(found, function.Name.Name)
 		}
 	}

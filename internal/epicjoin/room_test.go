@@ -102,8 +102,8 @@ func TestPiecesWaitingForRoomJoinOldestFirstWithNoCall(t *testing.T) {
 	joined := b.wants(late[0], epicprogress.AnswerInside, true)
 	b.wants(late[1], epicprogress.AnswerInside, true)
 	b.wants(late[2], epicprogress.AnswerLimit, false)
-	if len(b.requests) != 0 || joined.Outcome.Role != "" || joined.Outcome.Session != "session-"+late[0] || len(joined.Earlier) != 1 {
-		t.Errorf("%d calls were made, and the first to join is kept as %+v by %+v", len(b.requests), joined, joined.Outcome)
+	if joined.Outcome.Role != "" || joined.Outcome.Session != "session-"+late[0] || len(joined.Earlier) != 1 {
+		t.Errorf("the first to join is kept as %+v by %+v", joined, joined.Outcome)
 	}
 }
 
@@ -123,8 +123,8 @@ func TestAPieceRewrittenOrKeptOutWhileItWaitedDoesNotJoin(t *testing.T) {
 	b.take(keptOut)
 	b.members(8)
 	b.must(b.joiner().Round(t.Context()))
-	if b.starts(rewritten) || b.starts(keptOut) || len(b.requests) != 0 || !b.leadDecides(rewritten) || b.leadDecides(keptOut) {
-		t.Errorf("starts %t and %t after %d calls; she decides %t and %t", b.starts(rewritten), b.starts(keptOut), len(b.requests), b.leadDecides(rewritten), b.leadDecides(keptOut))
+	if b.starts(rewritten) || b.starts(keptOut) || !b.leadDecides(rewritten) || b.leadDecides(keptOut) {
+		t.Errorf("starts %t and %t; she decides %t and %t", b.starts(rewritten), b.starts(keptOut), b.leadDecides(rewritten), b.leadDecides(keptOut))
 	}
 }
 
@@ -254,8 +254,8 @@ func TestPiecesARoleDecidedJoinWhenThereIsRoomAndEndTheQuestion(t *testing.T) {
 			t.Errorf("%s joined on %+v, want the %s's decision", id, joined.Outcome, role)
 		}
 	}
-	if _, stands := b.entry().RoomAsked(); stands || b.answeredByRereading()[asked.Report] == "" || len(b.requests) != 0 {
-		t.Errorf("the question stands: %t, is answered as %q, and %d calls were made", stands, b.answeredByRereading()[asked.Report], len(b.requests))
+	if _, stands := b.entry().RoomAsked(); stands || b.answeredByRereading()[asked.Report] == "" {
+		t.Errorf("the question stands: %t, is answered as %q", stands, b.answeredByRereading()[asked.Report])
 	}
 	store, err := b.store()
 	b.must(err)

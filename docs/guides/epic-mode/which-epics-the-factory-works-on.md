@@ -139,11 +139,10 @@ refused merge waits go on without asking. A review a restart ended asks before i
 begins again, and so do the checks of a merge a conflict run made and the rebuilding
 of an approved merge whose commit is gone.
 
-The [judgment of a change request](../choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request)
-asks before it is sent, and starts only for a naming of an epic that has not ended and
-whose progress can be read. Nothing is kept of a refusal: the change request starts
-no repair, and is read again by the next check of its pull request. Whether a piece joins
-an epic is judged by no session, so it asks nothing here.
+Whether a piece joins an epic, and whether a
+[change request on a member's pull request](../choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request)
+belongs in it, is judged by no session, so neither asks anything here. The repair that
+answers a change request asks as every repair does.
 
 A review you ask for with `yoyo review` is your own command. It always starts,
 does not ask, and nothing is kept as refused for it.

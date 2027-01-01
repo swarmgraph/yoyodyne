@@ -729,10 +729,6 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		allDone = false
 		standing.Waits = append(standing.Waits, waits...)
 	}
-	if waits := commentsUnknown(entry); len(waits) > 0 {
-		allDone = false
-		standing.Waits = append(standing.Waits, waits...)
-	}
 	standing.Waits = append(standing.Waits, s.blockersAsked(epic, entry)...)
 	standing.Waits = append(standing.Waits, s.recordedSteps(epic, entry)...)
 	delivered := EpicIntegrated
@@ -1822,9 +1818,6 @@ func lostCorrection(entry epicprogress.Entry, piece string, ended func(string) b
 	return ""
 }
 
-// commentsUnknown is each review comment whose judgment was sent and has no known
-// answer, which the development manager decides about. Its change request starts
-// no repair meanwhile.
 // commentsOwed is who owes the next step of each correction a review comment on a
 // member's merged pull request owes, until its piece joins: the development
 // manager writes the piece and lets it in, and one that did not join is the Lead
@@ -1845,21 +1838,6 @@ func commentsOwed(entry epicprogress.Entry, ended func(string) bool) []EpicWait 
 				comment.ID, comment.PullRequest, comment.Member, singleLine(owed.Missing, maxEpicReasonBytes))})
 		default:
 			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: joinsBy(entry, owed.Piece), Says: fmt.Sprintf("the correction owed by the review comment %s waits for its piece %s to join the epic", comment.ID, owed.Piece)})
-		}
-	}
-	return waits
-}
-
-func commentsUnknown(entry epicprogress.Entry) []EpicWait {
-	var waits []EpicWait
-	for _, comment := range entry.Comments {
-		if reserved, _ := entry.Reservation(comment.Judgment); comment.Outcome == nil && reserved.Result != nil && reserved.Result.Unknown {
-			// Whose step it is, and the report to handle, as for every paid call
-			// whose result cannot be known (epicsteps.go).
-			owner, said := unknownStep(reserved)
-			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: owner, step: "unknown:" + reserved.ID, Says: fmt.Sprintf(
-				"the change request %s on pull request #%d of %s was sent to be judged against the epic and has no known answer (%s), so no repair answers it: %s",
-				comment.ID, comment.PullRequest, comment.Member, singleLine(reserved.Result.Says, maxEpicReasonBytes), said)})
 		}
 	}
 	return waits

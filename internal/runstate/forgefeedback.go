@@ -423,6 +423,25 @@ func (f *PullRequestFeedback) Carry(items []ForgeFeedbackItem) {
 	}
 }
 
+// putBack takes each identifier acted on off what was acted on and carries it to a
+// later round, and reports whether there was one.
+func (f *PullRequestFeedback) putBack(ids []string) bool {
+	var acted, back []FeedbackSeen
+	for _, seen := range f.Acted {
+		if slices.Contains(ids, seen.ID) {
+			back = append(back, seen)
+		} else {
+			acted = append(acted, seen)
+		}
+	}
+	if len(back) == 0 {
+		return false
+	}
+	f.Acted, f.Carried = acted, append(slices.Clone(f.Carried), back...)
+	f.ReadThroughIDs = slices.DeleteFunc(slices.Clone(f.ReadThroughIDs), func(id string) bool { return slices.Contains(ids, id) })
+	return true
+}
+
 // RecordApproval keeps an approval as information, once, newest last, within
 // the bound.
 func (f *PullRequestFeedback) RecordApproval(item ForgeFeedbackItem) {
@@ -675,16 +694,16 @@ func (s State) waitingFor(number int, what string) error {
 
 // FeedbackRead records feedback a check acted on without starting a repair
 // round — ordinary comments put on the development manager's list, approvals
-// kept as information, and change requests a named epic's judgment made
-// questions about scope — by recording it on the publication as acted on.
+// kept as information, and change requests the Lead Product Manager had already
+// answered — by recording it on the publication as acted on.
 type FeedbackRead struct {
 	Number int
 	Read   []ForgeFeedbackItem
 	At     time.Time
-	// Asked is each change request, by identifier, that the judgment against the
-	// named epic its item is in answered with a question about scope to the Lead
-	// Product Manager rather than a repair, which a read does answer.
-	Asked []string
+	// Answered is each change request, by identifier, that an earlier build put to
+	// the Lead Product Manager instead of repairing it and that she answered, which
+	// a read does answer.
+	Answered []string
 }
 
 func (u FeedbackRead) apply(state *State) (bool, error) {
@@ -692,7 +711,7 @@ func (u FeedbackRead) apply(state *State) (bool, error) {
 		return false, err
 	}
 	for _, item := range u.Read {
-		if item.Kind.StartsRepair() && !slices.Contains(u.Asked, item.ID) {
+		if item.Kind.StartsRepair() && !slices.Contains(u.Answered, item.ID) {
 			return false, fmt.Errorf("feedback %s asks for a repair, which a read alone does not answer", item.ID)
 		}
 	}
@@ -700,6 +719,36 @@ func (u FeedbackRead) apply(state *State) (bool, error) {
 		return false, err
 	}
 	state.UpdatedAt = u.At
+	return true, nil
+}
+
+// FeedbackPutBack has each named change request that a check read past without a
+// repair read again, as one left for a later round. One no check acted on is left
+// as it is.
+type FeedbackPutBack struct {
+	Number int
+	IDs    []string
+	At     time.Time
+}
+
+func (u FeedbackPutBack) apply(state *State) (bool, error) {
+	if err := state.waitingFor(u.Number, "a change request put back"); err != nil {
+		return false, err
+	}
+	if state.PullRequest.Feedback == nil {
+		return false, nil
+	}
+	published, feedback := *state.PullRequest, *state.PullRequest.Feedback
+	feedback.keepEarlierStart(PushedOf(*state))
+	feedback.adoptEarlierMark()
+	if !feedback.putBack(u.IDs) {
+		return false, nil
+	}
+	if err := feedback.Validate(); err != nil {
+		return false, fmt.Errorf("run %s cannot put back what was asked on pull request %d: %w", state.RunID, published.Number, err)
+	}
+	published.Feedback = &feedback
+	state.PullRequest, state.UpdatedAt = &published, u.At
 	return true, nil
 }
 

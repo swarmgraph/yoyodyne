@@ -214,3 +214,33 @@ func TestAnEarlierBuildsRecordKeepsReadingFromItsLatestPush(t *testing.T) {
 		t.Fatalf("ReadsFrom() after a later push = %s, want the kept start %s", from, pushed)
 	}
 }
+
+// A request an earlier build read past is carried again when it is put back, and
+// putting back one that no check acted on, or the same one twice, changes nothing.
+func TestARequestReadPastIsPutBackOnceForALaterRound(t *testing.T) {
+	at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	pushed := at.Add(-time.Hour)
+	asks := ForgeFeedbackItem{ID: FeedbackID("review", 1), Kind: FeedbackChangesRequested, Author: "ada", At: at, Body: "rename it"}
+	feedback := &PullRequestFeedback{Acted: []FeedbackSeen{{ID: "comment-1", At: at}, {ID: asks.ID, At: at}},
+		ReadFrom: &pushed, ReadThrough: &at, ReadThroughIDs: []string{"comment-1", asks.ID}}
+	state := State{RunID: "run-x", Status: StatusSucceeded, StopClass: StopIntegrationPolicy, WorktreePath: "/w", Branch: "b",
+		PullRequest: &PullRequest{Number: 7, State: "OPEN", PushedAt: &pushed, Feedback: feedback}}
+	back := FeedbackPutBack{Number: 7, IDs: []string{asks.ID, "review-9"}, At: at.Add(time.Hour)}
+	if changed, err := back.apply(&state); err != nil || !changed {
+		t.Fatalf("apply() = %t, %v; want the request put back", changed, err)
+	}
+	written := state.PullRequest.Feedback
+	if written.Handled(asks) || !written.Handled(ForgeFeedbackItem{ID: "comment-1"}) || len(written.Carried) != 1 || written.Carried[0].ID != asks.ID {
+		t.Fatalf("record %#v, want only the request carried to a later round", written)
+	}
+	if !feedback.Handled(asks) {
+		t.Fatal("apply changed the record it was given")
+	}
+	if changed, err := back.apply(&state); err != nil || changed {
+		t.Fatalf("a second apply() = %t, %v; want nothing changed", changed, err)
+	}
+	back.Number = 8
+	if _, err := back.apply(&state); err == nil {
+		t.Fatal("a request was put back on a pull request the run does not wait on")
+	}
+}

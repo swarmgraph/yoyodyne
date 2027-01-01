@@ -450,8 +450,7 @@ out too.
   free developer slot; without one the feedback waits for the next check. Where the repair budget is already spent,
   the run stops in the ordinary way with the feedback kept, and the development
   manager decides what happens next.
-  While the item is in an epic you named, the change request is first judged
-  against the epic, and only one judged inside it is repaired; see
+  An item in an epic you named is treated the same way; see
   [a change request on a member's pull request](../choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request).
 - **An ordinary comment on the pull request** goes on the development
   manager's list as a report addressed to her, because a comment is as often a

@@ -142,12 +142,7 @@ func TestEveryRule(t *testing.T) {
 		{"check of an ended epic", CheckOfTheEpic(named(endedEpic)), false, out},
 		{"check of another naming", CheckOfTheEpic(epicprogress.Naming{WorkItemID: openEpicID, NamedAt: at.Add(1)}), false, out},
 		{"check of no naming", CheckOfTheEpic(epicprogress.Naming{}), false, unknown},
-		{"check by another path", Start{path: CommentJudgment, what: wholeEpicCheck, naming: named(openEpicID)}, false, unknown},
-		{"comment judged for an open epic", JudgmentOfAComment(named(openEpicID)), false, in},
-		{"comment judged for an ended epic", JudgmentOfAComment(named(endedEpic)), false, out},
-		{"comment judged for another naming", JudgmentOfAComment(epicprogress.Naming{WorkItemID: openEpicID, NamedAt: at.Add(1)}), false, out},
-		{"comment judged for no naming", JudgmentOfAComment(epicprogress.Naming{}), false, unknown},
-		{"comment judged by the check's path", Start{path: WholeEpicCheck, what: commentJudgment, naming: named(openEpicID)}, false, unknown},
+		{"check by another path", Start{path: DocumentCheck, what: wholeEpicCheck, naming: named(openEpicID)}, false, unknown},
 		{"operator's conversation", OperatorConversation(), true, answers{May, May}},
 		{"role's question", RoleQuestion(), true, answers{May, May}},
 		{"nothing said", Start{}, false, unknown},
@@ -173,7 +168,7 @@ func TestEveryRule(t *testing.T) {
 			if entry.Path == RecurringPass || entry.Path == NeedsDesignPass {
 				passes = out
 			}
-		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsWholeEpicCheck, startsCommentJudgment, startsDocumentCheck, startsDocumentWriting, startsByAPerson:
+		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsWholeEpicCheck, startsDocumentCheck, startsDocumentWriting, startsByAPerson:
 		default:
 			t.Fatalf("%s starts nothing this test knows", entry.Path)
 		}
@@ -296,7 +291,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedStart, DecidedRepair, FinishMerge, ContinueRun, PickUpRun,
 		FeedbackRepair, PublishDocument, BringUpToDate, ResolveConflict, BringInFile,
 		UpdateQueued, UpdateForPerson, AfterLogin, RecurringPass, PromptedPass, NeedsDesignPass, UnmetGoalReview, MessagesForWork,
-		TeamBranchUpdate, WholeEpicCheck, CommentJudgment, DocumentCheck, DocumentWriting, OperatorReview,
+		TeamBranchUpdate, WholeEpicCheck, DocumentCheck, DocumentWriting, OperatorReview,
 	}
 	wired := map[Path]bool{
 		ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true, DecidedStart: true, DecidedRepair: true, FeedbackRepair: true,
@@ -305,7 +300,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		BringUpToDate: true,
 		RecurringPass: true, PromptedPass: true, NeedsDesignPass: true, UnmetGoalReview: true, MessagesForWork: true,
 		FinishMerge: true, ContinueRun: true, PickUpRun: true,
-		TeamBranchUpdate: true, WholeEpicCheck: true, CommentJudgment: true, DocumentCheck: true, DocumentWriting: true, OperatorReview: true,
+		TeamBranchUpdate: true, WholeEpicCheck: true, DocumentCheck: true, DocumentWriting: true, OperatorReview: true,
 	}
 
 	got := Paths()

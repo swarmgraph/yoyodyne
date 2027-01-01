@@ -29,14 +29,15 @@ package orchestrator
 //     information. Nothing that gates a promotion reads it, so it never stands
 //     in for the independent review and never changes what the item is for.
 //
-// While the item is in an epic the operator named, each change request is first
-// judged against the epic (EpicComments): one judged inside is repaired as
-// above, and any other starts no repair and is a question about scope to the
-// Lead Product Manager.
+// A change request on a member of an epic the operator named is repaired the same
+// way, with no judgment of whether it belongs in the epic. Earlier builds judged
+// it first and put one judged outside to the Lead Product Manager instead
+// (EarlierChangeRequests): one she answered keeps her answer, and one she did not
+// is put back to be repaired (putBackUnanswered).
 //
 // A check that cannot read the forge, or cannot take a slot for the round, or
-// whose item is outside the epics the operator named, or whose judgment of a
-// change request is not settled, changes nothing and acts on the same feedback
+// whose item is outside the epics the operator named, or that cannot read what
+// became of a change request an earlier build judged, acts on the same feedback
 // next time; one that acted records on
 // the run, in the same write as the action, the forge's identifier of each
 // piece it acted on (runstate.PullRequestFeedback.Acted), so nothing is acted
@@ -65,7 +66,6 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/epicjoin"
 	"github.com/mason-bryant/yoyodyne/internal/factory"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -112,10 +112,9 @@ type FeedbackSettlement struct {
 	// list, and Approvals how many approvals were recorded as information.
 	Listed    int `json:"listed,omitempty"`
 	Approvals int `json:"approvals,omitempty"`
-	// Asked is how many change requests were judged not asked for by the named
-	// epic their item is in, or could not be told, and were put to the Lead
-	// Product Manager as questions about scope rather than repaired.
-	Asked int `json:"asked,omitempty"`
+	// Answered is how many change requests the Lead Product Manager had already
+	// answered, where an earlier build put them to her, so no repair answers them.
+	Answered int `json:"answered,omitempty"`
 	// Carried is how many requests for changes the round had no room for and
 	// were recorded for a later round.
 	Carried int `json:"carried,omitempty"`
@@ -187,9 +186,14 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		result.Detail = fmt.Sprintf("pull request %d is no longer open (%s), so what was said on it is not acted on", published.Number, strings.ToLower(reading.State))
 		return result
 	}
+	answered, unanswered, err := r.earlierChangeRequests(ctx, recorded, reading)
+	if err != nil {
+		result.Failure = fmt.Sprintf("read which changes asked for on pull request %d an earlier build put to the Lead Product Manager: %v; nothing was acted on, and the next check reads it again", published.Number, err)
+		return result
+	}
 	fresh := newFeedback(recorded, reading)
 	result.New = len(fresh)
-	if len(fresh) == 0 {
+	if len(fresh) == 0 && len(unanswered) == 0 {
 		result.Detail = "nothing new was said on it"
 		return result
 	}
@@ -207,6 +211,12 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		result.Detail = "the run is no longer waiting for a person to merge its pull request, so its feedback is left as it stands"
 		return result
 	}
+	if len(unanswered) > 0 {
+		if state, err = r.putBackUnanswered(ctx, state, unanswered); err != nil {
+			result.Failure = fmt.Sprintf("put back the changes asked for on pull request %d that the Lead Product Manager had not answered: %v; the next check tries again", published.Number, err)
+			return result
+		}
+	}
 	// The record read under the lease is the one acted on: feedback another
 	// check recorded acting on meanwhile leaves less, or nothing, to act on.
 	fresh = newFeedback(state, reading)
@@ -216,9 +226,10 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		return result
 	}
 	var repairs, comments, approvals []runstate.ForgeFeedbackItem
-	var asked []string
 	for _, item := range fresh {
 		switch {
+		case item.Kind.StartsRepair() && slices.Contains(answered, item.ID):
+			result.Answered++
 		case item.Kind.StartsRepair():
 			repairs = append(repairs, item)
 		case item.Kind == runstate.FeedbackApproval:
@@ -226,19 +237,6 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		default:
 			comments = append(comments, item)
 		}
-	}
-	// A change request on a pull request of a member of a named epic is judged
-	// before any repair answers it. One judged outside, or that could not be
-	// told, is a question about scope and is read past with the rest; one whose
-	// judgment is not settled leaves everything for the next check.
-	if len(repairs) > 0 && r.EpicComments != nil {
-		var later string
-		repairs, asked, later = r.judgeChangeRequests(ctx, state, repairs)
-		if later != "" {
-			result.Detail = fmt.Sprintf("changes were asked for on pull request %d, and %s; what was said is left for the next check", published.Number, later)
-			return result
-		}
-		result.Asked = len(asked)
 	}
 	limit := state.RepairBudget(r.RepairLimit)
 	startsRound := len(repairs) > 0 && state.RepairAttempts < limit
@@ -292,7 +290,7 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 			}
 		}
 		notes = nil
-		if _, err := r.Store.Update(ctx, state.RunID, runstate.FeedbackRead{Number: published.Number, Read: fresh, At: now, Asked: asked}); err != nil {
+		if _, err := r.Store.Update(ctx, state.RunID, runstate.FeedbackRead{Number: published.Number, Read: fresh, At: now, Answered: answered}); err != nil {
 			result.Failure = fmt.Errorf("record what was read of pull request %d on run %s: %w", published.Number, state.RunID, err).Error()
 			return result
 		}
@@ -373,35 +371,42 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 	return result
 }
 
-// EpicComments judges a change request on a pull request of a member of a named
-// epic before the repair that would answer it starts (epicjoin.Joiner.
-// JudgeComment). It is satisfied by the joiner the harness wires.
-type EpicComments interface {
-	JudgeComment(ctx context.Context, comment epicjoin.Comment) (epicjoin.Verdict, error)
+// EarlierChangeRequests are the change requests an earlier build judged outside a
+// named epic, or could not tell about, and put to the Lead Product Manager instead
+// of repairing them.
+type EarlierChangeRequests interface {
+	// Asked is those on one pull request of an item, by the forge's identifier: the
+	// ones she answered, and the ones she did not and that were not put back since.
+	Asked(ctx context.Context, member string, pullRequest int) (answered, unanswered []string, err error)
+	// ToRepair records that each was put back, after which Asked names it no more.
+	ToRepair(ctx context.Context, member string, pullRequest int, ids []string) error
 }
 
-// judgeChangeRequests is the change requests a repair may answer, those judged
-// inside or that the epics do not judge, and each one put to the Lead Product
-// Manager as a question about scope instead. later says why a judgment could not
-// be settled, in which case nothing is to be done now.
-func (r Reconciler) judgeChangeRequests(ctx context.Context, state runstate.State, repairs []runstate.ForgeFeedbackItem) (kept []runstate.ForgeFeedbackItem, asked []string, later string) {
-	for _, item := range repairs {
-		verdict, err := r.EpicComments.JudgeComment(ctx, epicjoin.Comment{Member: state.WorkItemID, PullRequest: state.PullRequest.Number,
-			ID: item.ID, Author: item.Author, Body: item.Body, Path: item.Path, Line: item.Line, URL: item.URL, At: item.At})
-		switch {
-		case verdict == epicjoin.Later || err != nil:
-			why := "its judgment against the epic could not be settled"
-			if err != nil {
-				why += ": " + oneline.Bound(err.Error(), 600)
-			}
-			return nil, nil, why
-		case verdict == epicjoin.AskedAboutScope:
-			asked = append(asked, item.ID)
-		default:
-			kept = append(kept, item)
-		}
+// earlierChangeRequests is the change requests on the reading that an earlier build
+// put to the Lead Product Manager. Nothing is read where nobody asked for a change.
+func (r Reconciler) earlierChangeRequests(ctx context.Context, state runstate.State, reading publish.FeedbackReading) (answered, unanswered []string, err error) {
+	requests := slices.DeleteFunc(feedbackItemsOf(reading), func(item runstate.ForgeFeedbackItem) bool { return !item.Kind.StartsRepair() })
+	if r.EarlierChangeRequests == nil || len(requests) == 0 {
+		return nil, nil, nil
 	}
-	return kept, asked, ""
+	answered, unanswered, err = r.EarlierChangeRequests.Asked(ctx, state.WorkItemID, state.PullRequest.Number)
+	unanswered = slices.DeleteFunc(unanswered, func(id string) bool {
+		return !slices.ContainsFunc(requests, func(item runstate.ForgeFeedbackItem) bool { return item.ID == id })
+	})
+	return answered, unanswered, err
+}
+
+// putBackUnanswered has each change request read as one no check acted on. The
+// run's record is written first and the epic's after it, before any repair starts,
+// so a stop between the two puts the same ones back again and a repaired one is
+// never put back.
+func (r Reconciler) putBackUnanswered(ctx context.Context, state runstate.State, ids []string) (runstate.State, error) {
+	number := state.PullRequest.Number
+	updated, err := r.Store.Update(ctx, state.RunID, runstate.FeedbackPutBack{Number: number, IDs: ids, At: r.clock().Now()})
+	if err != nil {
+		return state, err
+	}
+	return updated, r.EarlierChangeRequests.ToRepair(ctx, state.WorkItemID, number, ids)
 }
 
 // noteOnce writes a note on an item unless the item already carries it, which
@@ -662,8 +667,8 @@ func describeFeedbackSettlement(result FeedbackSettlement) string {
 	if result.Carried > 0 {
 		said = append(said, fmt.Sprintf("%d more requested change(s) than one round answers were recorded for the next round, which starts once this one's change is pushed", result.Carried))
 	}
-	if result.Asked > 0 {
-		said = append(said, fmt.Sprintf("%d change request(s) were judged not asked for by the named epic, or could not be told, so no repair answers them and each is a question about scope to the Lead Product Manager", result.Asked))
+	if result.Answered > 0 {
+		said = append(said, fmt.Sprintf("the Lead Product Manager had already answered %d change request(s), so no repair answers them", result.Answered))
 	}
 	if result.Listed > 0 {
 		said = append(said, fmt.Sprintf("%d comment(s) went on the development manager's list", result.Listed))

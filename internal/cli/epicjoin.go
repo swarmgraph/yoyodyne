@@ -2,58 +2,29 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicjoin"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
-	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
-// epicJoins makes the round over the pieces that may join a named epic, and judges
-// a review comment with the reviewer agent's own model, account and provider, in a
-// session of its own (internal/epicjoin).
-type epicJoins struct {
-	parts  components
-	runner execution.ProcessRunner
-}
+// epicJoins makes the round over the pieces that may join a named epic
+// (internal/epicjoin), which calls no provider.
+type epicJoins struct{ parts components }
 
+// epicJoinsFrom is nil where no reviewer is configured, because no epic can be
+// checked whole and delivered there (epicChecksFrom).
 func epicJoinsFrom(parts components) orchestrator.ScheduleEpicJoins {
-	if parts.branchReviews == nil || parts.config.AgentNameForRole(domain.RoleReviewer) == "" {
+	if parts.config.AgentNameForRole(domain.RoleReviewer) == "" {
 		return nil
 	}
-	return epicJoins{parts, parts.runner}
-}
-
-// epicCommentsFrom judges a change request on a pull request waiting for a
-// person's merge against the named epic its item is in (epicjoin.Joiner.
-// JudgeComment), in a reviewer session. It is nil
-// where these parts have no reviewer to judge with, and a change request is then
-// answered as it is without epic mode.
-func epicCommentsFrom(parts components) orchestrator.EpicComments {
-	if epicJoinsFrom(parts) == nil {
-		return nil
-	}
-	return epicComments{epicJoins{parts, parts.runner}}
-}
-
-type epicComments struct{ joins epicJoins }
-
-func (e epicComments) JudgeComment(ctx context.Context, comment epicjoin.Comment) (epicjoin.Verdict, error) {
-	joiner, err := e.joins.joiner()
-	if err != nil {
-		return epicjoin.Later, err
-	}
-	return joiner.JudgeComment(ctx, comment)
+	return epicJoins{parts}
 }
 
 // Owed answers no while the operator has paused what the harness spends.
@@ -86,7 +57,7 @@ func (e epicJoins) joiner() (epicjoin.Joiner, error) {
 	if err != nil {
 		return epicjoin.Joiner{}, err
 	}
-	// The questions about evidence and scope go in the collected reports; without
+	// The questions about evidence and room go in the collected reports; without
 	// them nothing is asked.
 	evidence := epicjoin.Evidence{Build: buildinfo.Commit(), RepositoryID: string(e.parts.config.Product.RepositoryID)}
 	if e.parts.reports != nil {
@@ -97,9 +68,6 @@ func (e epicJoins) joiner() (epicjoin.Joiner, error) {
 		StateRoot: e.parts.stateRoot,
 		Product:   e.parts.config.Product.ID,
 		Progress:  store,
-		// A judgment is kept as a review that belongs to no run is: its events under
-		// its own identifier, which its cost line names too.
-		Log:       e.parts.branchReviews,
 		NewID:     runstate.NewBranchReviewID,
 		SplitFrom: chat.SplitByDevelopmentManager,
 		Note: func(ctx context.Context, item, note string) error {
@@ -112,79 +80,6 @@ func (e epicJoins) joiner() (epicjoin.Joiner, error) {
 			}
 			return beads.ReadExport(e.parts.repository, nil)
 		},
-		Judge: func(ctx context.Context, request epicjoin.Request) (backend.RunResult, error) {
-			return e.judge(ctx, request)
-		},
-		MayStart: e.parts.wouldStart(),
-		Paused:   e.paused,
-		Now:      time.Now,
+		Now: time.Now,
 	}, nil
-}
-
-// judge makes one judgment of a review comment, with no session to resume and nothing it may write. It
-// asks the budget's permission of the request, as a turn of a conversation does.
-func (e epicJoins) judge(ctx context.Context, request epicjoin.Request) (backend.RunResult, error) {
-	if !request.Permission.Granted() {
-		return backend.RunResult{}, errors.New("nothing permitted this call")
-	}
-	parts, cfg := e.parts, e.parts.config
-	name := cfg.AgentNameForRole(domain.RoleReviewer)
-	reviewer := cfg.Agents[name]
-	account, err := cfg.AgentAccountEndpoint(parts.stateRoot, name)
-	if err != nil {
-		return backend.RunResult{}, err
-	}
-	provider := spend.Metered{
-		Provider: providerBackendIn(cfg, parts.stateRoot, reviewer.Backend, e.runner, account.Directory),
-		Log:      parts.spend,
-		ToolUse:  parts.toolUse(),
-		Attribution: spend.Attribution{
-			ProductID:      cfg.Product.ID,
-			Agent:          name,
-			Phase:          runstate.SpendPhaseReview,
-			AccountAlias:   account.Alias,
-			ConfigRevision: cfg.Revision(),
-			Backend:        reviewer.Backend,
-			BranchReviewID: request.ID,
-			Billing:        cfg.AccountBilling(account.Alias),
-		},
-	}
-	result, err := provider.Run(ctx, backend.RunRequest{
-		RunID:            request.ID,
-		Role:             domain.RoleReviewer,
-		WorkingDirectory: parts.repository,
-		Prompt:           execution.NewRedactor(parts.redactValues...).Redact(request.Prompt),
-		SystemPrompt:     request.System,
-		Model:            reviewer.Model,
-		Effort:           cfg.InvocationEffort(reviewer, reviewer.Model),
-		AllowedTools:     []string{},
-		Timeout:          reviewer.TimeLimits.ReviewLimit(),
-		LastSequence:     request.LastSequence,
-		RedactValues:     parts.redactValues,
-		EventSink:        request.Sink,
-		AccountAlias:     account.Alias,
-		AccountConfigDir: account.Directory,
-		// The adapter asks the budget, with the account the request carries as
-		// its process starts, whether this call may be charged to it.
-		AskBudget: cfg.AskBudget(operatorPause(parts.holds)),
-	})
-	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) && parts.usageLimits != nil {
-		refusal := runstate.UsageLimitExhaustion{
-			SchemaVersion: runstate.UsageLimitSchemaVersion,
-			ProductID:     cfg.Product.ID,
-			At:            time.Now().UTC(),
-			Waiting:       "a judgment of a review comment against a named epic, " + request.ID,
-			Kind:          limit.Kind,
-			AccountAlias:  account.Alias,
-			Model:         strings.TrimSpace(reviewer.Model),
-		}
-		if !limit.ResetsAt.IsZero() {
-			resets := limit.ResetsAt.UTC()
-			refusal.ResetsAt = &resets
-		}
-		if recordErr := parts.usageLimits.Record(refusal); recordErr != nil {
-			err = errors.Join(err, fmt.Errorf("record the provider's refusal: %w", recordErr))
-		}
-	}
-	return result, err
 }
