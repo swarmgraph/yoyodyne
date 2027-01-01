@@ -56,7 +56,7 @@ func (d designPaths) WritePath(write artifact.Write) (string, error) {
 }
 
 const buildPieceAction = `{"action":"create","kind":"feature","title":"Bound the retry loop","description":"Make it stop after five tries.","goal":"` + theGoal +
-	`","epic_build_piece":{"epic":"yoyodyne-ep","member":"yoyodyne-ep.1","document":"retry-design","piece":"Bound the retry loop"},"reason":"the design names it"}`
+	`","epic_build_piece":{"epic":"yoyodyne-ep","member":"yoyodyne-ep.1","document":"retry-design","piece":"Bound the retry loop"},"epic_why":"the member asks for it","reason":"the design names it"}`
 
 const retryDesign = "# Retries\n\n## Build pieces\n\n1. **Bound the retry loop.** Every loop stops after five tries.\n"
 

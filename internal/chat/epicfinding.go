@@ -11,10 +11,8 @@ import (
 )
 
 // EpicFindings is where a finding the Lead Product Manager admits while epic mode
-// is on, naming one open epic it may belong to, is recorded for a reviewer
-// session to judge whether it joins that epic
-// (docs/designs/epic-mode-design.md, section 5, "A finding admitted while epic
-// mode is on"). It is satisfied by *epicprogress.Store, and a conversation without one
+// is on, naming one open epic it may belong to, is recorded, before it joins that
+// epic on the reason its creation gives (epicwhy.go). It is satisfied by *epicprogress.Store, and a conversation without one
 // refuses a creation naming an epic.
 type EpicFindings interface {
 	// MayAdmitFinding is why no finding may name the epic, and nil where epic
@@ -55,7 +53,7 @@ func (s *Session) mayAdmitFinding(action TrackerAction) string {
 	case s.state.Role != domain.RoleProductManager:
 		return "only the Lead Product Manager names the epic a finding she admits may belong to"
 	case s.options.EpicFindings == nil:
-		return "no record of the epics' progress is wired to this conversation, so no finding can be judged for joining an epic"
+		return "no record of the epics' progress is wired to this conversation, so no finding can join an epic"
 	}
 	if err := s.options.EpicFindings.MayAdmitFinding(epic); err != nil {
 		return "refused, and nothing was created: " + singleLine(err.Error(), maxTrackerFailureBytes) +
@@ -75,7 +73,7 @@ func (s *Session) linkFinding(action TrackerAction, created beads.WorkItem) stri
 	authored := created
 	authored.Title, authored.Description = strings.TrimSpace(action.Title), strings.TrimSpace(action.Description)
 	if err := s.options.EpicFindings.AdmitFinding(epic, created.ID, strings.TrimSpace(action.Report), epicprogress.TextDigest(authored)); err != nil {
-		return fmt.Sprintf(", and it was NOT recorded as a finding that may join epic %s, so it starts nothing and nobody is asked: %s", epic, singleLine(err.Error(), maxTrackerFailureBytes))
+		return fmt.Sprintf(", and it was NOT recorded as a finding that may join epic %s, so it starts nothing: %s", epic, singleLine(err.Error(), maxTrackerFailureBytes))
 	}
-	return fmt.Sprintf(", as a finding that may belong to epic %s: a reviewer session that neither found nor wrote it judges whether the epic already asks for it, and it joins only then or where the Lead Product Manager decides it in with \"epic-piece\"; otherwise the harness asks the operator whether to add it", epic)
+	return fmt.Sprintf(", as a finding that may belong to epic %s", epic)
 }

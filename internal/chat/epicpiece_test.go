@@ -22,6 +22,8 @@ const splitItem = "yoyodyne-k6p43.1.1"
 type pieceBench struct {
 	*noFileBench
 	landed string
+	// waitsOn is what the piece decided about waits on, where it names an item.
+	waitsOn beads.WorkItem
 }
 
 func newPieceBench(t *testing.T) *pieceBench {
@@ -33,10 +35,20 @@ func newPieceBench(t *testing.T) *pieceBench {
 }
 
 func (b *pieceBench) DecidePiece(_ context.Context, decision epicprogress.Decision) (epicprogress.Settled, error) {
-	decision.Items = func() ([]beads.WorkItem, error) { return []beads.WorkItem{decision.Item}, nil }
+	decision.Items = func() ([]beads.WorkItem, error) {
+		item := decision.Item
+		if b.waitsOn.ID != "" {
+			item.Dependencies = []beads.Dependency{{IssueID: item.ID, ID: b.waitsOn.ID, Type: beads.BlocksDependency}}
+		}
+		return []beads.WorkItem{item, b.waitsOn}, nil
+	}
 	decision.Landed = func() (string, error) { return b.landed, nil }
 	return b.progress.DecidePiece(decision)
 }
+
+func (b *pieceBench) LetIn(item string) (string, error)         { return b.progress.LetIn(item) }
+func (b *pieceBench) ToList() ([]epicprogress.ToList, error)    { return b.progress.ToList() }
+func (b *pieceBench) Listed(pieces []epicprogress.ToList) error { return b.progress.Listed(pieces) }
 
 func (b *pieceBench) decide(role domain.AgentRole, decision string) TrackerOutcome {
 	b.t.Helper()

@@ -505,10 +505,9 @@ piece starts from the failure. The files of the checks run for a check of the wh
 epic are in `epic-check-output` under the product's state directory, and only the latest
 20 are kept. Only that link in
 `epic-progress.json` makes a piece a correction: a note in the same words that no
-owed correction names makes nothing join. The piece then joins once a reviewer
-session that did not write it judges it inside the epic's description, or once the
-Lead Product Manager or the development manager decides with `epic-piece` that it is
-in, which needs no judgment; [What joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic)
+owed correction names makes nothing join. The piece joins as she writes it, on the
+`epic_why` she gives, or later by either role's `epic-piece` where a check of the harness's
+own kept it out; [What joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic)
 has the whole rule. The check is owed again once the piece lands. A piece that is
 closed, is no longer in the tracker, or is decided out by either role
 before it joined gives nothing the correction owes, so it is no longer a question

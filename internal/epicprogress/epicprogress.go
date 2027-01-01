@@ -184,6 +184,9 @@ type Joined struct {
 	Judgment   string    `json:"judgment"`
 	Session    string    `json:"session"`
 	At         time.Time `json:"at"`
+	// ToList is that the development manager let the piece in and no turn of the
+	// Lead Product Manager's has listed it yet.
+	ToList bool `json:"to_list,omitempty"`
 }
 
 // RecordKey is the piece that joined (recordjson.Keyed).
@@ -419,7 +422,7 @@ func (v View) TextWait(item beads.WorkItem) string {
 		case piece.Outcome != nil && !piece.Outcome.Answer.judges():
 			return fmt.Sprintf("it is kept in epic %s as %s, and no judgment of its text was made", epic.WorkItemID, piece.Outcome.Answer)
 		}
-		return fmt.Sprintf("its title, description or acceptance criteria changed since a reviewer judged it inside epic %s, so it waits for the new text to be judged", epic.WorkItemID)
+		return fmt.Sprintf("its title, description or acceptance criteria changed since it was let into epic %s, and nobody has decided that the new text is inside it, so it waits for the Lead Product Manager to decide it in or out with the `epic-piece` action", epic.WorkItemID)
 	}
 	return ""
 }
