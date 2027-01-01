@@ -74,6 +74,9 @@ type PictureBox struct {
 	Says []string `json:"says,omitempty"`
 	// Settings are the keys of the configuration the box came from.
 	Settings []string `json:"settings,omitempty"`
+	// Unread is that something the box is drawn from could not be read, which
+	// Says says in words.
+	Unread bool `json:"unread,omitempty"`
 }
 
 // PictureHandoff is one handoff between two boxes. Each is kept by itself: two
@@ -93,6 +96,8 @@ type PictureHandoff struct {
 type WorkflowPicture struct {
 	Boxes    []PictureBox     `json:"boxes"`
 	Handoffs []PictureHandoff `json:"handoffs"`
+	// DrawnFrom says which configuration this is.
+	DrawnFrom string `json:"drawn_from"`
 	// Notes are said about the picture as a whole.
 	Notes []string `json:"notes"`
 }
@@ -110,14 +115,21 @@ const (
 
 func agentBox(name string) string { return "agent:" + name }
 
-// ReadWorkflowPicture is the picture of a loaded configuration.
-func ReadWorkflowPicture(c config.Config, mayGive MayGive) WorkflowPicture {
-	r := pictureReading{config: c, mayGive: mayGive, agents: agentsInOrder(c)}
-	return WorkflowPicture{Boxes: r.boxes(), Handoffs: r.handoffs(), Notes: r.notes()}
+// ReadWorkflowPicture is the picture of a loaded configuration. What of it could
+// not be read is said in the box it belongs to, and the rest is drawn.
+func ReadWorkflowPicture(c config.Config, unread config.Unread, mayGive MayGive) WorkflowPicture {
+	r := pictureReading{config: c, unread: unread, mayGive: mayGive, agents: agentsInOrder(c)}
+	return WorkflowPicture{Boxes: r.boxes(), Handoffs: r.handoffs(), Notes: r.notes(),
+		DrawnFrom: "Drawn from the configuration file as it is now. Which configuration the scheduler has loaded is not known."}
 }
+
+// unreadWords end what a box that could not be read says. They give no value
+// from the file.
+const unreadWords = "could not be read. Arrows to and from it may be missing. The command yoyo config validate says what is wrong."
 
 type pictureReading struct {
 	config  config.Config
+	unread  config.Unread
 	mayGive MayGive
 	// agents is every configured agent's name, in the order of the boxes.
 	agents []string
@@ -160,6 +172,10 @@ func (r pictureReading) boxes() []PictureBox {
 func (r pictureReading) reader() PictureBox {
 	box := PictureBox{ID: readerBox, Kind: PictureReader, Title: "The reader of outside messages", Called: "the reader of outside messages",
 		Settings: []string{"intake.queries"}}
+	if r.unread.Setting(box.Settings...) {
+		box.Unread, box.Says = true, []string{"The settings for outside messages " + unreadWords}
+		return box
+	}
 	for _, name := range slices.Sorted(maps.Keys(r.config.Intake.Queries)) {
 		reader := r.config.Intake.Queries[name].Reader
 		same := func(line PictureModel) bool {
@@ -176,6 +192,14 @@ func (r pictureReading) reader() PictureBox {
 func (r pictureReading) agent(name string) PictureBox {
 	agent := r.config.Agents[name]
 	key := "agents." + name
+	if slices.Contains(r.unread.Agents, name) {
+		box := PictureBox{ID: agentBox(name), Kind: PictureAgent, Title: startUpper(agent.Role.Title()), Called: r.called(name), Name: name,
+			InRun: worksInRun(agent), Settings: []string{key}, Unread: true, Says: []string{"Something set for this agent " + unreadWords}}
+		if agent.Role == domain.RoleProgramManager {
+			box.Kind = PictureProgramManager
+		}
+		return box
+	}
 	box := PictureBox{ID: agentBox(name), Kind: PictureAgent, Title: startUpper(agent.Role.Title()), Called: r.called(name), Name: name,
 		Models:      []PictureModel{{ID: key + ".model", Model: agent.Model, Version: agent.ModelVersion, Provider: agent.Backend, Setting: key + ".model"}},
 		OtherModels: r.hasOtherModels(name), InRun: worksInRun(agent), Settings: []string{key}}
@@ -347,9 +371,14 @@ func (r pictureReading) developerHasOtherModels(name string, agent config.AgentC
 // settings give.
 func (r pictureReading) landing() PictureBox {
 	c := r.config
-	way := c.ChangeLands(false)
 	box := PictureBox{ID: landingBox, Kind: PictureLanding, Title: "How a change lands", Called: "how a change lands",
-		Says: []string{landingWords[way]}, Settings: []string{"approvals.integration", "approvals.publishing", "execution.merge_queue"}}
+		Settings: []string{"approvals.integration", "approvals.publishing", "execution.merge_queue"}}
+	if r.unread.Setting(box.Settings...) {
+		box.Unread, box.Says = true, []string{"A setting for how a change lands " + unreadWords}
+		return box
+	}
+	way := c.ChangeLands(false)
+	box.Says = []string{landingWords[way]}
 	if apart := c.ChangeLands(true); c.Intent.Repository != "" && apart != way {
 		box.Says = append(box.Says, intentLandingWords[apart])
 		box.Settings = append(box.Settings, "intent.repository")
@@ -382,12 +411,13 @@ var intentLandingWords = map[config.ChangeLanding]string{
 func (r pictureReading) handoffs() []PictureHandoff {
 	var drawn []PictureHandoff
 	for _, entry := range handoffs.All() {
-		if !entry.InUse(r.config) {
-			continue
-		}
 		settings := []string(nil)
 		if entry.When != nil {
 			settings = entry.When.Settings
+		}
+		// Whether it is in use cannot be told from a setting nobody could read.
+		if r.unread.Setting(settings...) || !entry.InUse(r.config) {
+			continue
 		}
 		for _, named := range namedBy(entry) {
 			for _, from := range r.givers(entry, named) {
@@ -485,11 +515,11 @@ func (r pictureReading) takers(party handoffs.Party) []string {
 }
 
 func (r pictureReading) notes() []string {
-	notes := []string{"Drawn from the configuration file as it is now. Which configuration the scheduler has loaded is not known."}
+	var notes []string
 	if len(r.config.ProgramManagerPasses()) > 0 {
 		notes = append(notes, "A program manager is shown with when it is set to run. The harness decides at the time whether a pass starts.")
 	}
-	if r.config.OpensPullRequests(false) {
+	if !r.unread.Setting("approvals.publishing") && r.config.OpensPullRequests(false) {
 		notes = append(notes, "Where the repository has no remote of the configured name, a run opens no pull request.")
 	}
 	return append(notes,

@@ -15,16 +15,13 @@ import (
 // what it hands on and what it takes.
 func Text(picture readmodel.WorkflowPicture) string {
 	var out strings.Builder
-	out.WriteString(title + "\n")
-	for _, note := range picture.Notes {
-		out.WriteString(note + "\n")
-	}
+	out.WriteString(strings.Join(above(picture), "\n") + "\n")
 	called := map[string]string{}
 	for _, box := range picture.Boxes {
 		called[box.ID] = box.Called
 	}
 	for _, box := range picture.Boxes {
-		out.WriteString("\n" + strings.Join(nonEmpty(box.Title+spaced(box.Name), definitionOf(box), laneOf(box)), ", ") + "\n")
+		out.WriteString("\n" + headingOf(box) + "\n")
 		said := facts(box)
 		for _, handoff := range picture.Handoffs {
 			if handoff.From == box.ID {
@@ -47,6 +44,15 @@ func Text(picture readmodel.WorkflowPicture) string {
 }
 
 const title = "Who hands work to whom"
+
+// above is what stands over the boxes: the title, and what holds of it all.
+func above(picture readmodel.WorkflowPicture) []string {
+	return append([]string{title, picture.DrawnFrom}, picture.Notes...)
+}
+
+func headingOf(box readmodel.PictureBox) string {
+	return strings.Join(nonEmpty(box.Title+spaced(box.Name), definitionOf(box), laneOf(box)), ", ")
+}
 
 // facts is what a box says under its heading, in the same words in the outline
 // and in the SVG.

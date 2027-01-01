@@ -1,0 +1,28 @@
+# What the sample Workflow page is drawn from: the shipped roles, two program
+# managers, one of them with long names, and the merge queue.
+version: 1
+extends: builtin:v1
+product:
+  id: example
+  repository: .
+checks: [make test]
+approvals:
+  integration: automatic
+  publishing: automatic
+  work_items: automatic
+execution:
+  merge_queue: true
+agents:
+  lending-desk:
+    role: program-manager
+    backend: claude-code
+    model: sonnet
+    lane: lending
+    triggers:
+      every: 45m
+      on: [landings, stoppages]
+  returns-and-repairs-of-every-borrowed-tool-in-the-library:
+    role: program-manager
+    backend: claude-code
+    model: haiku
+    lane: returns-and-repairs

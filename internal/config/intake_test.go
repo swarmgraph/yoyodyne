@@ -449,12 +449,15 @@ func TestARoleMayNotApplyTheIntakeSection(t *testing.T) {
 // provider and model, to draw the reader of outside messages for `yoyo workflow
 // draw`. It writes nothing and launches nothing, and a project with no intake
 // section is drawn with no reader (TestTheReaderOfMessagesIsDrawnOnlyWithAQuery
-// in internal/workflow/drawing).
+// in internal/workflow/drawing). drawable.go empties the section, in the copy of
+// a refused configuration read for that picture alone, to find whether the
+// section is what was refused. It gives no value of it on.
 var intakeReaders = map[string]bool{
 	"internal/intake/reader.go":                 true,
 	"internal/config/config.go":                 true,
 	"internal/config/document.go":               true,
 	"internal/config/intake.go":                 true,
+	"internal/config/drawable.go":               true,
 	"internal/config/resolve.go":                true,
 	"internal/cli/cli.go":                       true,
 	"internal/cli/intake.go":                    true,

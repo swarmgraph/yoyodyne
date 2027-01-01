@@ -18,8 +18,8 @@ var pageAddress = (function () {
 
   // root is the address the dashboard's pages sit under, ending in "/": the
   // folder of the page's own path, less the folders the page sits below it.
-  // The main, backlog, delivery and Design Documents pages sit directly under
-  // it, so below is 0; a document's page is documents/<id>, so below is 1.
+  // The main, backlog, delivery, Workflow and Design Documents pages sit
+  // directly under it, so below is 0; a document's page is documents/<id>, so below is 1.
   // Anything that is not a path, such as no window location under Node, reads
   // as the root of the address.
   function root(pathname, below) {

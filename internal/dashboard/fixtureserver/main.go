@@ -5,7 +5,7 @@
 // from, and it is deliberately not part of `yoyo`: it reads fixtures rather than
 // a state root, and nothing about it is a surface.
 //
-//	go run ./internal/dashboard/fixtureserver [-json] [-scenario name]... [fixture directory]
+//	go run ./internal/dashboard/fixtureserver [-json] [-scenario name]... [-workflow file] [fixture directory]
 //
 // It prints one line per scenario — the scenario, the URL, and the token that
 // page asks for — and serves until interrupted. -scenario, given once or more,
@@ -41,6 +41,8 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -76,6 +78,9 @@ type scenario struct {
 	// oneDashboard serves the scenario through the one dashboard
 	// (onedashboard.go), and says that dashboard's address and token.
 	oneDashboard bool
+	// workflow is the configuration file the Workflow page is drawn from, empty
+	// for the sample's own.
+	workflow string
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
@@ -141,6 +146,9 @@ type fixtureReader struct {
 	// documents names the fixture DesignDocuments answers from, empty for
 	// `documents.json`.
 	documents string
+	// workflow is the configuration file the Workflow page is drawn from, empty
+	// for the sample's own, workflow.yaml.
+	workflow string
 	// aliases is the original of every identifier and name the long sample
 	// gave a repeat, so the card or report opened on a repeat is the one it
 	// repeats.
@@ -484,6 +492,31 @@ func (r fixtureReader) Delivery(ctx context.Context) (readmodel.Delivery, error)
 	return readmodel.Delivery{}, r.refused
 }
 
+// WorkflowPicture is drawn from a configuration file, loaded as the harness
+// loads one and read again each time, so a test may change it.
+func (r fixtureReader) WorkflowPicture(ctx context.Context) (readmodel.WorkflowPicture, error) {
+	if r.pending {
+		<-ctx.Done()
+		return readmodel.WorkflowPicture{}, ctx.Err()
+	}
+	if r.refused != nil {
+		return readmodel.WorkflowPicture{}, r.refused
+	}
+	path := r.workflow
+	if path == "" {
+		path = filepath.Join(r.dir, "workflow.yaml")
+	}
+	// No definition a test's file names has been activated.
+	activations := func(config.Resolved) (config.RoleActivationCheck, error) {
+		return func(config.RoleDefinition) error { return errors.New("not activated") }, nil
+	}
+	loaded, unread, err := config.LoadForDrawing(path, activations)
+	if err != nil {
+		return readmodel.WorkflowPicture{}, err
+	}
+	return readmodel.ReadWorkflowPicture(loaded, unread, chat.MayGive), nil
+}
+
 // Accomplishment answers from `accomplishment.json` where the fixtures hold
 // one, and with an empty reading where they do not, so every scenario serves
 // the route.
@@ -514,7 +547,7 @@ func load(dir, name string, into any) error {
 }
 
 func reader(dir string, s scenario) (dashboard.Reader, error) {
-	r := fixtureReader{dir: dir, pending: s.pending, documents: s.documents}
+	r := fixtureReader{dir: dir, workflow: s.workflow, pending: s.pending, documents: s.documents}
 	if s.refused != "" {
 		r.refused = errors.New(s.refused)
 	}
@@ -588,6 +621,8 @@ type options struct {
 	dir       string
 	json      bool
 	scenarios []string
+	// workflow is the configuration file to draw the Workflow page from.
+	workflow string
 }
 
 // scenarioNames collects -scenario, which may be given more than once.
@@ -620,8 +655,9 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	asJSON := flags.Bool("json", false, "print one JSON line per scenario, {\"scenario\",\"url\",\"token\"}, for a program to read, and stop when standard input closes")
 	var named scenarioNames
 	flags.Var(&named, "scenario", "serve only this scenario; may be given more than once")
+	workflow := flags.String("workflow", "", "the configuration file the Workflow page is drawn from (default: workflow.yaml among the fixtures)")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "usage: fixtureserver [-json] [-scenario name]... [fixture directory]")
+		fmt.Fprintln(stderr, "usage: fixtureserver [-json] [-scenario name]... [-workflow file] [fixture directory]")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -631,6 +667,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 		dir:       filepath.Join("internal", "dashboard", "testdata", "fixtures"),
 		json:      *asJSON,
 		scenarios: allScenarios(),
+		workflow:  *workflow,
 	}
 	if flags.NArg() > 1 {
 		err := fmt.Errorf("one fixture directory at most, not %d", flags.NArg())
@@ -685,7 +722,9 @@ func run(ctx context.Context, opts options, out io.Writer) error {
 	}
 	encoder := json.NewEncoder(out)
 	for _, name := range opts.scenarios {
-		model, err := reader(opts.dir, scenarios[name])
+		sample := scenarios[name]
+		sample.workflow = opts.workflow
+		model, err := reader(opts.dir, sample)
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", name, err))
 		}

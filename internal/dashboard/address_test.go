@@ -32,7 +32,7 @@ func TestEveryPageFindsWhatItNamesUnderTheAddressItWasServedFrom(t *testing.T) {
 		script string // the page's own script
 		below  string // the folders the page sits below its root, as its script says
 	}{
-		{"/", "dashboard.js", "0"}, {"/backlog", "backlog.js", "0"}, {"/delivery", "delivery.js", "0"},
+		{"/", "dashboard.js", "0"}, {"/backlog", "backlog.js", "0"}, {"/delivery", "delivery.js", "0"}, {"/workflow", "workflow.js", "0"},
 		{"/documents", "documents.js", "0"}, {"/documents/merge-queue", "document.js", "1"},
 	}
 	for _, prefix := range []string{"", "/factories/shop"} {
