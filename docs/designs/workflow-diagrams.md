@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: b2e56ba1735a931cce28ccaa1881262d4de665b9
+checked_at: 12ea76cdd2b8a8f8354c797ca25a4d5bd1dc3ab0
 built: partly built
 parent: configuration
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T21:22:44.015149Z
-    reason: 'Sent again after the reviewer refused document-550.1, which said the checks design decides something that the revision of it on main does not say. The third fact still carries the change proposed by the developer of the steps of a run (yoyodyne-ifd.436.30): no pull request is opened for an approved change where publishing is off, and a draft one is opened where checks on CI are on as well. It now gives the decision to refuse that pair with its date, says that it is not built, and says that revision 7 of the checks design records it and had not landed at main b2e56ba17. The link names no section. Nothing else in the section changes. Read at main b2e56ba17 and in that change''s commit 284aab846. No test was run.'
+    at: 2027-01-01T22:00:49.147365Z
+    reason: Carries two approved changes from the Lead Product Manager. In the wide arrangement no arrow may cross the words of another arrow, on any named path and in the steps of a run, with All handoffs the one exception. Where the merge queue lands changes, the steps of a run show an end of their own for a change that joined the queue, so that a run that succeeds no longer looks as if it has no end. Also records that the steps of a run landed on January 1, 2027, says that the shipped summaries were reworded, gives the decision about publishing and checks on GitHub as the checks design on main now has it, and says that the rule against running counts does not rule out showing past use. Read at main e723120ae. No test was run.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2027-01-01T21:22:44.015149Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 569, for document-569.1 under the automatic approval policy
+    at: 2027-01-01T22:00:49.147365Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 576, for document-576.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -36,15 +36,16 @@ On December 30, 2026 he added: "I'd like real attention paid to that so we avoid
 
 The page shows the roles first and the steps of a run below them. It serves the goal that the harness's surfaces read clearly, and the brief's goal that the operator can see what the system does on their behalf. The work is the epic on a picture of the workflow (yoyodyne-7i1g6). It builds on [configurable workflows](configurable-workflows.md), which made the steps of a run a definition a person can read.
 
-**What is built.** Pieces 1 to 4 of the build list. The sizes that list gives for pieces 3 and 4 are what was expected of them before they were built.
+**What is built.** Pieces 1 to 4 and piece 7 of the build list. The sizes that list gives for pieces 3, 4 and 7 are what was expected of them before they were built.
 
 - **Pieces 1 and 2:** one place for each fact the running code decides, and the one list of handoffs.
 - **Piece 3:** `yoyo workflow draw`, which draws the roles, each agent's own model, how a change lands and every handoff, in words or as a picture.
 - **Piece 4:** the Workflow page, at `/workflow` and linked from the header of the dashboard's main page. It has both arrangements, the choice of path, following a path one arrow at a time, and the whole outline in words. The command gained `--narrow` and `--path`. An agent or a setting that cannot be read says so in its own box, on the page and from the command. A guide, Reading the Workflow page, describes both.
+- **Piece 7:** the steps of a run, below the roles on the page and as `yoyo workflow draw run`. Each step says who does it, and the picture says which definition runs follow.
 
-**What is not built.** Pieces 5 to 7: the other models an agent may use and the boxes that open; the record of which configuration the scheduler last loaded, and drawing again while the page is open; and the steps of a run.
+**What is not built.** Pieces 5 and 6: the other models an agent may use and the boxes that open; and the record of which configuration the scheduler last loaded, and drawing again while the page is open. Two corrections to what is built are not made yet either: the end of a run whose change joined the merge queue (yoyodyne-s3o0h), and arrows that cross the words of other arrows (yoyodyne-y55rj).
 
-What this says about pieces 1 and 2 was read at main faacf7c31, and about piece 3 at main 118d98d1d, both on December 31, 2026. What it says about piece 4 was read the same day at commit 22fb2a7b5 of its pull request (#6933), which landed on main on January 1, 2027. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
+What this says about pieces 1 and 2 was read at main faacf7c31, and about piece 3 at main 118d98d1d, both on December 31, 2026. What it says about piece 4 was read the same day at commit 22fb2a7b5 of its pull request (#6933), which landed on main on January 1, 2027. What it says about piece 7, and about the two corrections, was read on January 1, 2027 at main e723120ae. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
 
 ## A short account for the operator
 
@@ -291,6 +292,10 @@ Two boxes with more than one arrow between them in the same direction get one li
 
 Long names wrap inside their box and are never cut. A test lays out a configuration with twelve program managers and names of sixty characters, in both arrangements, and fails if two boxes overlap, if text leaves its box, if two labels touch, or if an arrow crosses a box. The same input always gives the same bytes.
 
+**In the wide arrangement, no arrow crosses the words of another arrow.** This holds on every named path, also when the reader shows only the arrows of chosen roles, and in the steps of a run. All handoffs is the one exception, because it holds every arrow at once. A filled background behind the words does not count as keeping the rule, because the reader still cannot see where the covered arrow goes. The layout test fails on a crossing. This is not built: at main e723120ae the test compares an arrow with boxes and with other arrows, and never with another arrow's words. The fix is admitted (yoyodyne-y55rj).
+
+How the lines and words are placed is the developer's choice. One way is always open. No upright line runs to the left of the boxes, so an arrow's level line can reach out there and carry its words. That makes the picture wider and can make it taller, so it is for an arrow whose words fit nowhere nearer.
+
 ### Leaving room to change settings from the picture later
 
 On December 30, 2026 the operator asked that changing supported settings from the picture stay possible later. No editor is designed or approved here, and "drawing changes nothing" does not rule one out. From piece 3, two things keep it possible:
@@ -322,7 +327,7 @@ Every box is shown whatever is chosen. An arrow not on the path is not drawn, an
 
 **Choosing a box** opens a panel beside the picture, or under the box on a narrow window. It says what the role is responsible for, what it may do in plain words, every model with when it is used, its arrows in and out, and which settings all of that came from. Each permission has one plain sentence in a table that a test holds complete. The panel has no control that changes anything.
 
-**No running counts.** The picture says how the factory is set up. What is running now is on the front page.
+**No running counts.** The picture says how the factory is set up. What is running now is on the front page. This does not rule out showing how often a handoff was used in a time the reader chooses, which the operator asked for on January 1, 2027 (yoyodyne-q9f37).
 
 **Reading it without a mouse, without colour and without the picture.** Every box and arrow is reached with Tab in the order it is drawn, opened with Enter and closed with Escape, which returns to where the reader was. The page follows [the dashboard's styles](../parts/dashboard-styles.md): named colours only, which give both colour schemes; at least 24 pixels to tap; and nothing off the side at 390 pixels. Browser tests cover a phone, a tablet and a desktop window. Under the picture is the whole outline as text. For the roles it looks like this:
 
@@ -368,15 +373,28 @@ Below the roles, the page draws the workflow definition a run of this project fo
 - **Which checks run,** by the name of each check and never its command. Where a check has no name apart from its command, it is counted.
 - **How it lands,** in the same words as the box in the roles picture.
 
+**Whichever way a change lands, the arrows from the first step reach an end that is a success,** and no step is drawn without an arrow out of it. A picture that shows only where runs stop says that every run fails.
+
+**Each end says in its own words whether the run finished or stopped.** For an end in the definition those words are its summary, and the page adds no judgment of its own. In the shipped definitions the summary of each end for a run that stopped says so, and the others say where the change is.
+
 Seven facts about the code have to be shown truthfully:
 
 1. **The definition is followed beside a run and does not drive it** (`internal/orchestrator/declarative.go`). So where `execution.declarative_delivery` is off, or the project's own copy differs from the one the build ships (`DeliveryDefinitionDrift`), the page says so, says that runs follow the built steps, and lists what differs.
 2. **A project where a person merges follows another definition,** `delivery-human-approval`. The page draws the one this project's runs are given.
-3. **Where that project opens no pull request for an approved change, its publishing step opens none.** The step is in the definition either way. Where `approvals.publishing` is `human`, the page says beside it: "This project opens no pull requests, so the change stays on its branch." One pair of settings needs a second sentence for now. Where `execution.ci_checks` is on as well, a run opens a draft pull request before its review, so that GitHub can check the change, and the step that runs the checks says that the draft is opened only for that. On January 1, 2027 it was decided that this pair is to be refused when the configuration is read, which is not built. Revision 7 of [the checks design](checks-design.md) records that decision, and had not landed at main b2e56ba17. The change that builds the refusal takes the second sentence out.
-4. **Where the merge queue lands changes, a run ends when its change joins the queue** (`internal/orchestrator/mergequeueadmission.go`). The page says so at that step, and points to the box for how a change lands. It does not show the outcomes of the run's landing step as though the run met them.
+3. **Where that project opens no pull request for an approved change, its publishing step opens none.** The step is in the definition either way. Where `approvals.publishing` is `human`, the page says beside it: "This project opens no pull requests, so the change stays on its branch." One pair of settings needs a second sentence for now. Where `execution.ci_checks` is on as well, a run opens a draft pull request before its review, so that GitHub can check the change, and the step that runs the checks says that the draft is opened only for that. On January 1, 2027 it was decided that this pair is to be refused when the configuration is read, which is not built. [The checks design](checks-design.md) records that decision. The change that builds the refusal takes the second sentence out.
+4. **Where the merge queue lands changes, a run ends when its change joins the queue** (`internal/orchestrator/mergequeueadmission.go`), and the harness records that run as succeeded. The picture shows this as an end of its own:
+   - An arrow goes to it from the landing step, and it is drawn like the other ends. It is named for what happens, such as "joins the merge queue".
+   - It says that the run is finished and that the queue lands the change. It never says that the change is delivered, because the queue may still send it back. It links to the box for how a change lands.
+   - It is not in the definition, so it comes from the answer of `ChangeLands` and is drawn only where that answer is that the queue lands the change. Its identifier is its own and is never one a definition could give an end.
+   - The outcomes of the run's landing step are not shown, because such a run never meets them.
+   - The text outline, the command and both arrangements show the same end.
+
+   This end is not built: at main e723120ae the landing step says it in words, and no arrow leaves it. The fix is admitted (yoyodyne-s3o0h).
 5. **Who hears of a stopped run is decided by one function, not by which end it reached.** The next section says what the picture shows for it.
 6. **A run can end in ways the definition has no outcome for.** In two of them a role hands the item on (`raisesAnEscalation` in `internal/orchestrator/declarative.go`): a developer or a reviewer says that the item cannot be met, or a developer says that the design has to answer something first. The others are failures. Under the steps the page gives the two, from the list of handoffs, and then says: "A run can also end because something failed that these steps do not name." It never presents the two as the whole list.
-7. **Some summaries in the shipped definitions have to be reworded before they are shown.** The one at the top uses a word the operator has ruled out, the one named in the last of the operating rules. The summary of the `blocked` end says a person decides, where it is the development manager. The summary of the `abandoned` end in `internal/orchestrator/delivery.yaml` says there is nothing for anybody to decide, which is not true of every run that ends there. The piece that draws the steps rewords them, and this repository's own copy under `.yoyodyne/workflows` in the same change, because a summary counts toward the definition's digest. That path needs a grant on the work item.
+7. **The summaries in the shipped definitions are words for a person.** Some were reworded before they were shown: one used a word the operator has ruled out, and two said who decides about a stopped run, or that nobody does. Tests in `internal/workflow/drawing/steps_test.go` hold both points. A later rewording changes this repository's own copy under `.yoyodyne/workflows` in the same change, because a summary counts toward the definition's digest. That path needs a grant on the work item.
+
+The steps are drawn by the same arrangement as the roles, so the rule that no arrow crosses the words of another arrow holds here too, for each of the four ways a change can land. The end for a change that joined the queue is part of what it covers.
 
 ### What the picture says about a run that stopped
 
@@ -400,13 +418,18 @@ In this order. Sizes are changed lines, code and tests together. The Lead Produc
 | 4 | **The Workflow page.** The page and its place in the menu, both arrangements, both colour schemes, the choice of path, following a path from the picture and from the list, the outline, and the guide to the page and the command. | built; about 900 was expected | yoyodyne-ifd.436.33 |
 | 5 | **Every model, and boxes that open.** The remaining model lines with the test that keeps the list whole; the panel, the plain sentence for each permission, and the settings each box came from. | about 700 | yoyodyne-7i1g6.2 |
 | 6 | **Which configuration is drawn.** The scheduler's file, the sentences at the top, what changed, and drawing again in place. | about 500 | yoyodyne-7i1g6.3 |
-| 7 | **The steps of a run,** with their labels, below the roles and as `yoyo workflow draw run`; the seven facts, with the reworded summaries and their test, and the sentences about a run that stopped. | about 600 | yoyodyne-ifd.436.30 |
+| 7 | **The steps of a run,** with their labels, below the roles and as `yoyo workflow draw run`; the seven facts, with the reworded summaries and their test, and the sentences about a run that stopped. | built; about 600 was expected | yoyodyne-ifd.436.30 |
 
-The first four pieces are on main. The fourth landed on January 1, 2027.
+Pieces 1 to 4 and piece 7 are on main. Pieces 4 and 7 landed on January 1, 2027.
+
+**Two corrections to what is built** are admitted as items of their own:
+
+- **The end of a run whose change joined the merge queue** (yoyodyne-s3o0h), about 200 changed lines. It comes first, because the picture says something untrue until it lands. It is kept apart from the next one so that it need not wait for it.
+- **No arrow across the words of another arrow** (yoyodyne-y55rj), 300 to 600 changed lines, for the named paths and for the steps of a run.
 
 **One of the pieces left is over the usual range on purpose.** In piece 5 the panel is where a reader sees when each model is used, so its lines and the panel are checked together.
 
-Pieces 5, 6 and 7 each need piece 4, because what they add goes on the page. None of them needs another.
+Pieces 5 and 6 each need piece 4, because what they add goes on the page. Neither needs the other.
 
 Until piece 5 is on main, a box whose agent has another model set says "and others, not shown yet". Until piece 6 is, the page and the command draw the file as it is now and say exactly that.
 
@@ -440,6 +463,8 @@ The record of what became of a change follows [the rules for records several bui
 - A project with two reviewers has review arrows only at the one that is given changes.
 - The page opens on the delivery path with every box shown, and the outline says everything the SVG of all handoffs does.
 - The page lists no cases for which stopped runs reach the development manager.
+- For each of the four ways a change can land, the arrows from the first step reach an end that is a success, and every step has an arrow out of it.
+- In the wide arrangement the layout test fails on an arrow that crosses another arrow's words, on every named path and in the steps of a run.
 - A missing `workflow-picture.json` is never described as a configuration that was not loaded.
 - `workflow-picture.json` has one writer and holds nothing rule 6 excludes. A test with a configuration full of accounts, tokens, channels and people finds none of them in the file or on the page.
 - The four tests of the epic's conditions pass on every surface the change adds.
