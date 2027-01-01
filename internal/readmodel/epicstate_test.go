@@ -1009,7 +1009,7 @@ func TestAPieceThatHasNotJoinedIsAStepOwed(t *testing.T) {
 		"turned away for the limit and never judged": {func(b *stateBench) {
 			b.fill()
 			b.entry.Pieces[0].Outcome = &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerLimit, Why: "no room"}
-		}, "in is refused while there is no room", EpicWorking},
+		}, "decided in, it waits for room and joins by itself once there is some", EpicWorking},
 		"closed": {func(b *stateBench) { b.status(statePiece, "closed") }, "", EpicIntegrated},
 		"joined and its text changed since": {func(b *stateBench) {
 			b.join(statePiece, stateOne, hours(1))

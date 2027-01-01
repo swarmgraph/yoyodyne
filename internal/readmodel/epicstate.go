@@ -154,13 +154,13 @@ type EpicStanding struct {
 	Feedback []EpicFeedback `json:"feedback,omitempty"`
 	// Joined is each item that joined without the operator, by any of the five
 	// acts (epicjoined.go), and JoinedMay how many may (epicprogress.MayJoin),
-	// carried where any has. Findings is each finding or build piece admitted
-	// naming the epic that did not join, which he was asked about.
+	// carried where any has. Room is the one question he was asked about the pieces
+	// that need room, while any does.
 	Joined []EpicJoined `json:"joined,omitempty"`
 	// LeftOut is each piece a role decided is out that never joined.
-	LeftOut   []EpicJoined          `json:"left_out,omitempty"`
-	JoinedMay int                   `json:"joined_may,omitempty"`
-	Findings  []EpicFindingQuestion `json:"findings,omitempty"`
+	LeftOut   []EpicJoined      `json:"left_out,omitempty"`
+	JoinedMay int               `json:"joined_may,omitempty"`
+	Room      *EpicRoomQuestion `json:"room,omitempty"`
 	// Landed is each closed member counted done because a commit recorded for
 	// one of its runs is on its target branch, or because a document answering
 	// it landed (epicdocuments.go), naming that commit, so a member whose change
@@ -618,7 +618,7 @@ func (s *epicStandings) of(epic epicscope.Epic) EpicStanding {
 	standing.Cost, standing.CostProblem, standing.epic = cost, costProblem, epic.WorkItemID
 	if entry, _ := s.view.Entry(epicprogress.Of(epic)); epic.Open() && s.view.Unreadable(epicprogress.Of(epic)) == "" {
 		standing.Feedback = feedbackAfterDelivery(epic, entry, s.items)
-		standing.Joined, standing.Findings = s.joinedOf(epic, entry)
+		standing.Joined, standing.Room = s.joinedOf(epic, entry), s.roomQuestion(epic, entry)
 		standing.LeftOut = s.leftOutOf(epic, entry)
 		if len(standing.Joined) > 0 {
 			standing.JoinedMay = epicprogress.MayJoin(epic)
@@ -1256,13 +1256,18 @@ func correctionOwed(entry epicprogress.Entry, check epicprogress.Check, ended fu
 }
 
 // joinsBy is whose step it is that a correcting piece has not joined: the harness's
-// until its round records the piece, and the Lead Product Manager's after it
+// until its round records the piece, the operator's where it was decided inside and
+// he was asked for room, and otherwise the Lead Product Manager's
 // (piecesAsked says what the piece waits on).
-func joinsBy(entry epicprogress.Entry, piece string) Mover {
-	if _, recorded := entry.Asked(piece); recorded {
-		return MoverProductManager
+func joinsBy(entry epicprogress.Entry, id string) Mover {
+	piece, recorded := entry.Asked(id)
+	if _, asked := entry.RoomAsked(); asked && piece.InsideWithoutRoom() {
+		return roomOwner(entry.WorkItemID)
 	}
-	return MoverHarness
+	if !recorded || piece.InsideWithoutRoom() {
+		return MoverHarness
+	}
+	return MoverProductManager
 }
 
 // member is where one item stands.
@@ -1726,9 +1731,10 @@ func (s *epicStandings) pieces(epic epicscope.Epic, entry epicprogress.Entry, id
 }
 
 // piecesAsked is each piece the Lead Product Manager owes a decision
-// (epicprogress.View.LeadDecides), and each judged inside that waits only for room.
-// A finding or a build piece waiting for room is the operator's question, and
-// nothing waits on it (epicjoined.go).
+// (epicprogress.View.LeadDecides), and each decided inside that waits only for room,
+// which is the operator's once he was asked (roomQuestion) and until then the
+// harness's, whose next round asks him. Nothing waits on a finding or a build piece
+// that needs room: the epic is delivered without it.
 func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, piece := range entry.Pieces {
@@ -1744,11 +1750,15 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		case s.inside(id) || epic.TakenOut(id) || entry.LeftOut(id):
 			continue
 		case s.view.HasRoomAgain(epic, piece):
-			owner, says = MoverHarness, "was judged inside the epic and joins at the next pass: "+s.view.WhyNotJoined(epic, piece)
-		case entry.AsksOperator(piece):
+			owner, says = MoverHarness, insideSays(piece)+" and joins at the next pass: "+s.view.WhyNotJoined(epic, piece)
+		case piece.Admitted():
 			continue
 		default:
-			says = fmt.Sprintf("was judged inside the epic and waits for room: %s. It joins by itself once there is room, and `yoyo epic add %s %s` puts it in now", s.view.WhyNotJoined(epic, piece), epic.WorkItemID, id)
+			owner = MoverHarness
+			if _, asked := entry.RoomAsked(); asked {
+				owner = roomOwner(epic.WorkItemID)
+			}
+			says = fmt.Sprintf("%s and waits for room: %s. It joins by itself once there is room, and `yoyo epic add %s %s` puts it in now", insideSays(piece), s.view.WhyNotJoined(epic, piece), epic.WorkItemID, id)
 		}
 		var titled []titledItem
 		name := s.titledName(id, &titled)
@@ -1761,6 +1771,14 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, report: piece.Question, Says: fmt.Sprintf("%s, made from %s, %s", name, from, says), titled: titled})
 	}
 	return waits
+}
+
+// insideSays is who decided that a piece that has not joined is inside the epic.
+func insideSays(piece epicprogress.Piece) string {
+	if decided, made := piece.Decided(); made {
+		return "was " + decided.Says()
+	}
+	return "was judged inside the epic"
 }
 
 // leadDecides is what a piece the Lead Product Manager owes a decision says of
@@ -1780,12 +1798,12 @@ func (s *epicStandings) leadDecides(epic epicscope.Epic, entry epicprogress.Entr
 		case outcome.Answer == epicprogress.AnswerCannotTell:
 			why = "a reviewer session could not tell whether the epic's description asks for it (" + said + ")"
 		case outcome.Session != "" && piece.Digest != digest:
-			why = "its text changed since a reviewer session judged it inside the epic"
+			why = "its text changed since it was decided to be inside the epic"
 		}
 	}
 	says = "does not start: " + why + ". The Lead Product Manager decides it in or out with the `epic-piece` action"
 	if full := entry.Full(epic); full != "" {
-		says += fmt.Sprintf("; in is refused while there is no room (%s), and only the operator's `yoyo epic add %s %s` puts it in until there is", full, epic.WorkItemID, piece.WorkItemID)
+		says += fmt.Sprintf("; decided in, it waits for room and joins by itself once there is some (%s)", full)
 	}
 	return says, "decide"
 }

@@ -34,7 +34,7 @@ func TestACorrectingPieceHasEndedOnlyWhereTheTrackerSaysSo(t *testing.T) {
 		"not held":   {showTracker{err: fmt.Errorf("%w: yoyodyne-1", beads.ErrNoSuchWorkItem)}, true, false},
 		"unanswered": {showTracker{err: errors.New("the tracker did not answer")}, false, true},
 	} {
-		ended, err := trackerEnded(test.tracker, "yoyodyne-1")
+		ended, err := trackerEnded(t.Context(), test.tracker, "yoyodyne-1")
 		if ended != test.ended || (err != nil) != test.fails {
 			t.Errorf("%s: ended %t, err %v; want %t, failing %t", name, ended, err, test.ended, test.fails)
 		}

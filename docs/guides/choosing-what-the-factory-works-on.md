@@ -376,8 +376,8 @@ session asked. `yoyo status` shows the role, the conversation and turn, and the 
 Without the sentence nothing is created, and the refusal shows an example of it.
 
 The harness makes its own checks first: the epic is open, the piece was made by one of
-the five acts, what it was made from is in the epic, you did not take it out, no open work
-outside the epic could block it, and there is room. Where one of them stops it, the item is
+the five acts, what it was made from is in the epic, you did not take it out, and no open
+work outside the epic could block it. Where one of them stops it, the item is
 created and does not join, and the reply says which. The role can let it in later with
 `epic-piece`, described below. Each piece the development manager lets in is listed once
 at the start of the Lead Product Manager's next turn, with what it was made from and the
@@ -396,11 +396,12 @@ each piece there stands like this:
 - One judged outside, or that the session could not tell about, and one whose judgment was
   asked for and never answered, is the Lead Product Manager's step. No further judgment is made.
 - One you answered about stands as you answered: added, or kept out.
-- One turned away only because there was no room is described under the limit below.
+- One turned away only because there was no room waits for room, as said under the limit below.
 
 A question an earlier build asked you about one such piece is no longer listed as yours.
-Its Slack thread says once that the Lead Product Manager now decides it. You can still put
-the piece in with `yoyo epic add <epic> <piece>`.
+Its Slack thread says once that the Lead Product Manager now decides it, or, where the
+piece is closed, that nothing is left to decide. While the tracker cannot be read the
+thread says neither. You can still put the piece in with `yoyo epic add <epic> <piece>`.
 
 A piece that joined starts a developer only on a title, description and acceptance
 criteria that a role decided, or an earlier judgment found, to be inside the epic. A change to its notes, priority, labels or design guidance
@@ -432,7 +433,7 @@ fresh run, and one whose merge GitHub dropped have landed nothing, so a piece ca
 stopped while its change is worked on again. The Lead Product Manager may let it back in
 later, and its run then goes on; the check of the whole epic is owed again. A piece is let in only
 while its epic is open, what it was made from is still in the epic, no open work outside
-the epic could block it, and there is room. A refusal says which of these stopped it, and
+the epic could block it. A refusal says which of these stopped it, and
 deciding again what is already recorded changes nothing. You can still take a stopped
 piece out with `yoyo epic remove`, or put one in with `yoyo epic add`, and then no role
 decides it.
@@ -446,14 +447,23 @@ cannot join again; an item you add yourself is not counted. Where you take membe
 and the limit falls below what has joined, those pieces stay and no more join until there
 is room.
 
-A piece made while there is no room is the Lead Product Manager's step like any other no
-role decided. She may decide it out, but cannot let it in until there is room, such as
-after you add a member or the piece itself. A piece an earlier build judged inside and
-turned away for the limit alone waits for room instead: it joins by itself once there is
-some, the one that has waited longest first, and a question already filed about it is
-marked as answered. While there is none, the harness asks you once about such a finding or
-build piece, as said below. Where its text changed since, she decides it. One you kept out
-does not join.
+A piece a role decides is inside while there is no room waits for room. It starts nothing,
+and it joins by itself once there is some, the one that has waited longest first, on the
+decision already recorded. One an earlier build judged inside and turned away for the
+limit alone waits the same way. Where its text changed since, the Lead Product Manager
+decides it again. One a role decides is out, or that you keep out, does not join.
+
+While any piece waits for room, you are asked one question for the epic, under "Needs your
+decision" and sent to you directly once in Slack. It says how many pieces have joined and
+how many may, names each piece that needs room by its title and identifier, and gives one
+command that puts them all in, such as `yoyo epic add <epic> <piece> <piece>`. Adding
+members makes room too, and `yoyo epic remove <epic> <piece> --words "<why>"` keeps one
+piece out. A further piece that needs room is shown in the same question on `yoyo status`
+and the dashboard, and no second message is sent. Copy the command from there, because the
+Slack message names only the pieces that waited when it was sent. The question ends by
+itself once no piece needs room, and its thread says so. Left alone, a finding or a build
+piece holds nothing up, and a split piece or a correction holds the epic open until it
+joins or is decided out.
 
 No other item joins: not one created under the epic itself,
 moved below it, made a prerequisite of a member, or created by another role, apart from
@@ -462,14 +472,9 @@ the finding and the build piece below.
 While epic mode is on, the Lead Product Manager may admit work from a report and name,
 with `epic_finding` on the creation, the one open epic the finding may belong to. The
 item is not put under the epic, and it joins on its `epic_why` as any piece does. Where a
-check stopped that, it starts nothing until she decides it with `epic-piece`. Only where an
-earlier build judged it inside and there is no room are you asked, once, under "Needs your
-decision". The question is said in the finding's own Slack thread and is never sent to
-you directly, because nothing waits on your answer and the epic carries on. It names the
-finding, the report, and how many pieces have joined and how many may, with both answers
-built from the identifiers: `yoyo epic add <epic> <finding>` puts it in, and
-`yoyo epic remove <epic> <finding> --words "<why>"` keeps it out, records your words, and
-takes the question off `yoyo status`, the dashboard and the Blocked list. An item that already existed never joins this way, and the field
+check stopped that, it starts nothing until she decides it with `epic-piece`. You are
+asked nothing about a single finding; one there is no room for is named in the epic's one
+question, above. An item that already existed never joins this way, and the field
 is refused while epic mode is off or where the epic it names is not open. A finding that
 joined is like any other piece that joined.
 
@@ -493,7 +498,7 @@ join.
 `yoyo status` shows under each open epic every item that joined without you, by which
 act and from what, with the role that decided it, the conversation and turn, when and why,
 or the reviewer's reason where an earlier build judged it; each piece a role stopped or left out, the same way;
-how many have joined and how many may, and each finding or build piece it asked you about.
+how many have joined and how many may, and the one question about pieces that need room.
 
 A watching scheduler records the pieces no role decided, and lets in those waiting for
 room, beside its other work; neither calls a provider. It makes each judgment of a review
@@ -561,8 +566,8 @@ that creation, saying why and creating nothing, where that sentence is missing, 
 correction is owed for the comment, or a piece was already written for it. It writes the piece's identifier into the comment's entry
 first and then a note of fixed form on the piece, and the piece joins the epic in that
 same act, on the sentence, with no reviewer session asked. Where one of the harness's own
-checks keeps it out, such as there being no room, the reply says which, and either role can
-let it in later with `epic-piece`. Until one does, deciding it is the Lead Product
+checks keeps it out, the reply says which, and either role can
+let it in later with `epic-piece`. Where there is no room it waits for some. Until one does, deciding it is the Lead Product
 Manager's step. Once that piece is closed, is
 no longer in the tracker, or is decided out by either role, before it joined, it asks her nothing more: status names
 a piece in its place as the development manager's step, and the harness lets her

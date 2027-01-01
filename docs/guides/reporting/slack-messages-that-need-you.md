@@ -197,20 +197,22 @@ waits on you.
 
 **Questions about an epic's scope** reach you directly only where something
 waits on your answer, and `yoyo status` lists each of those as waiting on you:
-a document epic mode keeps from landing. Whether a piece belongs in a named epic
-is the Lead Product Manager's to decide, so you are not asked that; the thread of
-such a question an earlier build asked you says once that she decides it now. The
+a document epic mode keeps from landing, and room in an epic that as many pieces have
+joined as may. That second one is sent once for the epic, in the epic's own thread, with
+one command that puts in every piece it names. Pieces that need room later are shown on
+`yoyo status` and no second message is sent, and the thread says when it is over. Whether a
+piece belongs in a named epic is the Lead Product Manager's to decide, so you are not
+asked that; the thread of such a question an earlier build asked you says once that she
+decides it now, or that the piece is closed and nothing is left to decide. The
 question about a document is about no work item, so it is posted at
 the top of the channel in a thread of its own, headed *A question for the
 operator* and the document it is about, and sent to you directly once; the same
 holds for any report the harness sends you directly that names no work item, so
 none of them is kept to the record for naming no item, and a restart of the
 Slack app neither posts it nor sends it to you again.
-A question that starts nothing and holds nothing up is not sent to you: whether to
-add a finding that an epic has no room for, which the epic
-carries on without, and an item outside an epic that could hold up a member,
-which waits on the Lead Product Manager first. Those stay in their item's thread
-and in the pile she is handed, where your assistant can read them. Once any of
+A question about an item outside an epic that could hold up a member is not sent to you,
+because it waits on the Lead Product Manager first. It stays in its item's thread
+and in the pile she is handed, where your assistant can read it. Once any of
 these questions is answered, its thread says so, with the answer, any words
 given with it, who gave it and when: `yoyo epic add`, `yoyo epic remove`,
 `yoyo epic land` and `yoyo epic keep` are recorded as yours whether you typed them or your

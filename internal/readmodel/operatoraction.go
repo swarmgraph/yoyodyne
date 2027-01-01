@@ -246,8 +246,9 @@ func reportFindings(reports []report.Report, handlings []report.Handling, rechec
 		}
 		// Whether one piece belongs in an epic is the Lead Product Manager's to
 		// decide, named with the epic (piecesAsked), so a handling that gave it to
-		// the operator asks nothing of him.
-		if reported.AsksWhetherAPieceJoins() {
+		// the operator asks nothing of him. His question about room in an epic is
+		// listed from the epic while a piece needs room (roomAttention).
+		if reported.AsksWhetherAPieceJoins() || reported.AsksForRoom() {
 			continue
 		}
 		handling, done := handled[reported.ID]

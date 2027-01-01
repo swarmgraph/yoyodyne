@@ -366,13 +366,25 @@ func (r Report) AsksWhetherAPieceJoins() bool {
 	return r.Role == HarnessReporter && (strings.HasPrefix(r.RunID, ScopeQuestionRun) || strings.HasPrefix(r.RunID, ScopeOperatorQuestionRun))
 }
 
-// FindingOperatorQuestionRun opens the run identifier of the one question the
-// harness puts to the operator about a finding, or a build piece of a member's
-// design, the Lead Product Manager admitted naming an open epic, where it was
-// judged inside and as many pieces had joined as may. Nothing waits on his
-// answer, so it is said in its item's thread and not to the operators directly
-// (internal/slack/epicanswers.go).
+// FindingOperatorQuestionRun opens the run identifier of the question an earlier
+// build put to the operator about one finding, or one build piece of a member's
+// design, that did not join an open epic. None is filed now: a piece with no role's
+// decision is the Lead Product Manager's to decide, and those that need room are in
+// one question for the epic (RoomOperatorQuestionRun).
 const FindingOperatorQuestionRun = "epic-finding-question:"
+
+// RoomOperatorQuestionRun opens the run identifier of the one question the harness
+// puts to the operator about an epic that pieces wait to join because as many have
+// joined as may (internal/epicjoin, room.go). Only he can make room and the pieces
+// start nothing until there is some, so it is said to the operators directly, once.
+const RoomOperatorQuestionRun = "epic-room-question:"
+
+// AsksForRoom reports that question. Status works it out from the epic while it
+// stands (internal/readmodel, epicjoined.go), so a handling of the report asks
+// nothing more of him.
+func (r Report) AsksForRoom() bool {
+	return r.Role == HarnessReporter && strings.HasPrefix(r.RunID, RoomOperatorQuestionRun)
+}
 
 // HeldDocumentQuestionRun opens the run identifier of the one question the
 // harness puts to the operator about a document epic mode keeps waiting because

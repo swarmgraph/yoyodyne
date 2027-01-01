@@ -5,21 +5,20 @@ package slack
 // answered.
 //
 // Only a question a step waits on his answer to is said to him directly, and
-// each of those is on the list `yoyo status` prints of what waits on him: a
-// piece of a named epic the Lead Product Manager's answer named him for, which
-// does not start until he answers, and a document epic mode keeps from landing.
-// A question that starts nothing and holds nothing up stays in its item's
-// thread and in the pile the Lead Product Manager is handed, where his
-// assistant reads it: a finding admitted naming an epic that has no room for it,
-// whose epic carries on without his answer, and an open item outside an epic that
-// could hold up a member, which waits on the Lead Product Manager first.
+// each of those is on the list `yoyo status` prints of what waits on him: the
+// pieces that need room in a named epic, which do not start until there is some and
+// which are one question for the epic, and a document epic mode keeps from landing.
+// A question that waits on another first stays in its item's thread and in the pile
+// the Lead Product Manager is handed, where his assistant reads it: an open item
+// outside an epic that could hold up a member.
 //
 // The question about a document names no work item, so it is posted in a
 // thread of its own, keyed by its report, rather than kept to the record.
 //
 // Whether one piece belongs in an epic is the Lead Product Manager's to decide, so
 // the thread of a question about that the operator was asked, and that nobody has
-// answered, says once that she decides it now (movedToTheLead).
+// answered, says once that she decides it now (movedNote). Where the piece's item is
+// closed nothing is left to decide, and the thread says that instead.
 //
 // Once a question is answered its thread says so, with the answer and who gave
 // it. The answer is read from the records that hold it: the record of named
@@ -31,6 +30,7 @@ package slack
 // guessing which.
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -80,14 +80,14 @@ func sentDirectly(reported report.Report) bool {
 }
 
 // waitsOnTheOperator reports a question about an epic's scope that a step
-// waits on the operator's answer to: a piece of a named epic his answer starts,
-// and a document epic mode keeps from landing, which names no work item.
+// waits on the operator's answer to: pieces of a named epic his answer starts, and
+// a document epic mode keeps from landing, which names no work item.
 func waitsOnTheOperator(runID string) bool {
-	return strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) || strings.HasPrefix(runID, report.HeldDocumentQuestionRun)
+	return strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) || strings.HasPrefix(runID, report.RoomOperatorQuestionRun) || strings.HasPrefix(runID, report.HeldDocumentQuestionRun)
 }
 
 // scopeQuestion is what a report asks a question about and the run prefix that
-// says which question it is: for the three questions about an item, the epic,
+// says which question it is: for the questions about an item or an epic, the epic,
 // and for the question about a document kept waiting, the document.
 func scopeQuestion(reported report.Report) (about, kind string, ok bool) {
 	if reported.Role != report.HarnessReporter {
@@ -100,7 +100,7 @@ func scopeQuestion(reported report.Report) (about, kind string, ok bool) {
 	if strings.TrimSpace(reported.WorkItemID) == "" {
 		return "", "", false
 	}
-	for _, prefix := range []string{report.ScopeOperatorQuestionRun, report.FindingOperatorQuestionRun, report.OutsideEpicBlockerRun} {
+	for _, prefix := range []string{report.ScopeOperatorQuestionRun, report.FindingOperatorQuestionRun, report.RoomOperatorQuestionRun, report.OutsideEpicBlockerRun} {
 		if strings.HasPrefix(reported.RunID, prefix) {
 			epic := strings.TrimSpace(reported.DuringEpic)
 			if epic == "" {
@@ -136,13 +136,14 @@ type epicProgress interface {
 	Progress(epicscope.Record) (epicprogress.View, string, error)
 }
 
-// movedToTheLead is the questions put to the operator about one piece that the Lead
-// Product Manager decides now, by report identifier. read is false where that could
-// not be told.
-func (f *HarnessFeed) movedToTheLead(record epicscope.Record, recordRead bool) (moved map[string]string, read bool) {
+// questionsMoved is, by report identifier, the piece each question put to the
+// operator about one piece asked about, where the Lead Product Manager decides it
+// now, and each question about room that is over. read is false where that could not
+// be told.
+func (f *HarnessFeed) questionsMoved(record epicscope.Record, recordRead bool) (moved map[string]string, over map[string]epicprogress.RoomOver, read bool) {
 	records, reads := f.Epics.(epicProgress)
 	if !reads || !recordRead {
-		return nil, recordRead
+		return nil, nil, recordRead
 	}
 	view, _, err := records.Progress(record)
 	if err == nil {
@@ -153,17 +154,35 @@ func (f *HarnessFeed) movedToTheLead(record epicscope.Record, recordRead bool) (
 		}
 	}
 	if err != nil {
-		f.say("what the named epics have come to could not be read, so a question that is the Lead Product Manager's now may not be said this pass: %v", err)
-		return nil, false
+		f.say("what the named epics have come to could not be read, so a question that is over or is the Lead Product Manager's now may not be said this pass: %v", err)
+		return nil, nil, false
 	}
-	return view.LeadDecidesNow(), true
+	return view.LeadDecidesNow(), view.RoomQuestionsOver(), true
+}
+
+// movedNote is what the thread of a question about one piece says now that the
+// operator is not asked it, and false where the tracker could not say whether the
+// piece's item is closed: nothing is said then, and the next poll looks again.
+func (f *HarnessFeed) movedNote(ctx context.Context, piece string) (string, bool) {
+	if f.Ended == nil {
+		return "", false
+	}
+	ended, err := f.Ended(ctx, piece)
+	if err != nil {
+		f.say("whether %s is closed could not be read, so what became of the question about it is not said this pass: %v", piece, err)
+		return "", false
+	}
+	if ended {
+		return "This item is closed, so nothing is left to decide about whether it belongs in the epic, and this question waits on nobody.", true
+	}
+	return "The Lead Product Manager now decides whether this item belongs in the epic, in or out, so this question waits on the operator no more.", true
 }
 
 // answeredDeliveries says, once, the answer to each question about an epic's
 // scope answered since the question was filed. A record of named epics that
 // cannot be read keeps every mark, so nothing already said is said again once it
 // can be.
-func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, since time.Time, streams map[string]struct{}) ([]Delivery, error) {
+func (f *HarnessFeed) answeredDeliveries(ctx context.Context, cursor Cursor, filed []report.Report, since time.Time, streams map[string]struct{}) ([]Delivery, error) {
 	if f.Reports == nil {
 		return nil, nil
 	}
@@ -181,7 +200,7 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 		}
 	}
 	now := f.now()
-	moved, movedRead := f.movedToTheLead(record, recordRead)
+	moved, over, movedRead := f.questionsMoved(record, recordRead)
 
 	standing := map[string]bool{}
 	var answers []questionAnswer
@@ -191,11 +210,15 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 			continue
 		}
 		answer, found := answerTo(reported, epic, kind, record, handlings)
+		if room, ended := over[reported.ID]; ended {
+			answer, found = questionAnswer{question: reported, at: room.At, says: fmt.Sprintf("The question about room in the epic is over, and nothing more is asked: %s.", room.Why)}, true
+		}
 		if mark := movedMark + reported.ID; moved[reported.ID] != "" && !found {
 			standing[mark] = true
 			if !cursor.Has(mark) {
-				answers = append(answers, questionAnswer{mark: mark, question: reported, at: now,
-					says: "The Lead Product Manager now decides whether this item belongs in the epic, in or out, so this question waits on the operator no more."})
+				if says, told := f.movedNote(ctx, moved[reported.ID]); told {
+					answers = append(answers, questionAnswer{mark: mark, question: reported, at: now, says: says})
+				}
 			}
 		}
 		if !found || now.Sub(answer.at) > answeredWindow {
@@ -210,7 +233,7 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 	}
 	var kept []string
 	for _, mark := range cursor.Delivered {
-		if standing[mark] || !recordRead || !movedRead && strings.HasPrefix(mark, movedMark) {
+		if standing[mark] || !recordRead || !movedRead {
 			kept = append(kept, mark)
 		}
 	}

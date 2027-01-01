@@ -5,15 +5,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
 
-// What joined an epic without the operator, by any of the five acts, and each
-// finding or build piece admitted naming it that was judged inside and waits only
-// for room, which the harness asked him about. One that did not join for another
-// reason is the Lead Product Manager's to decide (piecesAsked).
+// What joined an epic without the operator, by any of the five acts, and the one
+// question he is asked about every piece that needs room in it. A piece that did not
+// join for another reason is the Lead Product Manager's to decide (piecesAsked).
 
 // EpicJoined is one item that joined without the operator: what it came from, by
 // which act, and the reviewer's reason.
@@ -68,30 +68,52 @@ func (s *epicStandings) leftOutOf(epic epicscope.Epic, entry epicprogress.Entry)
 	return left
 }
 
-// EpicFindingQuestion is a finding or a build piece admitted naming the epic that
-// waits only for room, and the question the harness put to the operator about it.
-// Nothing waits on it.
-type EpicFindingQuestion struct {
-	WorkItemID string `json:"work_item_id"`
-	// Report is the report a finding was admitted from; a build piece has none.
-	Report string `json:"report"`
-	// BuildPiece names the build piece, its document and member, for one admitted
-	// to carry out a build piece of a member's design.
-	BuildPiece string `json:"build_piece,omitempty"`
-	Question   string `json:"question"`
-	Why        string `json:"why"`
-	Add        string `json:"add"`
-	// KeepOut is the command that answers no: it keeps the finding out of the
-	// epic with the operator's words, and the question leaves every list.
-	KeepOut string `json:"keep_out"`
+// EpicRoomQuestion is the one question put to the operator about an epic that pieces
+// wait to join because as many have joined as may: every piece that needs room as the
+// epic stands at this reading, and the one command that puts them all in. It is
+// empty once none needs room, whatever the report it was filed as says.
+type EpicRoomQuestion struct {
+	// Question is the report it was filed as.
+	Question string `json:"question"`
+	// Joined is how many pieces have joined, and May how many may.
+	Joined int         `json:"joined"`
+	May    int         `json:"may"`
+	Pieces []RoomPiece `json:"pieces"`
+	Add    string      `json:"add"`
 	// Says is the line status prints for it (Line), which the dashboard's epic
-	// card lists in the epic's history.
+	// card shows in the epic's history.
 	Says string `json:"says,omitempty"`
 }
 
-// joinedOf is each item that joined the naming without the operator, and the
-// findings whose question to him stands.
-func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) ([]EpicJoined, []EpicFindingQuestion) {
+// RoomPiece is one piece that needs room, and its title with its identifier after it.
+type RoomPiece struct {
+	WorkItemID string `json:"work_item_id"`
+	Name       string `json:"name"`
+}
+
+// roomQuestion is the question that stands about the epic, where one was put and a
+// piece still needs room.
+func (s *epicStandings) roomQuestion(epic epicscope.Epic, entry epicprogress.Entry) *EpicRoomQuestion {
+	asked, stands := entry.RoomAsked()
+	if !stands {
+		return nil
+	}
+	pieces := s.view.NeedRoom(epic, func(id string) (beads.WorkItem, bool) {
+		item, read := s.items[id]
+		return item, read && !s.done(id) && !s.gone(id)
+	})
+	if len(pieces) == 0 {
+		return nil
+	}
+	question := &EpicRoomQuestion{Question: asked.Report, Joined: len(entry.Joined), May: epicprogress.MayJoin(epic), Add: epicprogress.AddAllCommand(epic.WorkItemID, pieces)}
+	for _, piece := range pieces {
+		question.Pieces = append(question.Pieces, RoomPiece{WorkItemID: piece.WorkItemID, Name: s.title(piece.WorkItemID, "") + " (" + piece.WorkItemID + ")"})
+	}
+	return question
+}
+
+// joinedOf is each item that joined the naming without the operator.
+func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) []EpicJoined {
 	var joined []EpicJoined
 	for _, piece := range entry.Joined {
 		asked, _ := entry.Asked(piece.WorkItemID)
@@ -99,21 +121,7 @@ func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) 
 		one.Stopped = entry.LeftOut(piece.WorkItemID) && !epic.Has(piece.WorkItemID)
 		joined = append(joined, one)
 	}
-	var findings []EpicFindingQuestion
-	for _, piece := range entry.Pieces {
-		id := piece.WorkItemID
-		if !entry.AsksOperator(piece) || s.view.LeadDecides(epic, s.items[id]) || s.view.HasRoomAgain(epic, piece) || piece.Question == "" || s.done(id) || s.gone(id) || s.inside(id) || epic.TakenOut(id) {
-			continue
-		}
-		question := EpicFindingQuestion{WorkItemID: id, Report: piece.Finding, Question: piece.Question,
-			Why: singleLine(s.view.WhyNotJoined(epic, piece), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID),
-			KeepOut: epicprogress.KeepOutCommand(epic.WorkItemID, id)}
-		if piece.Build != nil {
-			question.BuildPiece = singleLine(piece.Build.Describe(), maxEpicReasonBytes)
-		}
-		findings = append(findings, question)
-	}
-	return joined, findings
+	return joined
 }
 
 // joinedAct says which of the five acts made a joined piece and what it came from.
@@ -142,67 +150,68 @@ func (s EpicStanding) renderJoined(rendered *strings.Builder) {
 	for _, left := range s.LeftOut {
 		fmt.Fprintf(rendered, "    Left out of the epic, so it starts nothing: %s, %s, %s at %s: %s\n", left.WorkItemID, left.Act, left.DecidedBy, localMoment(left.At), left.Reason)
 	}
-	for _, finding := range s.Findings {
-		fmt.Fprintf(rendered, "    %s\n", finding.Line())
+	if s.Room != nil {
+		fmt.Fprintf(rendered, "    %s\n", s.Room.Line(s.epic))
 	}
 }
 
-// Line is what status says of a finding or a build piece that did not join.
-func (f EpicFindingQuestion) Line() string {
-	return fmt.Sprintf("Asked you in %s: %s, %s, did not join, because %s. It starts nothing and the epic carries on; `%s` puts it in, and `%s` keeps it out.",
-		f.Question, f.WorkItemID, f.admitted(), f.Why, f.Add, f.KeepOut)
-}
-
-// admitted is what the item was admitted as.
-func (f EpicFindingQuestion) admitted() string {
-	if f.BuildPiece != "" {
-		return "admitted to carry out " + f.BuildPiece
+// asks is the question and every piece it names.
+func (q EpicRoomQuestion) asks(epic string) string {
+	names := make([]string, 0, len(q.Pieces))
+	for _, piece := range q.Pieces {
+		names = append(names, piece.Name)
 	}
-	return "a finding admitted from " + f.Report
+	return fmt.Sprintf("do the pieces that need room in epic %s go in now? %d pieces have joined it without you, and %d is the most that may. Needing room, the one that has waited longest first: %s",
+		epic, q.Joined, q.May, strings.Join(names, "; "))
 }
 
-// foundBy is who found the question.
-func (f EpicFindingQuestion) foundBy() string {
-	if f.BuildPiece != "" {
-		return "the harness, finding no room in the epic for a build piece of a member's design the Lead Product Manager admitted"
-	}
-	return "the harness, finding no room in the epic for a finding the Lead Product Manager admitted"
-}
-
-// The two answers a finding's question takes, and what each causes.
+// What the question's command causes, and what happens where it is not answered.
 const (
-	findingAddCauses     = "puts it in the epic, so it starts as the epic's work"
-	findingKeepOutCauses = "keeps it out of the epic, records your answer and your words, and takes this question off every list; `yoyo epic add` can still put it in later"
+	roomAddCauses = "puts every one of them in the epic, so they start as its work"
+	roomLeftAlone = "Left alone, each starts nothing until there is room, and then joins by itself"
 )
 
-// findingAttention is each such question as the operator's own decision, for
-// the reason of lifting a hold he placed. It is said as the question it is,
-// with both answers it takes: yes is the add, and no is the remove, which keeps
-// it out with his words. Once he has given either, the finding is inside the
-// epic or taken out of it, and joinedOf lists it no more.
-func (e *Epics) findingAttention() []Attention {
+// otherwise is what happens where the command is not run, and how one is kept out.
+func (q EpicRoomQuestion) otherwise(epic string) string {
+	return fmt.Sprintf("%s. `%s` keeps one out", roomLeftAlone, epicprogress.KeepOutCommand(epic, "<piece>"))
+}
+
+// Line is what status says of the question under its epic.
+func (q EpicRoomQuestion) Line(epic string) string {
+	return fmt.Sprintf("Asked you in %s: %s. `%s` %s. %s.", q.Question, q.asks(epic), q.Add, roomAddCauses, q.otherwise(epic))
+}
+
+// roomAttention is each such question as the operator's own decision, one entry for
+// an epic, for the reason of lifting a hold he placed: only his acts make room.
+func (e *Epics) roomAttention() []Attention {
 	if e == nil {
 		return nil
 	}
 	var needs []Attention
 	for _, open := range e.Open {
-		for _, finding := range open.Findings {
-			keepOut := epicprogress.KeepOutCommand(open.WorkItemID, finding.WorkItemID)
-			needs = append(needs, operatorActionAttention(OperatorAction{
-				Key: operatorActionKey(finding.Question), Subject: finding.WorkItemID, ReportID: finding.Question, WorkItemID: finding.WorkItemID,
-				Needs: fmt.Sprintf("does %s belong in epic %s? It did not join, because %s; `%s` %s, and `%s` %s",
-					finding.WorkItemID, open.WorkItemID, finding.Why, finding.Add, findingAddCauses, keepOut, findingKeepOutCauses),
-				Step: &OperatorStep{
-					Question: fmt.Sprintf("Does %s belong in epic %s? It did not join, because %s.", finding.WorkItemID, open.WorkItemID, finding.Why),
-					Answers: []StepAnswer{
-						{Answer: "yes", Command: finding.Add, Causes: findingAddCauses},
-						{Answer: "no", Command: keepOut, Causes: findingKeepOutCauses},
-					},
-				},
-				Reason: ownership.OperatorOwnHold, RecordedIn: "report " + finding.Question, FoundBy: finding.foundBy(),
-				Ends: "adding it to the epic, keeping it out, or its being closed, ends it",
-			}))
+		asked := open.Room
+		if asked == nil {
+			continue
 		}
+		asks := asked.asks(open.WorkItemID)
+		needs = append(needs, operatorActionAttention(OperatorAction{
+			Key: operatorActionKey(asked.Question), Subject: open.WorkItemID, ReportID: asked.Question, WorkItemID: open.WorkItemID,
+			Needs: fmt.Sprintf("%s. `%s` %s", asks, asked.Add, roomAddCauses),
+			Step: &OperatorStep{
+				Question: strings.ToUpper(asks[:1]) + asks[1:] + ". " + asked.otherwise(open.WorkItemID) + ".",
+				Answers:  []StepAnswer{{Answer: "yes", Command: asked.Add, Causes: roomAddCauses}},
+			},
+			Reason: ownership.OperatorOwnHold, RecordedIn: "report " + asked.Question, FoundBy: "the harness, finding no room in the epic for pieces decided to be in it",
+			Ends: "it ends by itself once no piece needs room in the epic",
+		}))
 	}
 	return needs
+}
+
+// roomOwner is whose step it is that a piece waits for room: only the operator's own
+// acts make any, so he is named through the registry, for the hold his epic mode is.
+func roomOwner(epic string) Mover {
+	return resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{
+		Needs: "room in epic " + epic, Reason: ownership.OperatorOwnHold, WorkItemID: epic,
+	}}).Ownership.Owner
 }

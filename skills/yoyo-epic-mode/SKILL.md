@@ -98,7 +98,9 @@ worked out from the tracker afterwards.
 - **A piece that joined and was edited by hand** waits for the Lead Product
   Manager to decide the new text in or out.
 - At most twelve pieces join one
-  naming, or twice the number of members the operator put in where that is more. Do not add these yourself.
+  naming, or twice the number of members the operator put in where that is more.
+  Past that, a piece decided in waits and joins by itself once there is room. Do
+  not add these yourself.
 - **A piece a role stopped** stays listed on `yoyo status` with who decided it
   and why. It starts nothing and the epic is delivered without it, so leave it,
   unless the operator asks for it back: then `yoyo epic add <epic> <piece>` puts
@@ -111,11 +113,13 @@ worked out from the tracker afterwards.
   `yoyo epic add <epic> <item> [<item>...]`, which adds them as one act and is
   refused, with the one command that would bring in what it needs, the same way
   `start` is.
-- **A finding or a build piece there is no room for** may be asked of the
-  operator under "Needs your decision", with `yoyo epic add <epic> <piece>` to
-  put it in and `yoyo epic remove <epic> <piece> --words "his reason"` to keep it
-  out. Put the choice to him and run the one he picks. Whether any other piece
-  belongs in the epic is the Lead Product Manager's to decide, not his.
+- **Pieces there is no room for** are one question to the operator for the epic,
+  under "Needs your decision": it names every piece that needs room and gives the
+  one `yoyo epic add <epic> <piece> <piece>` that puts them all in. Put it to him
+  as status shows it now and run the command if he says yes. `yoyo epic remove
+  <epic> <piece> --words "his reason"` keeps one out. It ends by itself once no
+  piece needs room. Whether a piece belongs in the epic is the Lead Product
+  Manager's to decide, not his.
 - **Taking an item out** is `yoyo epic remove <epic> <item> --words "his reason"`.
   The words are required and kept. A run under way for it waits with its work
   kept, and the check of the whole epic counts what the item was for as taken

@@ -14,12 +14,10 @@ import (
 
 // A build piece a member's landed design or ruling names, admitted by the Lead
 // Product Manager while epic mode is on, is the fifth act that may let a new piece
-// join. It is judged by a reviewer session that wrote neither the item nor the
-// document, against the epic's description and the members' texts, with the
-// document at the commit recorded here: the document says which piece this is,
-// and never widens what the epic asks. Joining and the operator's question are as
-// for a finding. docs/designs/epic-mode-design.md, section 5, "A build piece a
-// member's design names", states the rule.
+// join. It joins on her word as a finding does (finding.go). The document at the
+// commit recorded here says which piece this is, and never widens what the epic
+// asks. docs/designs/epic-mode-design.md, section 5, "A build piece a member's
+// design names", states the rule.
 
 // BuildPiece is what an admitted build piece's record names: the member whose
 // design or ruling names it, the document by its identifier and the path it was
@@ -44,19 +42,18 @@ func (b *BuildPiece) same(other BuildPiece) bool {
 	return b != nil && strings.TrimSpace(b.Document) == strings.TrimSpace(other.Document) && buildpieces.Words(b.Name) == buildpieces.Words(other.Name)
 }
 
-// Describe is the build piece as status and the operator's question name it.
+// Describe is the build piece as status names it.
 func (b BuildPiece) Describe() string {
 	return fmt.Sprintf("the build piece %q of %s, for member %s", b.Name, b.Document, b.Member)
 }
 
 // Admitted reports a piece whose record names the act that admitted it, a finding
 // or a build piece, rather than a piece the harness found split from a member or
-// owed by a correction. Such a piece that does not join by its first judgment is
-// the operator's question, and is never judged again.
+// owed by a correction. Nothing in the epic waits
+// on one that did not join.
 func (p Piece) Admitted() bool { return p.Finding != "" || p.Build != nil }
 
-// WhyNotJoined is why an admitted piece did not join, in the words the operator
-// is asked in and status shows.
+// WhyNotJoined is why an admitted piece did not join, in the words status shows.
 func (p Piece) WhyNotJoined() string {
 	if p.Outcome == nil {
 		return ""
