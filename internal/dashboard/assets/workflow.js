@@ -12,6 +12,11 @@
 // starts a new one. The picture, the list under it and the buttons all choose
 // through choose(), so they cannot come to differ.
 //
+// The reader may also check boxes, and then only the arrows of the path that
+// leave or reach a checked one are drawn. whole is the path as the reading has
+// it and sheet is what is drawn of it, so everything that goes by sheet follows
+// the filter. What is left keeps its place. checkOnly() is the one way in.
+//
 // Below the roles stand the steps of a run, drawn the same way from the same
 // answer. They are read and not followed, so nothing in them is pressed.
 //
@@ -27,6 +32,7 @@
   var storageKey = "yoyo-dashboard-token";
   // Each factory the one dashboard shows keeps a path of its own.
   var pathKey = "yoyo-workflow-path:" + root;
+  var rolesKey = "yoyo-workflow-roles:" + root;
   var soon = 10000;
   var drawnIn = "http://www.w3.org/2000/svg";
 
@@ -34,6 +40,9 @@
   var tokenField = document.getElementById("token");
   var switchToken = document.getElementById("switch-token");
   var picker = document.getElementById("workflow-path");
+  var roleList = document.getElementById("workflow-roles");
+  var clear = document.getElementById("workflow-clear");
+  var widen = document.getElementById("workflow-widen");
   var picture = document.getElementById("workflow-picture");
   var list = document.getElementById("workflow-list");
   var choices = document.getElementById("workflow-choices");
@@ -43,10 +52,15 @@
   var narrow = window.matchMedia("(max-width: 639px)");
 
   var reading = null;
+  var whole = null;
   var sheet = null;
   var boxes = {};
   var arrows = {};
   var walk = [];
+  // checked is the identifiers of the checked boxes, in the order of the boxes.
+  var checked = [];
+  // ended is why following stopped by itself, until the reader goes on.
+  var ended = "";
   // place is where the reader last chose an arrow, which is where Next and Back
   // bring the marked one into view.
   var place = picture;
@@ -181,6 +195,7 @@
     paragraphs("steps-notes", reading.steps.notes);
     paragraphs("steps-under", reading.steps.under);
     text("steps-outline", reading.steps.outline);
+    openRoles();
     arrangeAgain();
     drawSteps();
     var named = document.getElementById(window.location.hash.slice(1));
@@ -199,15 +214,108 @@
 
   function arrangeAgain() {
     var path = reading.paths[picker.selectedIndex];
-    sheet = narrow.matches ? path.narrow : path.wide;
-    text("workflow-left", path.says);
+    var last = chosen();
+    var said = last ? sentence(last) : "";
+    whole = narrow.matches ? path.narrow : path.wide;
+    sheet = { width: whole.width, height: whole.height, boxes: whole.boxes, arrows: whole.arrows.filter(passes) };
     boxes = {};
     arrows = {};
     sheet.boxes.forEach(function (box) { boxes[box.id] = box; });
     sheet.arrows.forEach(function (arrow) { arrows[arrow.id] = arrow; });
+    if (last && !arrows[last.id]) {
+      walk = [];
+      ended = "Following has ended, because the arrow chosen is no longer drawn: " + said + ".";
+    }
+    // Back goes no further than the last arrow that is no longer drawn.
+    walk = walk.slice(walk.reduce(function (from, id, at) { return arrows[id] ? from : at + 1; }, 0));
+    countArrows(path);
     drawPicture();
     drawList();
     mark();
+  }
+
+  // ---- the arrows to and from checked boxes ------------------------------------
+
+  function passes(arrow) {
+    return checked.length === 0 || checked.indexOf(arrow.from) >= 0 || checked.indexOf(arrow.to) >= 0;
+  }
+
+  function startUpper(words) {
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  // openRoles makes the list of boxes to check, and checks those kept from
+  // before. They are kept with what they were called, so that one this
+  // configuration no longer has can be named.
+  function openRoles() {
+    var wanted = [];
+    try {
+      wanted = JSON.parse(kept(rolesKey) || "[]").filter(function (each) { return each && each.id && each.called; });
+    } catch (error) {
+      // Not something this page wrote, so nothing is checked.
+    }
+    var here = reading.paths[0].wide.boxes;
+    var gone = wanted.filter(function (each) { return !here.some(function (box) { return box.id === each.id; }); });
+    empty(roleList);
+    here.forEach(function (box) {
+      var label = make("label", "check");
+      var tick = label.appendChild(make("input"));
+      tick.setAttribute("type", "checkbox");
+      tick.setAttribute("value", box.id);
+      label.appendChild(document.createTextNode(" " + startUpper(box.called)));
+      tick.addEventListener("change", function () { checkOnly(ticked()); });
+      roleList.appendChild(label);
+    });
+    keepChecked(wanted.map(function (each) { return each.id; }));
+    text("workflow-dropped", gone.map(function (each) {
+      return startUpper(each.called) + " is no longer in the configuration, so it is no longer checked.";
+    }).join(" "));
+  }
+
+  function ticks() {
+    return Array.prototype.slice.call(roleList.querySelectorAll("input"));
+  }
+
+  function ticked() {
+    return ticks().filter(function (tick) { return tick.checked; }).map(function (tick) { return tick.value; });
+  }
+
+  function keepChecked(ids) {
+    ticks().forEach(function (tick) { tick.checked = ids.indexOf(tick.value) >= 0; });
+    checked = ticked();
+    var named = reading.paths[0].wide.boxes.filter(function (box) { return checked.indexOf(box.id) >= 0; });
+    keep(rolesKey, named.length ? JSON.stringify(named.map(function (box) { return { id: box.id, called: box.called }; })) : "");
+    off(clear, checked.length === 0);
+  }
+
+  // checkOnly checks these boxes and no other, and draws what that leaves.
+  function checkOnly(ids) {
+    ended = "";
+    text("workflow-dropped", "");
+    keepChecked(ids);
+    arrangeAgain();
+  }
+
+  function countArrows(path) {
+    var drawn = sheet.arrows.length;
+    // The last path is every handoff (drawing.Offered).
+    var every = reading.paths[reading.paths.length - 1];
+    var more = checked.length ? every.wide.arrows.filter(passes).length - drawn : 0;
+    widen.hidden = more === 0;
+    if (checked.length === 0) {
+      text("workflow-left", path.says);
+      return;
+    }
+    var names = checked.map(function (id) { return boxes[id].called; });
+    var them = (names.length > 1 ? names.slice(0, -1).join(", ") + " or " : "") + names[names.length - 1];
+    var along = path === every ? "" : " on this path";
+    var words = drawn === 0 ? "No arrow" + along + " leaves or reaches " + them + "." :
+      (drawn === 1 ? "1 arrow is" : drawn + " arrows are") + " drawn: every one" + along + " that leaves or reaches " + them + ".";
+    if (path !== every) {
+      words += more === 0 ? " There are none on other paths." :
+        " " + more + (drawn ? " more" : "") + (more === 1 ? " is on another path." : " are on other paths.");
+    }
+    text("workflow-left", words);
   }
 
   // leaving is the arrows that leave a box, in the order they are drawn.
@@ -216,8 +324,7 @@
   }
 
   function sentence(arrow) {
-    var from = boxes[arrow.from].called;
-    return from.charAt(0).toUpperCase() + from.slice(1) + " hands to " + boxes[arrow.to].called + ": " + arrow.words;
+    return startUpper(boxes[arrow.from].called) + " hands to " + boxes[arrow.to].called + ": " + arrow.words;
   }
 
   function lines(of, group) {
@@ -261,8 +368,14 @@
     });
     sheet.boxes.forEach(function (box) {
       var drawn = draw("g", { "class": "box", "data-box": box.id, tabindex: 0, role: "img", "aria-label": box.says }, svg);
+      // A step is not a role to check, whatever its identifier.
+      var isChecked = pressed && checked.indexOf(box.id) >= 0;
       draw("rect", { x: box.x, y: box.y, width: box.w, height: box.h, rx: 8 }, drawn);
       lines(box, drawn);
+      if (isChecked) {
+        drawn.setAttribute("aria-label", "Checked. " + box.says);
+        draw("path", { "class": "tick", d: "M" + (box.x + box.w - 19) + " " + (box.y + 8) + "l4 4l8 -8" }, drawn);
+      }
       sheet.arrows.filter(function (arrow) { return arrow.from === box.id; }).forEach(function (arrow) {
         var label = draw("g", { "class": "arrow", "data-arrow": arrow.id, tabindex: 0, role: pressed ? "button" : "img", "aria-label": says(arrow) }, svg);
         draw("rect", { x: arrow.x, y: arrow.y, width: arrow.w, height: arrow.h }, label);
@@ -315,8 +428,19 @@
     return sheet.arrows.length ? leaving(sheet.boxes.filter(function (box) { return leaving(box.id).length > 0; })[0].id) : [];
   }
 
+  // leftOut says how many arrows of this path leave a box and are not drawn.
+  function leftOut(box) {
+    var count = whole.arrows.filter(function (arrow) { return arrow.from === box && !arrows[arrow.id]; }).length;
+    if (count === 0) {
+      return "";
+    }
+    return " " + (count === 1 ? "1 arrow" : count + " arrows") + " on this path from " + boxes[box].called +
+      (count === 1 ? " is" : " are") + " left out, because only arrows to and from the checked roles are drawn.";
+  }
+
   function choose(id, from) {
     place = from;
+    ended = "";
     var last = chosen();
     if (!last || last.id !== id) {
       walk = last && last.to === arrows[id].from ? walk.concat(id) : [id];
@@ -335,16 +459,21 @@
   function says() {
     var arrow = chosen();
     if (!arrow) {
-      return "No arrow is chosen. Choose one in the picture or the list, or press Next to start where the path does.";
+      var first = onward()[0];
+      return (ended ? ended + " " : "") + (first ?
+        "No arrow is chosen. Choose one in the picture or the list, or press Next to start " +
+          (checked.length ? "at " + boxes[first.from].called + "." + leftOut(first.from) : "where the path does.") :
+        "No arrow is drawn, so there is none to follow.");
     }
     var words = "Chosen: " + sentence(arrow) + ".";
     if (visited()) {
       words += " This comes back to " + boxes[arrow.to].called + ", where you have already been.";
     }
     if (leaving(arrow.to).length === 0) {
-      words += " No further arrow on this path leaves " + boxes[arrow.to].called + ".";
+      words += leftOut(arrow.to) ? " No arrow that is drawn leaves " + boxes[arrow.to].called + "." :
+        " No further arrow on this path leaves " + boxes[arrow.to].called + ".";
     }
-    return words;
+    return words + leftOut(arrow.to);
   }
 
   // mark brings the picture, the list and the buttons to the walk, in place, so
@@ -421,6 +550,7 @@
 
   press(reset, function () {
     walk = [];
+    ended = "";
     mark();
   });
 
@@ -447,12 +577,27 @@
     }
   });
 
-  picker.addEventListener("change", function () {
+  function changePath() {
     walk = [];
+    ended = "";
     place = picture;
     keep(pathKey, picker.value);
     arrangeAgain();
+  }
+
+  picker.addEventListener("change", changePath);
+
+  press(clear, function () { checkOnly([]); });
+
+  press(widen, function () {
+    picker.selectedIndex = reading.paths.length - 1;
+    changePath();
+    // The button has gone, so the keyboard goes to what it changed.
+    picker.focus();
   });
+
+  // Enter in a checkbox would otherwise load the page again.
+  document.getElementById("workflow-controls").addEventListener("submit", function (event) { event.preventDefault(); });
 
   narrow.addEventListener("change", function () {
     if (reading) {

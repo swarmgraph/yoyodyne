@@ -458,6 +458,210 @@ agents:
   await expect(box(page, reviewer)).toBeVisible();
 });
 
+// The arrows to and from checked boxes, on the sample with two program managers
+// and the merge queue.
+const sample = fs.readFileSync(path.join(fixtures, "workflow.yaml"), "utf8");
+const desk = "agent:lending-desk";
+const check = (page, id) => page.locator(`#workflow-roles input[value="${id}"]`);
+const checked = (page) => page.locator("#workflow-roles input:checked").evaluateAll((every) => every.map((each) => each.value));
+const left = (page) => page.locator("#workflow-left");
+const widen = (page) => page.getByRole("button", { name: "Show all handoffs for the same roles" });
+const clear = (page) => page.getByRole("button", { name: "Clear", exact: true });
+const choosePath = (page, name) => page.locator("#workflow-path").selectOption(name);
+const identifiers = (within) => within.locator("[data-arrow]").evaluateAll((every) => every.map((each) => each.getAttribute("data-arrow")).sort());
+
+// drawnFor holds the picture, its lines and the list to exactly the arrows of a
+// path that touch one of these boxes, with every box still there, and answers
+// how many there are.
+async function drawnFor(page, reading, name, ids) {
+  const touches = (arrow) => ids.length === 0 || ids.includes(arrow.from) || ids.includes(arrow.to);
+  const sheet = reading.paths.find((each) => each.name === name).wide;
+  const wanted = sheet.arrows.filter(touches).map((arrow) => arrow.id).sort();
+  expect(await identifiers(picture(page)), `${name}, ${ids}`).toEqual(wanted);
+  expect(await identifiers(page.locator("#workflow-list")), `${name}, ${ids}, in the list`).toEqual(wanted);
+  await expect(picture(page).locator("[data-line]")).toHaveCount(wanted.length);
+  await expect(picture(page).locator("[data-box]")).toHaveCount(sheet.boxes.length);
+  const ticked = await picture(page).locator("[data-box]:has(.tick)").evaluateAll((every) => every.map((each) => each.getAttribute("data-box")));
+  expect(ticked.sort(), "the boxes marked as checked").toEqual([...ids].sort());
+  await expect(page.locator("#steps-picture .tick"), "the steps of a run are not checked").toHaveCount(0);
+  return wanted.length;
+}
+
+test("checking roles draws only their arrows on the path, in the picture and in the list", async ({ page, workflow }) => {
+  await workflow.open(sample);
+  await ready(page);
+  const reading = await workflow.reading();
+  // One box to check for each in the picture, by the names the reading gives.
+  const offered = await page.locator("#workflow-roles label").allTextContents();
+  expect(offered.map((each) => each.trim().toLowerCase())).toEqual(reading.paths[0].wide.boxes.map((each) => each.called.toLowerCase()));
+  expect(offered.join()).toContain("lending-desk");
+  expect(offered.join()).toContain("returns-and-repairs-of-every-borrowed-tool-in-the-library");
+  const whole = await drawnFor(page, reading, "Delivery", []);
+  await expect(clear(page)).toHaveAttribute("aria-disabled", "true");
+
+  await press(check(page, reviewer));
+  const one = await drawnFor(page, reading, "Delivery", [reviewer]);
+  expect(one).toBeGreaterThan(0);
+  expect(one).toBeLessThan(whole);
+  await expect(box(page, reviewer)).toHaveAttribute("aria-label", /^Checked\. /);
+  await press(check(page, manager));
+  const two = await drawnFor(page, reading, "Delivery", [manager, reviewer]);
+  expect(two).toBeGreaterThan(one);
+  const more = reading.paths[reading.paths.length - 1].wide.arrows.filter((arrow) => [arrow.from, arrow.to].some((id) => [manager, reviewer].includes(id))).length - two;
+  expect(more).toBeGreaterThan(1);
+  await expect(left(page)).toHaveText(`${two} arrows are drawn: every one on this path that leaves or reaches the Lead Product Manager or the reviewer. ${more} more are on other paths.`);
+  await expect(page.locator("#workflow-outline")).toHaveText(reading.outline, { useInnerText: false });
+  expect(await page.locator("html").evaluate((element) => element.scrollWidth - element.clientWidth), "nothing goes off the side").toBeLessThanOrEqual(0);
+
+  // By the keyboard, which stays on the box it checks, and Enter loads nothing.
+  await press(clear(page));
+  await drawnFor(page, reading, "Delivery", []);
+  await check(page, developer).focus();
+  await page.keyboard.press("Space");
+  await expect(check(page, developer)).toBeFocused();
+  await drawnFor(page, reading, "Delivery", [developer]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(check(page, reviewer)).toBeFocused();
+  await page.keyboard.press("Space");
+  await drawnFor(page, reading, "Delivery", [developer, reviewer]);
+  await page.keyboard.press("Space");
+  await drawnFor(page, reading, "Delivery", [developer]);
+});
+
+test("with all handoffs, each box checked draws what the outline lists in and out of it", async ({ page, workflow }) => {
+  await workflow.open(sample);
+  await ready(page);
+  await choosePath(page, "All handoffs");
+  const { boxes } = (await workflow.reading()).paths[0].wide;
+  const sections = (await page.locator("#workflow-outline").textContent()).split("\n\n");
+  for (const each of boxes) {
+    await check(page, each.id).check();
+    const section = sections.find((words) => words.split("\n")[0] === each.heading);
+    const listed = section.split("\n").map((line) => line.match(/^ {2}(hands to|takes from) (.+?): (.*)$/)).filter(Boolean)
+      .map(([, way, called, words]) => ({ other: boxes.find((one) => one.called === called).id, way, words }));
+    const wanted = listed.map(({ way, other }) => (way === "hands to" ? `${each.id}>${other}` : `${other}>${each.id}`));
+    expect(await identifiers(picture(page)), each.id).toEqual([...new Set(wanted)].sort());
+    for (const [at, { words }] of listed.entries()) {
+      await expect(picture(page).locator(`[data-arrow="${wanted[at]}"]`)).toHaveAttribute("aria-label", new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    }
+    await check(page, each.id).uncheck();
+  }
+});
+
+test("the path and the checked roles are each kept when the other changes, and over a reload", async ({ page, workflow }) => {
+  await workflow.open(sample);
+  await ready(page);
+  const reading = await workflow.reading();
+  await press(check(page, reviewer));
+  await press(check(page, developer));
+  await choosePath(page, "Repair");
+  await drawnFor(page, reading, "Repair", [developer, reviewer]);
+  await press(check(page, developer));
+  await expect(page.locator("#workflow-path option:checked")).toHaveText("Repair");
+  await page.reload();
+  await ready(page);
+  await expect(page.locator("#workflow-path option:checked")).toHaveText("Repair");
+  expect(await checked(page)).toEqual([reviewer]);
+  await drawnFor(page, reading, "Repair", [reviewer]);
+  await press(clear(page));
+  expect(await checked(page)).toEqual([]);
+  await drawnFor(page, reading, "Repair", []);
+  await expect(left(page)).toHaveText(reading.paths.find((each) => each.name === "Repair").says);
+  await expect(widen(page)).toBeHidden();
+  await page.reload();
+  await ready(page);
+  await drawnFor(page, reading, "Repair", []);
+});
+
+test("a role with no arrow on the path says so, and all its handoffs are one press away", async ({ page, workflow }) => {
+  await workflow.open(sample);
+  await ready(page);
+  const reading = await workflow.reading();
+  await choosePath(page, "Repair");
+  await press(check(page, desk));
+  expect(await drawnFor(page, reading, "Repair", [desk])).toBe(0);
+  await expect(left(page)).toContainText("No arrow on this path leaves or reaches the program manager lending-desk.");
+  await expect(says(page)).toHaveText("No arrow is drawn, so there is none to follow.");
+  await expect(button(page, "Next")).toHaveAttribute("aria-disabled", "true");
+  await press(widen(page));
+  await expect(page.locator("#workflow-path")).toBeFocused();
+  await expect(page.locator("#workflow-path option:checked")).toHaveText("All handoffs");
+  const every = await drawnFor(page, reading, "All handoffs", [desk]);
+  expect(every).toBeGreaterThan(1);
+  await expect(left(page)).toHaveText(`${every} arrows are drawn: every one that leaves or reaches the program manager lending-desk.`);
+  await expect(widen(page)).toBeHidden();
+});
+
+test("following goes only along drawn arrows, and ends when the filter takes the chosen one away", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  const { arrows } = (await workflow.reading()).paths[0].wide;
+  const from = (id) => arrows.filter((arrow) => arrow.from === id);
+  await press(check(page, developer));
+  await press(row(page, developer, reviewer));
+  const hidden = from(reviewer).filter((arrow) => arrow.to !== developer).length;
+  expect([from(reviewer).length - hidden, hidden > 0]).toEqual([1, true]);
+  await expect(says(page)).toContainText(`${hidden === 1 ? "1 arrow on this path from the reviewer is" : hidden + " arrows on this path from the reviewer are"} left out`);
+  // One drawn arrow leaves the reviewer, so Next takes it and offers no other.
+  await press(button(page, "Next"));
+  await expect(page.locator("#workflow-choices")).toBeHidden();
+  await expect(says(page)).toContainText("Chosen: The reviewer hands to the developer");
+  // Every arrow of the developer's is drawn, so none is said to be left out.
+  await expect(says(page)).not.toContainText("left out");
+  await press(row(page, developer, reviewer));
+
+  // A change that leaves the chosen arrow drawn leaves it chosen.
+  await press(check(page, reviewer));
+  await expect(label(page, developer, reviewer)).toHaveAttribute("aria-pressed", "true");
+  await press(check(page, "operator"));
+  await press(check(page, developer));
+  await expect(label(page, developer, reviewer)).toHaveAttribute("aria-pressed", "true");
+  await press(check(page, reviewer));
+  await expect(chosen(page)).toHaveCount(0);
+  await expect(says(page)).toContainText("Following has ended, because the arrow chosen is no longer drawn: The developer hands to the reviewer");
+  await expect(button(page, "Back")).toHaveAttribute("aria-disabled", "true");
+
+  // Next then starts at a drawn arrow, and Reset leaves the roles checked.
+  await press(button(page, "Next"));
+  await expect(says(page)).toContainText("Chosen: The operator hands to");
+  await expect(says(page)).not.toContainText("Following has ended");
+  await press(button(page, "Reset"));
+  await expect(chosen(page)).toHaveCount(0);
+  expect(await checked(page)).toEqual(["operator"]);
+});
+
+test("Back goes no further than the last arrow the filter still draws", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  await press(row(page, "operator", manager));
+  await press(row(page, manager, developer));
+  await press(row(page, developer, reviewer));
+  await press(check(page, reviewer));
+  await expect(says(page)).toContainText("Chosen: The developer hands to the reviewer");
+  await press(button(page, "Back"));
+  await expect(says(page)).toContainText("No arrow is chosen.");
+  await expect(button(page, "Back")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a checked program manager taken out of the configuration is dropped, and the page says so", async ({ page, workflow }) => {
+  await workflow.open(shipped + nightWatch);
+  await ready(page);
+  await press(check(page, "agent:night-watch"));
+  await press(check(page, reviewer));
+  await workflow.change(shipped);
+  await ready(page);
+  const dropped = page.locator("#workflow-dropped");
+  await expect(dropped).toHaveText("The program manager night-watch is no longer in the configuration, so it is no longer checked.");
+  expect(await checked(page)).toEqual([reviewer]);
+  await drawnFor(page, await workflow.reading(), "Delivery", [reviewer]);
+  // It does not come back by itself, and it is said once.
+  await workflow.change(shipped + nightWatch);
+  await ready(page);
+  await expect(dropped).toBeHidden();
+  expect(await checked(page)).toEqual([reviewer]);
+});
+
 for (const colorScheme of ["light", "dark"]) {
   test(`the picture reads in the ${colorScheme} colours, and the chosen arrow is told apart by more than colour`, async ({ page, workflow }, info) => {
     await page.emulateMedia({ colorScheme });
@@ -503,6 +707,9 @@ for (const colorScheme of ["light", "dark"]) {
     expect(read.line).toBeGreaterThanOrEqual(3);
     expect(read).toMatchObject({ thick: true, underlined: "underline" });
     expect(read.boxed).not.toBe("none");
+    await check(page, developer).check();
+    const tick = await picture(page).locator(".tick").evaluate((each) => getComputedStyle(each).stroke);
+    expect(tick).toBe(await picture(page).locator(".line:not(.chosen) path:not(.wide-line)").first().evaluate((each) => getComputedStyle(each).stroke));
     await info.attach("picture", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
     if (process.env.WORKFLOW_SHOTS) {
       await page.screenshot({ path: path.join(process.env.WORKFLOW_SHOTS, `${info.project.name}-${colorScheme}.png`) });

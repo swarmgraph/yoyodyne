@@ -84,7 +84,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Button that is off while its act is sent: dashed and grey, and the one pressed adds "(sending…)" to its words. It keeps the keyboard's focus | `aria-disabled`, set by `pageWords.turnOff` |
 | Icon button: hides a sidebar; its name shows on hover | `tree-switch` |
 | Text that opens something: a title, a work item's name in any panel, or a count | `item-open`, `grouping-open` |
-| Field: its label above, in bold | `reader-search`, `backlog-controls`, `work-items-sort`, `check` |
+| Field: its label above, in bold | `reader-search`, `backlog-controls`, `work-items-sort`, `check`, `workflow-roles` |
 | Box a person writes more than a line in | the plain `textarea` |
 | Reason box, under a decision | `decide-form`, `decide-actions` |
 | Panel: title, grey line, content | `panel`, `panel-head`, `panel-note` |
@@ -109,7 +109,7 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
 | Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
 | Picture of the states and their moves, in a window over the page. No present part holds a picture. It keeps its own size and its box scrolls sideways, and the lists under it say the same in words. The picture is `states.svg`, with the light and dark colours of the page | `states-picture`; `states-dialog`, `states-words` |
-| Picture of who hands work to whom, whose arrows are pressed. Nothing is pressed in the picture of the steps of a run, or in that of the states, which is a file | `workflow-picture`, `workflow-still` |
+| Picture of who hands work to whom, whose arrows are pressed; a checked box has a tick. Nothing is pressed in the pictures of a run's steps and of the states, which is a file | `workflow-picture`, `workflow-still` |
 | Bar that stays at the top while a path is followed, with the arrow chosen in words. Its buttons are off where there is nowhere to go. No other part stays in sight | `workflow-follow`, `workflow-steps`, `workflow-choices` |
 | Arrows as buttons under each box's name, and the outline in plain lines; a folding list hides rows | `workflow-list`, `workflow-outline` |
 | Document tree: the document being read is bold on a tint | `reader-tree-list`, `tree-entry`, `tree-caret` |

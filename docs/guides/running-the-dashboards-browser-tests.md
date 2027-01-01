@@ -315,6 +315,10 @@ what it found:
   - the page opens on the delivery path with every box, keeps the path chosen
     over a reload, and offers no path the configuration has nothing on;
   - Next, Back and Reset follow a path, by mouse or touch and by the keyboard;
+  - checking roles draws exactly their arrows on the path, in the picture and the
+    list, and with all handoffs the ones the outline lists; the roles and the path
+    are kept apart and over a reload; a role with no arrow on the path, and one
+    taken out of the configuration, are said; and following keeps to what is drawn;
   - Tab reaches every box and arrow in the order it is drawn;
   - the steps of a run stand below the roles under a heading that can be linked to,
     follow the configuration, and are reached in order by the keyboard;
