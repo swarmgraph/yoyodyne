@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: 5f056351f225388efad12f8312b4e0a53c72fb01
+checked_at: fe42ef98cd48a861886f5cfa85aa9568b229784c
 built: partly built
 parent: configuration
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T19:43:04.738714Z
-    reason: Marks pieces 3 and 4 built in the list of build pieces, as the development manager asked. The list still gave them as pieces to build, though the picture from the command line (yoyodyne-ifd.436.29) landed on December 31, 2026 and the Workflow page (yoyodyne-ifd.436.33) on January 1, 2027. Their reasons for being over the usual size are taken out, because they are no longer to be built. Read in the history of main at 5f056351f. No rule changes and no test was run.
+    at: 2027-01-01T20:17:38.453488Z
+    reason: Corrects the last paragraph of the opening, which said the Workflow page was approved and had not landed. It landed on main on January 1, 2027, as commit a0a936a95, merged by 79cb3a5d3. Nothing else in the section changes. Read at main 5f056351f. No test was run.
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2027-01-01T19:43:04.738714Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 539, for document-539.1 under the automatic approval policy
+    at: 2027-01-01T20:17:38.453488Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 543, for document-543.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -44,7 +44,7 @@ The page shows the roles first and the steps of a run below them. It serves the 
 
 **What is not built.** Pieces 5 to 7: the other models an agent may use and the boxes that open; the record of which configuration the scheduler last loaded, and drawing again while the page is open; and the steps of a run.
 
-What this says about pieces 1 and 2 was read at main faacf7c31, and about piece 3 at main 118d98d1d, both on December 31, 2026. What it says about piece 4 was read the same day at commit 22fb2a7b5 of its pull request (#6933), approved and not yet landed. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
+What this says about pieces 1 and 2 was read at main faacf7c31, and about piece 3 at main 118d98d1d, both on December 31, 2026. What it says about piece 4 was read the same day at commit 22fb2a7b5 of its pull request (#6933), which landed on main on January 1, 2027. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
 
 ## A short account for the operator
 
