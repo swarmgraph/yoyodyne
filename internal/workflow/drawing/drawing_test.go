@@ -27,6 +27,7 @@ type drawn struct {
 	config    config.Config
 	picture   readmodel.WorkflowPicture
 	text, svg string
+	narrow    string
 }
 
 func draw(t *testing.T, content string) drawn {
@@ -49,12 +50,14 @@ func draw(t *testing.T, content string) drawn {
 	if err != nil {
 		t.Fatalf("load %s\n%v", content, err)
 	}
-	picture := readmodel.ReadWorkflowPicture(resolved.Config, chat.MayGive)
-	return drawn{resolved.Config, picture, drawing.Text(picture), drawing.SVG(picture)}
+	picture := readmodel.ReadWorkflowPicture(resolved.Config, config.Unread{}, chat.MayGive)
+	return drawn{resolved.Config, picture, drawing.Text(picture), drawing.SVG(picture), drawing.NarrowSVG(picture)}
 }
 
 // each is what is drawn, by the name of the surface.
-func (d drawn) each() map[string]string { return map[string]string{"text": d.text, "svg": d.svg} }
+func (d drawn) each() map[string]string {
+	return map[string]string{"text": d.text, "svg": d.svg, "one column": d.narrow}
+}
 
 // handedOver is the boxes an entry goes between, as "from>to".
 func (d drawn) handedOver(entry handoffs.ID) []string {
@@ -643,7 +646,7 @@ func TestTheSameConfigurationGivesTheSameBytes(t *testing.T) {
 	t.Parallel()
 	first := draw(t, crowded())
 	for range 5 {
-		if again := draw(t, crowded()); again.text != first.text || again.svg != first.svg {
+		if again := draw(t, crowded()); again.text != first.text || again.svg != first.svg || again.narrow != first.narrow {
 			t.Fatal("two drawings of one configuration differ")
 		}
 	}
@@ -722,7 +725,7 @@ func TestTheColoursAreTheDashboards(t *testing.T) {
 // reading.
 func TestTheDrawingNamesNoRole(t *testing.T) {
 	t.Parallel()
-	for _, file := range []string{"text.go", "layout.go", "svg.go"} {
+	for _, file := range []string{"text.go", "layout.go", "svg.go", "column.go", "page.go", "../../dashboard/assets/workflow.js", "../../dashboard/assets/workflow.html"} {
 		source, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

@@ -183,6 +183,7 @@ for (const { name, path, api, reading } of [
   // The dashboard's machine is in another zone than the reader, whose zone the
   // time is said in.
   { name: "Delivery", path: "/delivery", api: "delivery", reading: { zone: "America/New_York", days: [], weeks: [], sources: [] } },
+  { name: "Workflow", path: "/workflow", api: "workflow" },
 ]) {
   test(`the ${name} page says when it was read in the reader's zone, named, with no seconds`, async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-28T18:06:00Z"));

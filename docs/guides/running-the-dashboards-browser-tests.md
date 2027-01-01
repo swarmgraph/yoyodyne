@@ -306,6 +306,18 @@ what it found:
     reason, what was written and the focus kept;
   - in the main page's decisions window, an act still being sent on one decision
     leaves another's buttons working, and is still shown on its own.
+- `tests/workflow.spec.js`: the Workflow page, in both windows. Each test starts
+  a sample server of its own with `-workflow` naming a configuration file of its
+  own, changes that file and reads the page again. They hold that:
+  - a merge queue, a program manager, each agent's model and another project's
+    agents are shown as that file has them, and nothing else is;
+  - what cannot be read is said in its own box, with the rest whole;
+  - the page opens on the delivery path with every box, keeps the path chosen
+    over a reload, and offers no path the configuration has nothing on;
+  - Next, Back and Reset follow a path, by mouse or touch and by the keyboard;
+  - Tab reaches every box and arrow in the order it is drawn;
+  - the picture can be read in the light and the dark colours, the chosen arrow is
+    told apart by more than colour, and nothing goes off the side at 390 pixels.
 - `tests/document-page.spec.js`: the page for one document, as [the next
   section](#the-document-pages-tests) says.
 - `tests/document-threads.spec.js`: the conversations beside a document's

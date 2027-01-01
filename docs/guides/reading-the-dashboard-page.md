@@ -139,7 +139,8 @@ been read since the dashboard started, the section says why in their place.
    last reading, with nothing waiting, is out of date. Beside it are
    `Problems: N`, which goes to section 7 and says the same where its count
    could not be read, `Every work item`, which goes to section 3, and the links
-   to the backlog, delivery, and Design Documents pages.
+   to the backlog, delivery, [Workflow](reading-the-workflow-page.md), and Design
+   Documents pages.
 2. **Summary** — the owner summary for today or the last seven days, in the
    read model's words, without its decisions answer, because the first section
    is that answer; `yoyo status` still prints all of its answers.
@@ -685,7 +686,7 @@ plane, and work is still directed from the conversation and the commands above.
   bearer token, on each fetch; the
   server accepts it from that header and from nowhere else. Local storage is
   shared by every tab and window on that origin, so a token entered once is
-  used by a new tab, a new window, and the backlog and delivery pages without
+  used by a new tab, a new window, and the backlog, delivery and Workflow pages without
   asking, while a dashboard on another port asks for its own. A token the
   dashboard refuses is removed from storage and the page asks for it again. A restarted dashboard under the
   `generated` source generates a new token, so a bookmark outlives the token
