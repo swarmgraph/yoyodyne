@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: e9a669b8cc25f18bc43cb009b9d9820d0e5c8c4a
+checked_at: fe42ef98cd48a861886f5cfa85aa9568b229784c
 built: partly built
 parent: checks
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T02:37:52.242154Z
-    reason: 'yoyodyne-hczrn: the section said a release taking its turn among heavy checks was still being built. It landed on December 30, 2026 as 7c5768641 (yoyodyne-y4xba). Read at main e9a669b8c; the section now says it is built and that the design''s sentences waiting on that item hold now. The three rules for a waiting release stay under Not built: nothing in internal/releasecut reads the hold for low disk space or limits the wait in line. No rule changes. No test was run.'
+    at: 2027-01-01T20:37:16.365385Z
+    reason: Sent again after the reviewer refused document-549.1. It records the decision of January 1, 2027 that checks on CI are refused when the configuration is read where approvals.publishing is human. The lists of what is built, not built and still owed now carry that decision, with its build piece. The text says that the change drawing the steps of a run (yoyodyne-ifd.436.30) waits in the merge queue instead of describing it as landed, and names the one guide that describes the pair. Sentences that waited on the release step taking its turn among heavy checks (yoyodyne-y4xba), which landed on December 30, 2026, now say it is built. Read at main fe42ef98c and at that change's commit 284aab846. No test was run.
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-31T02:37:52.242154Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 307, for document-307.1 under the automatic approval policy
+    at: 2027-01-01T20:37:16.365385Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 554, for document-554.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -92,6 +92,21 @@ The configuration is refused when it is read if `enabled` is true and the projec
 6. **After approval.** The pull request is marked ready, and integration goes on as configured.
 
 This repository's `local` list holds formatting, vet, a build, and the tests only macOS exercises (the keychain, launchd, file system and process handling). CI runs on Ubuntu and cannot stand in for those tests, so they stay local unless the CI workflow gains a macOS job.
+
+### The switch needs a project that publishes
+
+Decided on January 1, 2027, and not built (piece 11 under "Build pieces still owed"). The configuration is to be refused when it is read if `enabled` is true while `approvals.publishing` is `human`. The refusal names both settings and the two ways out: set `approvals.publishing` to `automatic`, or turn the switch off and run the full checks on this machine.
+
+At main fe42ef98c nothing refuses that pair. A run then pushes its branch and opens a draft pull request before review, although the project chose not to publish. Publishing is a choice of its own because it puts work where other people see it, as [the harness design](v1-harness-design.md) says, and this switch chooses where checks run and grants nothing. So the switch may not publish on its own.
+
+The refusal belongs beside the others for this setting, in `ciCheckProblems` in `internal/config/cichecks.go`. A project that holds the pair today is refused the next time its configuration is read, and the message tells it what to change.
+
+One other change describes the pair as it works until then. The steps of a run, drawn on the Workflow page (yoyodyne-ifd.436.30), had passed review and was in the merge queue on January 1, 2027. With it, the step that runs the checks says that a draft pull request is opened only for these checks, and the guide to the Workflow page says the same. Once the refusal is built, no configuration that loads can reach those words, so the change that builds it takes them out of both.
+
+Two other answers were rejected:
+
+- **Running the full checks here and ignoring the switch.** The project asked for checks on CI and would never learn that it was not getting them.
+- **Keeping the draft pull request and only describing it.** A person who left publishing off would still find unreviewed work on the forge.
 
 ### The wait is written down
 
@@ -191,7 +206,7 @@ Places are granted to landing and promotion checks first (including the merge qu
 
 ### A release the harness cuts takes its turn too
 
-The release step of the maintenance pass runs some of a release's checks on this machine: the ones GitHub gave no result for, and the ones that always run here. The item that puts them in this line is the release step taking GitHub's passing results for the exact commit (yoyodyne-y4xba), and until it lands they take no place.
+The release step of the maintenance pass runs some of a release's checks on this machine: the ones GitHub gave no result for, and the ones that always run here. They have taken their turn in this line since December 30, 2026 (yoyodyne-y4xba).
 
 The release step asks for each place itself. It is not a run, and its checks are not a change's checks, for the reason given at the start of this design. A command the project names as heavy takes a place under that name. Anything else takes one under the name `release`, which has one place for the whole machine. Both count in the total. A release asks in the last of the three groups, and once it has waited half an hour in line, over all its places, it waits with the landing checks. It is still given only a place that is free.
 
@@ -211,7 +226,7 @@ Order helps only among checks already waiting, so one place is kept free ahead o
 
 At start the harness reads the places before granting anything. A running or exited entry with a process still alive is kept and its run reattached; one with none left is released, and its run recovered as stopped from outside the work, spending no repair attempt; waiting entries keep their place in the order. A restart never resets a count, grants a place twice, or loses a waiting run's place.
 
-The count covers the heavy checks the runner launches and, once the release step's item (yoyodyne-y4xba) lands, what a release the harness cuts runs here, because only those are started by the harness with a place. A full suite a developer runs in its own session is outside it, and so is a release a person cuts by hand. The full suite on CI takes no place; a fallback to local checks takes places like any local check.
+The count covers the heavy checks the runner launches and what a release the harness cuts runs here, because only those are started by the harness with a place. A full suite a developer runs in its own session is outside it, and so is a release a person cuts by hand. The full suite on CI takes no place; a fallback to local checks takes places like any local check.
 
 ## 4. Narrowing a run's checks to what its change touches
 
@@ -290,7 +305,7 @@ Only one pair is a possible duplicate: the required checks on the candidate's pu
 
 Not built. The push run on main is to be left out only when main after the landing is the very commit whose candidate pull request passed every required check, under the same workflow digest on the same runner image. For one week the push run still runs, and the harness records beside it whether it would have been left out and whether the results agreed. Only if every such case agreed is the removal switched on; a setting restores today's behaviour, and any later disagreement switches it off and is reported to the development manager. If the week finds no landing where main is the checked commit, the removal saves nothing and is dropped. It is not widened to comparing the files of two commits without a new decision recorded here first.
 
-Two things now read the push run's results, and the removal has to give each of them the candidate's passing results in its place, or it is not switched on: the reading of main's checks from the forge in section 2, and, once the release step's item (yoyodyne-y4xba) lands, a release, which takes only the results of the push that left main at its commit.
+Two things now read the push run's results, and the removal has to give each of them the candidate's passing results in its place, or it is not switched on: the reading of main's checks from the forge in section 2, and a release, which takes only the results of the push that left main at its commit.
 
 The two rules of this kind that are built run a check again rather than leave one out, so they add evidence: a failure confined to tests the change does not touch runs once more on the same commit before any repair attempt is spent (`internal/checks/untouchedrerun.go`, described in [the runs configuration guide](../guides/configuration/runs.md#naming-a-failed-checks-failing-tests)), and the checks on main that run here run their failing tests once more. Neither is counted as leaving a run out.
 
@@ -298,21 +313,21 @@ Every decision to leave a run out falls back to running the check when anything 
 
 ## What is built and what is not
 
-The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. This repository's configuration was read at main d08a969a6. How a release takes its turn was read again at main e9a669b8c on December 30, 2026, after it landed, in `internal/releasecut/github.go`, `internal/releasecut/releasecut.go` and `internal/orchestrator/heavychecks.go`. The rest was checked at main fdb7c07c by reading the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
+The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. This repository's configuration was read at main d08a969a6. How a release takes its turn was read at main e9a669b8c on December 30, 2026, after it landed, in `internal/releasecut/github.go`, `internal/releasecut/releasecut.go` and `internal/orchestrator/heavychecks.go`. What is refused when the switch for checks on CI is read, and that its push does not look at `approvals.publishing`, was read at main fe42ef98c on January 1, 2027, in `internal/config/cichecks.go` and `internal/orchestrator/cichecks.go`. The rest was checked at main fdb7c07c by reading the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
 
-Built: the switch for checks on CI with its refusals, the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines, and this repository's settings for it; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; `execution.heavy_checks_total`, which is the sum of the counts when unset, is refused below one, above that sum, or when no heavy check is named, gives a place only while fewer than the total hold one, and keeps a place in the total free for a landing check while an entry in the merge queue still has a heavy check to pass; this repository's counts and its total of three; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
+Built: the switch for checks on CI with its refusals, except the one for a project with publishing off; the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines, and this repository's settings for it; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; `execution.heavy_checks_total`, which is the sum of the counts when unset, is refused below one, above that sum, or when no heavy check is named, gives a place only while fewer than the total hold one, and keeps a place in the total free for a landing check while an entry in the merge queue still has a heavy check to pass; this repository's counts and its total of three; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
 
-Also built, and on main since December 30, 2026: a release taking its turn among heavy checks (yoyodyne-y4xba). Everything a release runs here waits for a place, under the project's own name for a heavy check or under `release`, and waits with the landing checks after half an hour in line. A project that names no heavy check has no line, so its release waits for nothing. Where this design says that something holds once that item lands, it holds now.
+Also built, and on main since December 30, 2026: a release taking its turn among heavy checks (yoyodyne-y4xba). Everything a release runs here waits for a place, under the project's own name for a heavy check or under `release`, and waits with the landing checks after half an hour in line. A project that names no heavy check has no line, so its release waits for nothing.
 
-Not built: the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; the three rules that stop a waiting release holding back a new build, which are no start while the disk is low, leaving the line when the hold is placed, and at most two hours in line; places held in the shared reservation store; listing a long wait for a place as a problem; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal.
+Not built: refusing the switch for checks on CI where `approvals.publishing` is `human`, decided on January 1, 2027; the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; the three rules that stop a waiting release holding back a new build, which are no start while the disk is low, leaving the line when the hold is placed, and at most two hours in line; places held in the shared reservation store; listing a long wait for a place as a problem; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal.
 
 ## Build pieces still owed
 
-Each is sized to the operating rule on work item size, and the development manager decomposes them.
+Each is sized to the operating rule on work item size, and the development manager decomposes them. The numbers are names and not an order.
 
 1. The warning for a required check never started on three runs in a row, filed once for each check until it starts again. Expected under the range, so it goes with piece 2.
 2. The replay stage with the queue off: the short local check, the push and the wait before review, with nothing run again where the replayed commit is the one already reviewed on an unchanged base.
-3. **A release leaves the line for heavy checks instead of holding back a new build.** The three rules in section 3, in `internal/releasecut` and `internal/runstate/heavycheck.go`, built after the release step's item (yoyodyne-y4xba) lands. About 250 to 350 changed lines with its tests, which show that a release does not start while the hold for low disk space stands; that one waiting in line leaves it when the hold is placed, with no waiting entry and no checkout left; that one stops waiting after two hours; that a run's check waiting beside it keeps waiting as today; that nothing is written on the release's work item in any of these; and that a waiting build is taken up before the release starts again.
+3. **A release leaves the line for heavy checks instead of holding back a new build.** The three rules in section 3, in `internal/releasecut` and `internal/runstate/heavycheck.go`. About 250 to 350 changed lines with its tests, which show that a release does not start while the hold for low disk space stands; that one waiting in line leaves it when the hold is placed, with no waiting entry and no checkout left; that one stops waiting after two hours; that a run's check waiting beside it keeps waiting as today; that nothing is written on the release's work item in any of these; and that a waiting build is taken up before the release starts again.
 4. Places taken through the shared reservation (the guarantees design's migration item 6), removing their own record and lock.
 5. Listing a wait for a place longer than the greater of one hour and the check's limit as a problem, with the runs holding the places.
 6. The narrowing policy and its records, taking in the path checks and the race skip script without changing what they select, with the `internal/runstate` path rule.
@@ -320,6 +335,7 @@ Each is sized to the operating rule on work item size, and the development manag
 8. The rollout with miss recording, and the switch and the miss report, together.
 9. Case 3's two declarations, which have no work item yet.
 10. The first removal, with its week of recording.
+11. **The switch for checks on CI is refused where the project does not publish.** The refusal in section 1, in `ciCheckProblems` in `internal/config/cichecks.go`. It follows the steps of a run on the Workflow page (yoyodyne-ifd.436.30), because it takes that change's words about a draft pull request out of the step that runs the checks and out of the guide to the Workflow page. It also adds the refusal to the list of refusals in the guide to where checks run. About 150 to 250 changed lines with its tests, and it waits for none of the other pieces here. The tests load four configurations, the switch on and off, each with publishing `human` and `automatic`. They show that only the switch on with publishing `human` is refused, and that the message names both settings and both ways out. It had no work item when this was written, and the Lead Product Manager has been asked for one.
 
 The measurement build for heavy checks (yoyodyne-ifd.429.48) proposes counts from measured waits, run times, load and outcomes; the development manager applies them.
 
@@ -343,6 +359,7 @@ The measurement build for heavy checks (yoyodyne-ifd.429.48) proposes counts fro
 
 - With the switch for checks on CI off, a run's checks run in full here before review, with no push and no wait.
 - With it on, the review before integration never starts before every required check passed on the candidate commit; a result for any other commit gives no credit; each passing result is recorded with its commit and workflow digest.
+- Once piece 11 is built, a configuration with the switch on and `approvals.publishing` set to `human` is refused when it is read, naming both settings.
 - A failure on CI reaches the developer with the failing checks, failing tests and at most the last 200 lines and 16 KiB of each check's output, scrubbed, and spends one repair round.
 - CI not finishing, cancelled, skipped, never started or unreadable falls back to the full checks here before review, spending no repair round; at the queue stage the check is first asked to run once more.
 - A conflict found during the wait ends it before any check result, and spends neither a repair round nor a review round.
