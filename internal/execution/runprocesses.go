@@ -36,6 +36,11 @@ import (
 // it on to everything the process starts.
 const RunIdentityVariable = "YOYODYNE_RUN_ID"
 
+// RunRecordVariable names the run's record file to the harness's check before a
+// developer's shell command, and is set for that check alone. It is a variable
+// and not a flag so that a build from before it ignores it.
+const RunRecordVariable = "YOYODYNE_RUN_RECORD"
+
 // WithRunIdentity returns environment marked as started for runID. A nil
 // environment is this process's own; a mark already there is replaced, because
 // a harness launched by a harness inherits the outer run's mark and the process

@@ -352,7 +352,7 @@ func (b Backend) checkLaunchSettingsOnce(ctx context.Context, directory string) 
 // widen nothing, and it exists, which a sandbox may require of a grant. A folder
 // inside it stands in for the services folder.
 func checkedDeveloperSettings(directory string) (string, error) {
-	return withSandboxFolders(developerSettings, []string{directory, directory}, filepath.Join(directory, execution.ServicesDirectoryName), withNotesGuard)
+	return withSandboxFolders(developerSettings, []string{directory, directory}, filepath.Join(directory, execution.ServicesDirectoryName), withNotesGuard(""))
 }
 
 // settingsCheckArgs is the developer's launch with its questions in place of a
@@ -543,7 +543,7 @@ func describeSetting(key string) string {
 // judgeGuard looks for the notes guard among the hooks the CLI will run.
 func judgeGuard(given answer) []string {
 	what := fmt.Sprintf("the notes guard (`yoyo goals guard` before every %s command)", guardMatcher)
-	guardCommand, err := notesGuardCommand()
+	guardCommand, err := notesGuardCommand("")
 	if err != nil {
 		return []string{fmt.Sprintf("%s could not be established: %v", what, err)}
 	}

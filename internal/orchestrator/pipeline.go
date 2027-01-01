@@ -6224,6 +6224,17 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 	// The sub-agent setting is settled on the record before the first launch,
 	// in the same save, so every later invocation reads it back (subagents.go).
 	a.settleSubagents()
+	// A stop the developer was not told of opens the prompt and is marked told in
+	// the same save. Where the attempt then failed with nothing from the
+	// developer, the prompt may never have reached them, so the next one says it
+	// again (processlimit.go).
+	prompt, told := a.openWithUntoldStops(prompt)
+	answered := false
+	defer func() {
+		if len(told) > 0 && !answered {
+			a.markStops(told, time.Time{})
+		}
+	}()
 	if err := p.Store.Save(a.state); err != nil {
 		return backend.RunResult{}, fmt.Errorf("save the developer invocation state: %w", err)
 	}
@@ -6302,11 +6313,14 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 		// The developer's own time_limits.provider_call, or the adapters'
 		// four hours. The adapter's limit on a session that says nothing for
 		// five minutes applies whatever this is.
-		Timeout:           p.developer().TimeLimits.ProviderCallLimit(),
-		Subagents:         subagents,
-		LastSequence:      a.state.LastSequence,
-		RedactValues:      p.RedactValues,
-		EventSink:         a.sink,
+		Timeout:      p.developer().TimeLimits.ProviderCallLimit(),
+		Subagents:    subagents,
+		LastSequence: a.state.LastSequence,
+		RedactValues: p.RedactValues,
+		EventSink: func(event execution.Event) error {
+			answered = answered || event.Type == execution.EventAgentMessage || event.Type == execution.EventCommandStarted
+			return a.sink(event)
+		},
 		AfterReplyWaiting: a.recordAfterReplyWaiting,
 		Watch:             a.watchProcesses(),
 		AccountAlias:      account.Alias,
@@ -6325,6 +6339,7 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 	// attempt whose session exited with its reply carries none, and clears the
 	// previous attempt's rather than leaving it to be read as this one's.
 	a.state.AfterReply = result.Process.AfterReply
+	answered = answered || err == nil && !result.IsError
 	a.noteSubagentLimit(result)
 	if (err != nil || result.IsError) && strings.TrimSpace(result.SessionID) == "" && strings.TrimSpace(launchedWith) != "" {
 		a.state.ProviderModel = launchedWith

@@ -309,6 +309,9 @@ type RunSummary struct {
 	// same phase and different facts, and the difference is what an operator who
 	// signed overrides for the first kind is reading the listing for.
 	ResumingIntegration bool `json:"resuming_integration,omitempty"`
+	// ProcessStop is the last time the harness stopped something of the run for
+	// holding too many processes, in one line (LatestProcessStopSays).
+	ProcessStop string `json:"process_stop,omitempty"`
 	// IntegrationStop is the environment having stopped this run's approved
 	// change short of its promotion, when that is what stopped it. It is on the
 	// summary because it changes what the reason under the run means: the reason
@@ -625,6 +628,7 @@ func (s *Store) summarize(state State) RunSummary {
 		AwaitingMergeQueue:  state.AwaitingMergeQueue(),
 		DocumentItem:        state.DocumentItemSays(),
 		ResumingIntegration: state.ResumingIntegration(),
+		ProcessStop:         state.LatestProcessStopSays(),
 		AccountAlias:        state.AccountAlias,
 		ConfigRevision:      state.ConfigRevision,
 		Build:               state.Build,

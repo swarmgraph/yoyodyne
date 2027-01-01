@@ -107,8 +107,10 @@ time from `bd update --notes=` typed into an agent session
 
 `yoyo goals guard` refuses every recognized `bd update --notes` replacement,
 even one carrying a `Goal served:` line. Notes are append-only: preserve every
-earlier note and add a correction with `--append-notes`. The guard reads only the
-command line and never opens the tracker.
+earlier note and add a correction with `--append-notes`. The guard decides
+this from the command line and never opens the tracker. In a developer run it
+also reads the run's record, and refuses one command, once, to say what the
+harness stopped for holding too many processes.
 The harness adds the guard to every developer run on Claude Code. An
 interactive Claude Code session gets it from a `PreToolUse` hook on `Bash` in
 `.claude/settings.json`:

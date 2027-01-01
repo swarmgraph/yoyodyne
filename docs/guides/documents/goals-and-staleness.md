@@ -138,7 +138,10 @@ recorded loss came from. It refuses every recognized replacement, even one
 carrying a `Goal served:` line. An item's notes are append-only: preserve every
 earlier note and add a correction with `--append-notes`. It decides from the
 command line alone and never reads the item, which is what keeps it from waiting
-on a locked tracker in front of every command an agent runs. The same guard refuses
+on a locked tracker in front of every command an agent runs. The one other thing it
+reads is a developer run's own record, for [a command the harness
+stopped](../checks-and-review-limits.md#how-many-processes-one-run-may-hold) that
+the developer has still to be told of. The same guard refuses
 `bd update <id> --status=...` with no `--append-notes` on the same command: a
 status set with no note saying what moved it is the other silent rewrite, and in
 one day it moved four items backwards — two closed on confirmed merges, two

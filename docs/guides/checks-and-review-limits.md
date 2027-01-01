@@ -542,14 +542,29 @@ What happens to a run over its limit:
 A stop is immediate: the processes are paused, so that none can start another,
 and then killed. A stopped check and an ended developer session both go back to
 the developer as a failing check does, which spends one repair attempt. They are
-told what was stopped and how many processes it held. A developer whose Claude
-Code session goes on sees only that the command was killed. A reviewer's session
+told what was stopped and how many processes it held. A reviewer's session
 that was ended counts as a review that gave no verdict, and is asked for once
 more.
 
+A developer whose Claude Code session goes on sees that the command was killed,
+and is told why at their next shell command. The harness's check before a shell
+command (`yoyo goals guard`) refuses that one command, says what was stopped and
+how many processes it held, and asks for the command to be run again if it is
+still needed. The one after it runs. If the session ends first, the next prompt
+of the run opens with the same words, once, and a restart of the harness in
+between changes neither. If the harness cannot record that the developer was
+told, every later command would be refused too, so it ends the session and hands
+it back as above. A record the check cannot read refuses nothing.
+
+`yoyo status` and the run's card on the dashboard show the latest stop in one
+line: the command, when, how many processes it held, the limit, and whether the
+developer has been told.
+
 Each stop is a line in the run's event log and an entry in `process_stops` on the
 run's record, which keeps the last ten: the command, how many processes it held,
-the limit, how many the user had, and its most common programs. When the user's
+the limit, how many the user had, its most common programs, and, for a
+developer's session, whether they have still to be told (`to_tell`) or when they
+were (`told_at`). When the user's
 processes reach four fifths of the machine's limit while no run is over its own,
 nothing is stopped, and the log of each run that is going says so.
 
