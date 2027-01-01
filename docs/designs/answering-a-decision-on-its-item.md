@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: every-work-item-and-its-state
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T18:00:10.784453Z
-    reason: 'yoyodyne-8a8zs.17: answers the question the piece for steps, epics, budgets and pull requests is held on. Who took an act from the page, and where, is kept in a small file of its own that nothing deciding a start reads, and neither the record of named epics nor the record of a step gains a field, because every build reads both strictly and an older scheduler would refuse the whole record and start nothing. Answers both findings on document-407.1: it now names the passages in the dashboard design, the epic mode design and the design for every work item that still describe the earlier plan, and says this one holds until they are revised; and it says correctly that the test for the record of a step lists packages and not files. The decisions window''s design is on main, so its path becomes a link. Read on main at fac24758a. No test was run.'
+    at: 2027-01-01T05:38:07.656331Z
+    reason: 'Takes out two passages that are no longer true. One said the design for every work item and its state still held the old section on answering a decision. The other warned that the dashboard design, the epic mode design and that design might still describe an earlier plan for recording who took an act. All three were read on main at e56068fce and now say what this design says: the record of named epics and the record of a step gain no field, and who acted is kept in a file beside them. One sentence says so in place of the warning. No rule, build piece or check changes. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-31T18:00:10.784453Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 409, for document-409.1 under the automatic approval policy
+    at: 2027-01-01T05:38:07.656331Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 491, for document-491.1 under the automatic approval policy
 ---
 # Answering a decision on its item
 
@@ -30,7 +30,7 @@ On December 29, 2026 the operator wrote of a work item's card on the dashboard: 
 
 It serves the goal that development runs nearly autonomously, so the operator's attention goes only where it is needed, the goal that the harness's surfaces read clearly, and the milestone measure of useful software for each hour of the owner's attention.
 
-This was a section of [the design for every work item and its state](every-work-item-and-its-state.md). It moved here on December 30, 2026, because that document had reached its size limit. That design still says what the rows, the states and the front page are. Until its next revision it also still holds the old section, which says that none of this is built. Where the two differ, this one is right. Which acts the dashboard may take at all, and the grant each needs, is set by [the dashboard design](dashboard-design.md#acting-from-the-dashboard). Where who took an act is kept is set here, under [What is recorded](#what-is-recorded).
+This was a section of [the design for every work item and its state](every-work-item-and-its-state.md). It moved here on December 30, 2026, because that document had reached its size limit. That design still says what the rows, the states and the front page are, and keeps only a short summary of this one. Which acts the dashboard may take at all, and the grant each needs, is set by [the dashboard design](dashboard-design.md#acting-from-the-dashboard). Where who took an act is kept is set here, under [What is recorded](#what-is-recorded).
 
 How an open decision is laid out, and what is said when it was settled somewhere else, are ruled in [the decisions window](the-decisions-window.md). This design uses what that one rules and does not repeat it.
 
@@ -138,15 +138,7 @@ Each act is carried out by the code the command line runs, and writes the record
 - It is added to and never rewritten, under a lock of its own, by the confined writer that the answers about held documents use. Only the dashboard's own acts write it. It holds one short line for each press, so it needs no clearing out.
 - It holds nothing back and says nothing is owed, so [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md) does not refuse it.
 
-This is the way the operator's answers about documents held by epic mode are already kept, in a file beside the record of named epics, and for the same reason.
-
-**Other designs described an earlier plan, and this one holds over them.** Until each has its next revision:
-
-- [the dashboard design](dashboard-design.md#what-an-act-records) may still say, under What an act records, that piece 8 adds one optional field to each of the two records, and, under the operator's decisions on a work item, that these acts wait for a rule of epic mode to change;
-- section 1 of [the epic mode design](epic-mode-design.md#1-the-record-of-named-epics-pieces-1-and-8) may still say that the record of named epics itself says who took the act and where;
-- [the design for every work item and its state](every-work-item-and-its-state.md) may still name the same field, in its old section and in its list of build pieces.
-
-Neither record gains a field, whatever those passages say.
+This is the way the operator's answers about documents held by epic mode are already kept, in a file beside the record of named epics, and for the same reason. [The dashboard design](dashboard-design.md#what-an-act-records), [the epic mode design](epic-mode-design.md#1-the-record-of-named-epics-pieces-1-and-8) and [the design for every work item and its state](every-work-item-and-its-state.md) agree with this section and point to it.
 
 **What the commands refuse today, and on the page.** The two kinds of command in piece 8 do not refuse the same things:
 
