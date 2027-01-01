@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: fe42ef98cd48a861886f5cfa85aa9568b229784c
+checked_at: b2e56ba1735a931cce28ccaa1881262d4de665b9
 built: partly built
 parent: configuration
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T20:17:38.453488Z
-    reason: Corrects the last paragraph of the opening, which said the Workflow page was approved and had not landed. It landed on main on January 1, 2027, as commit a0a936a95, merged by 79cb3a5d3. Nothing else in the section changes. Read at main 5f056351f. No test was run.
+    at: 2027-01-01T20:57:00.437781Z
+    reason: Carries the change proposed by the developer of the steps of a run (yoyodyne-ifd.436.30). The third fact now says that no pull request is opened for an approved change, and allows for the draft pull request a run opens where checks on CI are on and publishing is off, until that pair of settings is refused as the checks design decides. Nothing else in the section changes. Read at main fe42ef98c and in that change's commit 284aab846. No test was run.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2027-01-01T20:17:38.453488Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 543, for document-543.1 under the automatic approval policy
+    at: 2027-01-01T20:57:00.437781Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 550, for document-550.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -372,7 +372,7 @@ Seven facts about the code have to be shown truthfully:
 
 1. **The definition is followed beside a run and does not drive it** (`internal/orchestrator/declarative.go`). So where `execution.declarative_delivery` is off, or the project's own copy differs from the one the build ships (`DeliveryDefinitionDrift`), the page says so, says that runs follow the built steps, and lists what differs.
 2. **A project where a person merges follows another definition,** `delivery-human-approval`. The page draws the one this project's runs are given.
-3. **Where that project opens no pull requests, its publishing step opens none.** The step is in the definition either way. Where `approvals.publishing` is `human`, the page says beside it: "This project opens no pull requests, so the change stays on its branch."
+3. **Where that project opens no pull request for an approved change, its publishing step opens none.** The step is in the definition either way. Where `approvals.publishing` is `human`, the page says beside it: "This project opens no pull requests, so the change stays on its branch." One pair of settings needs a second sentence for now. Where `execution.ci_checks` is on as well, a run opens a draft pull request before its review, so that GitHub can check the change, and the step that runs the checks says that the draft is opened only for that. [The checks design](checks-design.md#what-runs-where-with-the-switch-on) decides that this pair is to be refused when the configuration is read. The change that builds the refusal takes the second sentence out.
 4. **Where the merge queue lands changes, a run ends when its change joins the queue** (`internal/orchestrator/mergequeueadmission.go`). The page says so at that step, and points to the box for how a change lands. It does not show the outcomes of the run's landing step as though the run met them.
 5. **Who hears of a stopped run is decided by one function, not by which end it reached.** The next section says what the picture shows for it.
 6. **A run can end in ways the definition has no outcome for.** In two of them a role hands the item on (`raisesAnEscalation` in `internal/orchestrator/declarative.go`): a developer or a reviewer says that the item cannot be met, or a developer says that the design has to answer something first. The others are failures. Under the steps the page gives the two, from the list of handoffs, and then says: "A run can also end because something failed that these steps do not name." It never presents the two as the whole list.
