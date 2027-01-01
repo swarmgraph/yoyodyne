@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -56,9 +57,12 @@ func TestAChangeInTheMergeQueueOrLandedIsPastStopping(t *testing.T) {
 		run  func(*runstate.State)
 		want string
 	}{
-		"working":     {func(run *runstate.State) { run.Status = runstate.StatusRunning }, ""},
-		"merge queue": {func(run *runstate.State) { run.MergeQueue = &runstate.MergeQueueAdmissionRecord{} }, "is in the merge queue"},
-		"landed":      {func(run *runstate.State) { run.Integration = &runstate.Integration{} }, "has landed"},
+		"working":                            {func(run *runstate.State) { run.Status = runstate.StatusRunning }, ""},
+		"merge queue":                        {queued(runstate.StatusSucceeded, "entry"), "is in the merge queue"},
+		"admitted, its run still ending":     {queued(runstate.StatusRunning, "entry"), "is in the merge queue"},
+		"handed back, its run working again": {queued(runstate.StatusRunning, handedBackEntry), ""},
+		"handed back, its run not yet told":  {queued(runstate.StatusSucceeded, handedBackEntry), ""},
+		"landed":                             {func(run *runstate.State) { run.Integration = &runstate.Integration{} }, "has landed"},
 		"landed here, its merge dropped": {func(run *runstate.State) {
 			run.Integration, run.PullRequest, run.MergeDrop = &runstate.Integration{}, &runstate.PullRequest{Number: 7}, &runstate.MergeDrop{}
 		}, "has landed"},
@@ -94,13 +98,43 @@ func TestAFreshRunOfAHandedBackChangeAnswersForIt(t *testing.T) {
 	b := newStateBench(t)
 	b.sources.Remains = targetBranch{}
 	b.run(statePiece, 1, throughPullRequest(runstate.PullRequest{HandedBack: &runstate.PublicationHandBack{At: hours(1)}}))
-	b.run(statePiece, 2, func(run *runstate.State) { run.MergeQueue = &runstate.MergeQueueAdmissionRecord{} })
+	b.run(statePiece, 2, queued(runstate.StatusSucceeded, "entry"))
 	b.standing()
 	sources := b.sources
 	said, err := ItemLandings{Sources: func() Sources { return sources }}.PastStopping(context.Background(), b.items[statePiece])
 	if err != nil || !strings.Contains(said, "is in the merge queue") {
 		t.Errorf("%q, %v", said, err)
 	}
+}
+
+// A merge queue that cannot be read refuses the stopping rather than allowing it.
+func TestAnUnreadableMergeQueueStopsNothing(t *testing.T) {
+	t.Parallel()
+	b := newStateBench(t)
+	b.sources.Remains = targetBranch{}
+	b.run(statePiece, 1, queued(runstate.StatusRunning, unreadEntry))
+	b.standing()
+	sources := b.sources
+	if said, err := (ItemLandings{Sources: func() Sources { return sources }}).PastStopping(context.Background(), b.items[statePiece]); err == nil {
+		t.Errorf("%q, and no error", said)
+	}
+}
+
+const handedBackEntry, unreadEntry = "handed-back", "unread"
+
+// queued is a run that records its admission as the entry named.
+func queued(status runstate.Status, entry string) func(*runstate.State) {
+	return func(run *runstate.State) {
+		run.Status, run.MergeQueue = status, &runstate.MergeQueueAdmissionRecord{EntryID: entry}
+	}
+}
+
+// MergeQueueHolds answers for the entries queued names.
+func (r runsOfItems) MergeQueueHolds(admitted runstate.MergeQueueAdmissionRecord, _ string) (bool, error) {
+	if admitted.EntryID == unreadEntry {
+		return false, errors.New("the queue's record is damaged")
+	}
+	return admitted.EntryID != handedBackEntry, nil
 }
 
 // throughPullRequest is a run whose change lands only by GitHub merging its pull

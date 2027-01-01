@@ -1378,6 +1378,19 @@ func (s *Store) MergeQueueLanding(admitted MergeQueueAdmissionRecord) (MergeQueu
 	return queues.Landing(admitted.Key(), admitted.EntryID)
 }
 
+// MergeQueueHolds reports whether the queue a run was admitted to still holds an
+// entry of that run. The run keeps its admission after the queue hands the
+// change back, and while it repairs the change, so only the queue can say. An
+// entry admitted again and not yet on the run's record counts.
+func (s *Store) MergeQueueHolds(admitted MergeQueueAdmissionRecord, runID string) (bool, error) {
+	queues, err := NewMergeQueueStore(s.stateRoot, s.productID)
+	if err != nil {
+		return false, err
+	}
+	_, standing, err := queues.Standing(admitted.Key(), runID)
+	return standing, err
+}
+
 // RecordLanding writes an entry's landing record whole. A write may add an
 // attempt once every earlier one is set aside, add a mutation, settle one,
 // record a landing, a setting aside, a recovery, or a part of the completion;

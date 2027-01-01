@@ -435,8 +435,9 @@ Deciding out a piece that had joined stops it. It starts no further session, a r
 way waits before its next one with its work kept, and the epic can be delivered without
 it. It still counts toward the most that may join. Stopping is refused once the piece's
 change has landed, is being landed, is in the merge queue, or is on a pull request GitHub
-still has to merge. A pull request handed back for a fresh run, or one whose merge GitHub
-dropped, landed nothing and refuses nothing. The Lead Product Manager may let it back in
+still has to merge. A change the merge queue handed back, a pull request handed back for a
+fresh run, and one whose merge GitHub dropped have landed nothing, so a piece can be
+stopped while its change is worked on again. The Lead Product Manager may let it back in
 later, and its run then goes on; the check of the whole epic is owed again. A piece is let in only
 while its epic is open, what it was made from is still in the epic, no open work outside
 the epic could block it, and there is room. A refusal says which of these stopped it, and
