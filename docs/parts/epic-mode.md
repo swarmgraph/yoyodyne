@@ -12,13 +12,13 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 943128e4fbea3565b21e3edfe95fde5d3f9ce11f
+checked_at: 55e3fc31239dee6dfd5038b0f30422e7e7e3926d
 parent: overview
 passages:
     - id: p9.1
       at: rules-that-must-hold/1
       words: Membership is the recorded list of members and
-      changed: 9
+      changed: 12
     - id: p9.2
       at: rules-that-must-hold/2
       words: The record of named epics is written only
@@ -62,7 +62,7 @@ passages:
     - id: p9.12
       at: rules-that-must-hold/12
       words: At most twelve pieces may join one naming,
-      changed: 10
+      changed: 12
     - id: p9.13
       at: rules-that-must-hold/13
       words: Every paid call is reserved in the epic's
@@ -76,49 +76,55 @@ passages:
       words: A report the harness files for a question
       changed: 9
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T05:17:06.645744Z
-    reason: 'yoyodyne-8a8zs.17: on December 29, 2026 the operator asked to answer their own decisions where they meet them. Section 1 of the epic mode design already allows three acts from the dashboard under limits; rule 2 of this part still allowed only a command. Rule 2 now says the same as the design, marked as decided and not built. No other rule changes.'
+    at: 2027-01-01T06:23:57.665578Z
+    reason: The first build piece of the decision on who decides what joins an epic lets a role stop a piece that joined. Rule 1 now says such a piece is no item of the epic while that decision stands, and rule 12 says it still counts toward the number that may join. Both are point 5 of that decision. No other rule changes.
     outcomes:
-        - passage: p9.2
+        - passage: p9.1
           outcome: existing-work
-          names: yoyodyne-8a8zs.17
+          names: yoyodyne-ifd.428.250
+        - passage: p9.12
+          outcome: existing-work
+          names: yoyodyne-ifd.428.250
     impact:
         passages:
-            - passage: p9.2
+            - passage: p9.1
               answers:
+                - item: yoyodyne-ifd.428.250
+                  why: 'It builds exactly this: a stopped piece starts nothing and the epic can be delivered without it.'
                 - item: yoyodyne-8a8zs.17
-                  why: 'It gains what it waits for: this item builds the acts the rule now allows, and its text asks for nothing the rule still refuses.'
+                  why: It builds the operator's own acts of adding an item and keeping one out. Those write the operator's record, which this change leaves alone.
                 - item: yoyodyne-l9py6
-                  why: It builds answers to document approvals, proposed changes and a role's question. None of those writes the record of named epics.
+                  why: It builds answers to approvals, proposed changes and a role's question. None of those decides what is in an epic.
                 - item: yoyodyne-56z8w
-                  why: Its ruling moves the choice of what joins an epic from a reviewer to the role that makes the piece, which is kept in the epic's progress. It keeps adding members as the operator's act alone, and this change does too.
+                  why: It asked for the decision this rule now follows, so the two agree.
                 - item: yoyodyne-k6p43
-                  why: This epic's members and criteria are unchanged. The operator still decides what is added to it, kept out of it or spent on it, and only gains a second place to do so.
+                  why: Its members are the operator's and do not change. A piece leaves only if a role decides so.
                 - item: yoyodyne-ifd.435.57
-                  why: The trial reads one configured query and records how each message ended. An item a message admits still starts nothing until the operator adds it to an open epic.
+                  why: What a message admits still starts nothing until the operator adds it to an open epic.
                 - item: yoyodyne-ifd.433.44.1
-                  why: It adds a list of labels to the configuration and neither reads nor writes the record of named epics.
+                  why: It adds a list of labels to the configuration and does not read what is in an epic.
+                - item: yoyodyne-3wiii
+                  why: It brings documents on landing, ordering and releases up to date, and none of them rests on this rule.
+                - item: yoyodyne-l6y23
+                  why: It brings the documents about documents up to date, and what is in an epic is not among what they state.
+                - item: yoyodyne-wk3ma.3
+                  why: It revises documents listed as contradicting another. This keeps the rule in step with the decision and adds no contradiction.
                 - item: yoyodyne-ue11m
                   why: It rewords one warning about the size of the shipped documentation and does not touch epics.
-                - item: yoyodyne-3wiii
-                  why: It brings the documents on landing, ordering and releases up to date. None of them loses anything it relies on by this rule, which only adds a way in for the operator.
-                - item: yoyodyne-l6y23
-                  why: It brings the documents about documents and their upkeep up to date, and who may write the record of named epics is not among what they state.
-                - item: yoyodyne-wk3ma.3
-                  why: It revises documents listed as contradicting another. This change removes one such difference, between this rule and section 1 of the epic mode design.
+            - passage: p9.12
         follows:
-            - When the acts are built, the test that holds the record to its list of writers gains the one file that carries them, and this rule stops calling them not built.
-            - Roles, the scheduler and the shared dashboard token still have no way to write the record. Naming an epic, ending one and turning epic mode on or off stay at the command line.
+            - Once the first build piece lands, the epic mode design's sections 1 and 5 need the same exception. The architect revises them as the build pieces of that decision land.
+            - The number of pieces that may join an epic does not change, and a stopped piece frees no room.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-30T05:17:06.645744Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 7, for document-7.1 under the automatic approval policy
+    at: 2027-01-01T06:23:57.665578Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 469, for document-469.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -140,7 +146,7 @@ Two more folders, `internal/epicwake` (what starts a role's pass while epic mode
 
 ## Rules that must hold
 
-1. Membership is the recorded list of members and the pieces recorded as joined, and nothing else. It is never worked out from the tracker, so an item moved or added under an epic in the tracker changes nothing, and the epic is never one of its own members.
+1. Membership is the recorded list of members and the pieces recorded as joined, and nothing else, except that a joined piece is no item of the epic while a role's latest decision is that it is out ([who decides what joins](../decisions/roles-decide-what-joins-an-epic.md), point 5). It is never worked out from the tracker, so an item moved or added under an epic in the tracker changes nothing, and the epic is never one of its own members.
 2. The record of named epics is written only through the operator's acts, which only a command the operator runs may open. A test holds the folder to the list of files that do, and no role and no scheduler is on it. One other way in is decided and not built: the operator's own act on the dashboard, which may add an item to an open epic, keep one out, or set an epic's budget, and nothing else. It is taken only for a request carrying a person's own dashboard token, where that person holds the grant to own intent, and it goes through the same functions as the commands. Its limits are in section 1 of [the design](../designs/epic-mode-design.md).
 3. No file means epic mode is off. A file that is there and cannot be read whole is an error, never read as no file, and nothing starts on it. Reads are strict: an unknown field, anything after the record, a schema other than 1, or a record for another product is refused.
 4. The decision on whether something may start is the only code that answers that question. It is asked beside the hold on new work, the hold for design and every other check, and a yes from it lifts none of them. Only may starts anything; could not tell is not a yes.
@@ -151,7 +157,7 @@ Two more folders, `internal/epicwake` (what starts a role's pass while epic mode
 9. What a budget refuses is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 2.
 10. How cost that cannot be priced is shown and shared is stated in [the part below this one](epic-mode-pacing-and-cost.md), rule 3.
 11. A member's text is copied when the operator puts it in, and a piece split from it is judged against that copy, so a later edit of the member cannot widen what its pieces may ask. A piece's text, for judging, is its title, description and acceptance criteria only. A piece that joined and was edited since starts no developer until its new text is judged.
-12. At most twelve pieces may join one naming, or twice the members the operator has in it now, whichever is larger. Only his own acts change that number: a piece that joined is not a member, and no setting raises it. A piece the operator took out still counts; an item he added does not. Where the number falls below what has joined, those pieces stay. The decision is [how many pieces may join an epic](../decisions/how-many-pieces-may-join-an-epic.md).
+12. At most twelve pieces may join one naming, or twice the members the operator has in it now, whichever is larger. Only his own acts change that number: a piece that joined is not a member, and no setting raises it. A piece the operator took out still counts, and so does one a role's decision stopped after it joined; an item he added does not. Where the number falls below what has joined, those pieces stay. The decision is [how many pieces may join an epic](../decisions/how-many-pieces-may-join-an-epic.md).
 13. Every paid call is reserved in the epic's progress before it is made, and its identifier is written down before the call. A reservation with no answer kept is looked up before anything is sent again, so a restart never pays twice for one judgment. A result nobody can know is kept as unknown and shown in status.
 14. The answer to a check of the whole epic is kept only from a session that did none of the epic's work; [checking a whole epic](checking-a-whole-epic.md) states this rule whole.
 15. A report the harness files for a question about scope has its identifier written into the piece first, so a stop between the two writes files the same report once at the next round, never a second.
