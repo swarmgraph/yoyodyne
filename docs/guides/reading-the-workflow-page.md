@@ -32,7 +32,7 @@ approved:
 
 Part of: overview > dashboard
 
-This guide is for anyone who wants to see which roles a project has, what model each runs on, and where work goes from each. It also covers the steps one run goes through, with who does each. It covers the dashboard's Workflow page and the command `yoyo workflow draw`, which draw the same pictures. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md).
+This guide is for anyone who wants to see which roles a project has, which models each runs on and when, what each may do, and where work goes from each. It also covers the steps one run goes through, with who does each. It covers the dashboard's Workflow page and the command `yoyo workflow draw`, which draw the same pictures. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md).
 
 ## Where the picture comes from
 
@@ -45,10 +45,31 @@ The page reads the file when you open it or reload it. It does not redraw while 
 ## What is drawn
 
 - **A box for the operator**, who is you.
-- **A box for each configured agent**, with its name, its model and the provider that serves it. A program manager's box also says its lane and when it is set to run. A box that says "and others, not shown yet" is an agent with another model set for some of its work, and `yoyo config show --effective` lists them.
+- **A box for each configured agent**, with its name and every model it may run on, as [below](#the-models-in-a-box). A program manager's box also says its lane and when it is set to run, and an agent that a recurring task wakes says which task and how often.
 - **A box for how a change lands**, always there. It mentions a merge queue only where the configuration lands changes through one.
 - **A box for the reader of outside messages**, only where the configuration has a query for them.
 - **An arrow** from whoever hands work over to whoever takes it, with words for what is handed over. Several handoffs between the same two boxes share one arrow. Its label may give the first ones and a count, and the outline gives them all.
+
+### The models in a box
+
+Each line gives a model, the provider that serves it, and the work it is used for. An agent with one model has one line, "for all its work". Where a setting gives it another for some of its work, that model has a line of its own, and the first line says "for all work not named below".
+
+| The line says it is used | It is set by |
+| --- | --- |
+| when its own model has no capacity | `agents.<name>.failover`, where that is on. A developer's is used in conversations only, because its runs fall back only in a slot with a pair of models. A reviewer's is not used when a run reviews a change no developer made, such as a document: that review waits for its model |
+| on its own passes | `agents.<name>.triggers.model`, for a program manager |
+| on the recurring task *name* | `recurring_tasks.<name>.model` |
+| in developer slot 2, and when the slot's first model has no capacity | `routing` of that entry of `execution.developer_slots` |
+| on work labeled *label* | `execution.developer_models` |
+| on the first attempt of every second run that may start on a cheaper model, and on the other such runs | `execution.developer_cheaper_first` |
+| on a first attempt at a small conflict | `execution.conflict_resolution_model` |
+| in the smaller sessions it hands coding to | `subagents` of the agent or of a slot, where on. A provider that does not offer such sessions, such as Codex, has no line, because it serves its runs without them |
+| on reviews of documents | `execution.reviewer_models.documents`. Where the reviewer has a fallback and changes land through the merge queue, the line says "before they join the merge queue", because the queue's own review is then made on the reviewer's model or its fallback |
+| on a second review, which decides nothing | `execution.reviewer_models.compare_documents`, and `shadow_merge_queue` where changes land through the queue. A reviewer whose fallback is on another provider may have two lines for the queue, because the second review is made on the provider of the one that counts |
+
+A setting that is off, or that nothing would follow, has no line. A setting that names a kind of model, such as `cheaper`, is shown as the model that kind means for that provider. A line that leaves some developer slots out says which, because a slot with its own pair of models uses that pair whatever the work is.
+
+The lines say what is set. They do not say what a run that has started uses, or that a trial of a cheaper model was stopped by a defect; the run's own record does.
 
 ## The page
 
@@ -80,19 +101,34 @@ Where a path still has too many arrows, **Arrows to and from** beside it has a c
 
 The path and the checked roles are chosen apart: changing one keeps the other, and the browser remembers both. If a role you checked is no longer in the configuration, the page says so and unchecks it.
 
+### Opening a box
+
+Press a box, or reach it with Tab and press Enter, to open what it says. The panel stands beside the picture, or under the box in the one column. It has:
+
+- what the role is responsible for
+- how it is set up, such as when it runs and who may ask it a question
+- every model it uses, and when
+- what it may do, one plain sentence for each permission it holds. A permission this project gives nothing to reach, such as asking research sources where none are set, is left out. So is one the harness refuses this agent: only the program manager for the `factory-flow` lane may read runs
+- everything it hands on and takes, on every path, whichever path is drawn and whichever roles are checked
+- the settings all of that came from, by their keys
+
+A part with nothing to say is left out. The boxes that are not agents, such as your own, have no permissions.
+
+Choosing another box replaces what is open. Escape, **Close**, or choosing the same box again closes the panel and returns you to the box. Nothing in the panel changes anything.
+
 ### Following a path one arrow at a time
 
 Press an arrow or its words in the picture, or the same arrow in the list under it. The bar above the picture says in words who hands what to whom. The chosen arrow has a thicker line, and its words are boxed and underlined.
 
 - **Next** goes on from the box the arrow reached. Where several arrows leave that box, the bar lists them and you choose one. With nothing chosen, Next starts at the first box that hands anything on.
 - **Back** goes back one arrow.
-- **Reset** clears the choice, and so does Escape.
+- **Reset** clears the choice, and so does Escape where no box is open.
 
 The bar says when an arrow comes back to a box you have already been to, and when no further arrow on this path leaves a box. Choosing an arrow that does not leave the box you reached starts again from that arrow. Choosing another path clears the arrow.
 
 While roles are checked, Next offers only arrows that are drawn, and the bar says how many others leave the box and are left out. If you change which roles are checked and the chosen arrow is no longer drawn, following ends and the bar says so. Back goes no further than the last arrow that is no longer drawn. Reset leaves the roles checked.
 
-By keyboard, Tab goes through each box and then the arrows that leave it, and Enter or Space chooses an arrow.
+By keyboard, Tab goes through each box and then the arrows that leave it, and Enter or Space opens a box or chooses an arrow.
 
 ### Everything in words
 
@@ -102,7 +138,7 @@ Under the list is the whole outline, every box and every arrow whichever path is
 
 Below the roles, under a heading you can link to as `/workflow#steps`, the page draws the steps one run goes through, the ways it can end, and where each outcome of a step leads. `yoyo workflow draw run` prints the same in words.
 
-Each step says what it does and who does it: the harness, or the agent this project configures for it, with its model. A step that no configured agent can do says so. The step that runs the checks gives the names of the checks on GitHub that a run waits for, where `execution.ci_checks` is on. A run waits for them even where the project opens no pull request for an approved change, and the step then says that a draft pull request is opened only for these checks. The checks in `checks` have no names apart from their commands, so they are counted, and no command is shown. The step that lands or publishes a change says how a change lands in the words of the box above.
+Each step says what it does and who does it: the harness, or the agent this project configures for it, with the models it may run on and when. A step that no configured agent can do says so. The step that runs the checks gives the names of the checks on GitHub that a run waits for, where `execution.ci_checks` is on. A run waits for them even where the project opens no pull request for an approved change, and the step then says that a draft pull request is opened only for these checks. The checks in `checks` have no names apart from their commands, so they are counted, and no command is shown. The step that lands or publishes a change says how a change lands in the words of the box above.
 
 - **Runs follow the steps built into `yoyo`**, and the harness compares each run with the steps drawn. Where the project keeps its own copy under `.yoyodyne/workflows/`, the copy is drawn, and each difference from the built steps is listed. Where `execution.declarative_delivery` is off, no run is compared, and the page says so.
 - **The steps drawn are the ones this project's runs are given.** Where a person merges, they end with a change ready for that person. Where the project opens no pull requests, the publishing step says that the change stays on its branch.

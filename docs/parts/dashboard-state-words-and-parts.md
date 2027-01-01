@@ -109,7 +109,8 @@ The edge takes the colour of the card's first state word, and is neutral on a ca
 | Detail behind a line: run numbers, stop causes | `detail-toggle`, `detail-lines` |
 | Window over the page; Escape, Close or a click outside shuts it | `popup`, `popup-card`, `popup-head`, `grouping-items` |
 | Picture of the states and their moves, in a window over the page. No present part holds a picture. It keeps its own size and its box scrolls sideways, and the lists under it say the same in words. The picture is `states.svg`, with the light and dark colours of the page | `states-picture`; `states-dialog`, `states-words` |
-| Picture of who hands work to whom, whose arrows are pressed; a checked box has a tick. Nothing is pressed in the pictures of a run's steps and of the states, which is a file | `workflow-picture`, `workflow-still` |
+| Picture of who hands work to whom, whose boxes and arrows are pressed; a checked box has a tick. Nothing is pressed in the pictures of a run's steps and of the states, which is a file | `workflow-picture`, `workflow-still` |
+| What a box of that picture says when it is opened, beside the picture or under the box; a window over the page would cover it | `workflow-panel`, `workflow-beside` |
 | Bar that stays at the top while a path is followed, with the arrow chosen in words. Its buttons are off where there is nowhere to go. No other part stays in sight | `workflow-follow`, `workflow-steps`, `workflow-choices` |
 | Arrows as buttons under each box's name, and the outline in plain lines; a folding list hides rows | `workflow-list`, `workflow-outline` |
 | Document tree: the document being read is bold on a tint | `reader-tree-list`, `tree-entry`, `tree-caret` |

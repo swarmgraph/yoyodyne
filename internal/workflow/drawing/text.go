@@ -59,16 +59,18 @@ func headingOf(box readmodel.PictureBox) string {
 func facts(box readmodel.PictureBox) []string {
 	var said []string
 	for _, line := range box.Models {
-		words := "model: " + line.Model
-		if line.Version != "" {
-			words += ", version " + line.Version
-		}
-		said = append(said, words+", served by "+string(line.Provider))
-	}
-	if box.OtherModels {
-		said = append(said, "and others, not shown yet")
+		said = append(said, "model: "+modelWords(line))
 	}
 	return append(said, box.Says...)
+}
+
+// modelWords is one model with when it is used.
+func modelWords(line readmodel.PictureModel) string {
+	version := ""
+	if line.Version != "" {
+		version = "version " + line.Version
+	}
+	return strings.Join(nonEmpty(line.Model, version, "served by "+string(line.Provider), line.When), ", ")
 }
 
 func definitionOf(box readmodel.PictureBox) string {

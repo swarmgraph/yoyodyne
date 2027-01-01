@@ -394,7 +394,7 @@ The backlog page, the delivery page and the Design Documents page each have thei
 
 ### The Workflow page
 
-The Workflow page, at `/workflow`, draws the roles this project configures, their models, and who hands work to whom, and below them the steps of a run, read from the configuration file at `/api/workflow` each time it opens. [Reading the Workflow page](reading-the-workflow-page.md) says what it shows, how to follow one path through it, and how `yoyo workflow draw` prints the same.
+The Workflow page, at `/workflow`, draws the roles this project configures, their models, and who hands work to whom, and below them the steps of a run, read from the configuration file at `/api/workflow` each time it opens. [Reading the Workflow page](reading-the-workflow-page.md) says what it shows, what opening a box tells you, how to follow one path through it, and how `yoyo workflow draw` prints the same.
 
 ### The delivery page
 

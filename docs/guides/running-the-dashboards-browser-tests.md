@@ -312,6 +312,10 @@ what it found:
   - a merge queue, a program manager, each agent's model and another project's
     agents are shown as that file has them, and nothing else is;
   - what cannot be read is said in its own box, with the rest whole;
+  - a box opens to what it says, another replaces it, and Escape or Close goes
+    back to the box, by mouse or touch and by the keyboard, with the panel beside
+    the wide picture and under the box in one column;
+  - only the program manager permitted to read runs says it may;
   - the page opens on the delivery path with every box, keeps the path chosen
     over a reload, and offers no path the configuration has nothing on;
   - Next, Back and Reset follow a path, by mouse or touch and by the keyboard;
@@ -561,7 +565,9 @@ having run none, or without saying how many ran, as a failure. It holds only the
 one-process target to setting `DASHBOARD_BROWSER_ONE_PROCESS` to 1, and
 `scripts/dashboard-browser.paths` to choosing the tests for a change to
 `internal/dashboard`, to the one dashboard's page under
-`internal/machinedash/assets`, or to the list itself, and for nothing else.
+`internal/machinedash/assets`, to what the Workflow page's picture and words are
+made from, or to the list itself, and for nothing else. The list names each of
+those files, so a change to one of them alone runs the tests too.
 
 ## Running them inside a developer's sandbox
 
