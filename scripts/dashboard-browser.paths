@@ -14,5 +14,30 @@
 /internal/dashboard/
 # The one dashboard's page, whose sign-in the tests also open.
 /internal/machinedash/assets/
+# The Workflow page's picture and its words: the drawing, the list of who hands
+# work to whom, the reading of the two, what each role is responsible for, and
+# of the configuration only the files that decide a word on the page: how a
+# change lands, what could not be read, the shipped agents, which model a
+# setting comes to, and the checks a run waits for. The steps of a run come from
+# the shipped definitions and the words for where each step leads.
+/internal/workflow/drawing/
+/internal/workflow/handoffs/
+/internal/readmodel/workflowpicture.go
+/internal/readmodel/workflowpicturemodels.go
+/internal/readmodel/workflowpicturemay.go
+/internal/readmodel/runsteps.go
+/internal/orchestrator/runsteps.go
+/internal/orchestrator/delivery.yaml
+/internal/orchestrator/delivery-human-approval.yaml
+/internal/rolecapability/bundles.go
+/internal/config/builtin/v1/bundle.yaml
+/internal/config/changelanding.go
+/internal/config/drawable.go
+/internal/config/drawablekeys.go
+/internal/config/cheaperfirst.go
+/internal/config/cichecks.go
+/internal/config/reviewermodels.go
+/internal/config/slotrouting.go
+/internal/config/subagents.go
 # This list.
 /scripts/dashboard-browser.paths

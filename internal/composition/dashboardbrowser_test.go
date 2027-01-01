@@ -13,7 +13,8 @@ import (
 
 // The dashboard browser tests' list chooses them for a change touching the
 // dashboard, its sample data server, its sample data or the tests, the one
-// dashboard's page, and for a change to the list itself, and for nothing else.
+// dashboard's page, what the Workflow page's picture and words are made from,
+// and for a change to the list itself, and for nothing else.
 func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
 	t.Parallel()
 
@@ -36,6 +37,31 @@ func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
 		{changed: "internal/machinedash/assets/page.html", runs: true},
 		{changed: "internal/machinedash/server.go", runs: false},
 		{changed: "internal/machinedash/view.go", runs: false},
+		{changed: "internal/workflow/drawing/layout.go", runs: true},
+		{changed: "internal/workflow/drawing/picture.css", runs: true},
+		{changed: "internal/workflow/handoffs/list.go", runs: true},
+		{changed: "internal/readmodel/workflowpicture.go", runs: true},
+		{changed: "internal/readmodel/workflowpicturemodels.go", runs: true},
+		{changed: "internal/readmodel/workflowpicturemay.go", runs: true},
+		{changed: "internal/readmodel/runsteps.go", runs: true},
+		{changed: "internal/orchestrator/runsteps.go", runs: true},
+		{changed: "internal/orchestrator/delivery.yaml", runs: true},
+		{changed: "internal/orchestrator/delivery-human-approval.yaml", runs: true},
+		{changed: "internal/orchestrator/declarative.go", runs: false},
+		{changed: "internal/rolecapability/bundles.go", runs: true},
+		{changed: "internal/config/changelanding.go", runs: true},
+		{changed: "internal/config/drawable.go", runs: true},
+		{changed: "internal/config/drawablekeys.go", runs: true},
+		{changed: "internal/config/cheaperfirst.go", runs: true},
+		{changed: "internal/config/cichecks.go", runs: true},
+		{changed: "internal/config/slotrouting.go", runs: true},
+		{changed: "internal/config/subagents.go", runs: true},
+		{changed: "internal/config/reviewermodels.go", runs: true},
+		{changed: "internal/config/builtin/v1/bundle.yaml", runs: true},
+		{changed: "internal/config/builtin/v1/personas/developer.md", runs: false},
+		{changed: "internal/config/config.go", runs: false},
+		{changed: "internal/config/mcp.go", runs: false},
+		{changed: "internal/workflow/compile.go", runs: false},
 		{changed: "internal/readmodel/standing.go", runs: false},
 		{changed: "internal/cli/status.go", runs: false},
 		{changed: "docs/developing-yoyo.md", runs: false},

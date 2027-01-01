@@ -72,6 +72,8 @@ const says = (page) => page.locator("#workflow-says");
 const button = (page, name) => page.locator("#workflow-follow").getByRole("button", { name, exact: true });
 const chosen = (page) => picture(page).locator('[data-arrow][aria-pressed="true"]');
 const choice = (page, words) => page.locator("#workflow-choices button", { hasText: words });
+const panel = (page) => page.locator("#workflow-panel");
+const opened = (page) => picture(page).locator('[data-box][aria-expanded="true"]');
 const press = (locator) => (test.info().project.use.hasTouch ? locator.tap() : locator.click());
 const wide = () => test.info().project.name === "desktop";
 // squeeze leaves out the spaces, since a name or a sentence may take two lines.
@@ -339,6 +341,118 @@ test("Tab reaches every box and arrow in the order they are drawn", async ({ pag
   for (const each of await picture(page).locator("[data-box]").all()) {
     await expect(each).toHaveAttribute("aria-label", /\S/);
   }
+});
+
+test("choosing a box opens what it says, another replaces it, and closing returns to the box", async ({ page, workflow }) => {
+  await workflow.open(shipped + "execution: {reviewer_models: {documents: cheaper}}\n");
+  await ready(page);
+  await expect(panel(page)).toBeHidden();
+  await press(box(page, reviewer));
+  await expect(page.locator("#workflow-panel-heading")).toHaveText("Reviewer reviewer");
+  for (const words of ["it judges one change inside a run.", "opus, served by claude-code, for all work not named below", "sonnet, served by claude-code, on reviews of documents",
+    "Approve a change or send it back.", "to the developer: what to fix", "from the developer: a change to judge", "agents.reviewer.model", "execution.reviewer_models.documents"]) {
+    await expect(panel(page)).toContainText(words);
+  }
+  // It changes nothing: its one control is the one that closes it.
+  await expect(panel(page).locator("button, input, select, textarea, a")).toHaveText(["Close"]);
+
+  await press(box(page, developer));
+  await expect(page.locator("#workflow-panel-heading")).toHaveText("Developer developer");
+  await expect(panel(page)).not.toContainText("Approve a change or send it back.");
+  await expect(opened(page)).toHaveCount(1);
+  await expect(box(page, developer)).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+  await expect(opened(page)).toHaveCount(0);
+  await expect(box(page, developer)).toBeFocused();
+  await expect(box(page, developer)).toBeInViewport();
+
+  await press(box(page, manager));
+  await press(panel(page).getByRole("button", { name: "Close" }));
+  await expect(panel(page)).toBeHidden();
+  await expect(box(page, manager)).toBeFocused();
+  // Choosing the box that is open closes it too.
+  await press(box(page, manager));
+  await expect(panel(page)).toBeVisible();
+  await press(box(page, manager));
+  await expect(panel(page)).toBeHidden();
+});
+
+test("a box is opened and closed by the keyboard, which is where the reader left it", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  await press(row(page, developer, reviewer));
+  for (const [id, key, heading] of [[developer, "Enter", "Developer developer"], [reviewer, "Space", "Reviewer reviewer"]]) {
+    await box(page, id).focus();
+    await page.keyboard.press(key);
+    await expect(page.locator("#workflow-panel-heading")).toHaveText(heading);
+    await expect(panel(page)).toBeFocused();
+    await expect(panel(page)).toBeInViewport();
+  }
+  // The path goes on beside an open panel, which Escape closes before the path.
+  await expect(chosen(page)).toHaveCount(1);
+  await page.locator("#workflow-path").selectOption("Repair");
+  await expect(panel(page)).toBeVisible();
+  await expect(box(page, reviewer)).toHaveAttribute("aria-expanded", "true");
+  await press(row(page, developer, reviewer));
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+  await expect(box(page, reviewer)).toBeFocused();
+  await expect(chosen(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(chosen(page)).toHaveCount(0);
+  // From the box the next Tab is the first arrow that leaves it, as before.
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement.getAttribute("data-arrow"))).toMatch(/^agent:reviewer>/);
+});
+
+test("the panel stands beside the wide picture and under the box in one column, and every box has one", async ({ page, workflow }, info) => {
+  await workflow.open(fs.readFileSync(path.join(fixtures, "workflow.yaml"), "utf8"));
+  await ready(page);
+  const ids = await picture(page).locator("[data-box]").evaluateAll((every) => every.map((each) => each.getAttribute("data-box")));
+  const arrows = await picture(page).locator(".arrow").count();
+  for (const id of ids) {
+    await press(box(page, id));
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page)).toBeInViewport();
+    await expect(box(page, id)).toBeInViewport();
+    const top = await panel(page).getByRole("button").boundingBox();
+    const bar = await page.locator("#workflow-follow").boundingBox();
+    expect(top.y, id + ": the head of the panel stands below the bar").toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(top.y + top.height, id).toBeLessThanOrEqual(page.viewportSize().height);
+    const [its, edge] = [await box(page, id).locator("rect").boundingBox(), await panel(page).boundingBox()];
+    if (wide()) {
+      const beside = await picture(page).boundingBox();
+      expect(edge.x, id).toBeGreaterThanOrEqual(beside.x + beside.width);
+    } else {
+      // Under its own box, and above the arrows that leave it.
+      expect(Math.abs(edge.y - its.y - its.height), id).toBeLessThan(8);
+      const next = picture(page).locator(`.arrow[data-arrow^="${id}>"]`);
+      if (await next.count()) {
+        expect((await next.first().boundingBox()).y, id).toBeGreaterThanOrEqual(edge.y + edge.height);
+      }
+    }
+    await expect(picture(page).locator(".arrow")).toHaveCount(arrows);
+    for (const selector of ["html", "#workflow-panel", ...(wide() ? [] : ["#workflow-picture"])]) {
+      expect(await page.locator(selector).evaluate((element) => element.scrollWidth - element.clientWidth), id + " in " + selector).toBeLessThanOrEqual(0);
+    }
+    expect((await panel(page).getByRole("button").boundingBox()).height).toBeGreaterThanOrEqual(24);
+    if (process.env.WORKFLOW_SHOTS && [developer, "landing"].includes(id)) {
+      await page.screenshot({ path: path.join(process.env.WORKFLOW_SHOTS, `${info.project.name}-opened-${id.replace(/\W/g, "-")}.png`) });
+    }
+  }
+});
+
+test("only the program manager permitted to read runs says it may", async ({ page, workflow }) => {
+  const named = (name, lane) => `  ${name}: {role: program-manager, backend: claude-code, model: sonnet, lane: ${lane}}\n`;
+  await workflow.open(shipped + "agents:\n" + named("flow-watch", "factory-flow") + named("night-watch", "night-lane"));
+  await ready(page);
+  await press(box(page, "agent:flow-watch"));
+  await expect(panel(page)).toContainText("See how one run stands.");
+  await press(box(page, "agent:night-watch"));
+  await expect(page.locator("#workflow-panel-heading")).toContainText("night-watch");
+  await expect(panel(page)).toContainText("Write the report on its own lane.");
+  await expect(panel(page)).not.toContainText("See how one run stands.");
 });
 
 // ---- the steps of a run, below the roles ------------------------------------
@@ -660,6 +774,46 @@ test("a checked program manager taken out of the configuration is dropped, and t
   await ready(page);
   await expect(dropped).toBeHidden();
   expect(await checked(page)).toEqual([reviewer]);
+});
+
+test("a box stays open while roles are checked, and still says every arrow it has", async ({ page, workflow }) => {
+  await workflow.open(shipped);
+  await ready(page);
+  const reading = await workflow.reading();
+  await press(box(page, developer));
+  const said = await page.locator("#workflow-panel-parts").textContent();
+  await press(check(page, manager));
+  await drawnFor(page, reading, "Delivery", [manager]);
+  await expect(box(page, developer)).toHaveAttribute("aria-expanded", "true");
+  await expect(check(page, manager)).toBeChecked();
+  await expect(page.locator("#workflow-panel-parts")).toHaveText(said, { useInnerText: false });
+  // The open box can be checked as well, and opening a box checks nothing.
+  await press(check(page, developer));
+  await drawnFor(page, reading, "Delivery", [manager, developer]);
+  await expect(box(page, developer)).toHaveAttribute("aria-label", /^Checked\. /);
+  await expect(opened(page)).toHaveCount(1);
+  await press(box(page, reviewer));
+  await expect(box(page, reviewer)).toHaveAttribute("aria-expanded", "true");
+  await drawnFor(page, reading, "Delivery", [manager, developer]);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+  await expect(box(page, reviewer)).toBeFocused();
+  expect(await checked(page)).toEqual([manager, developer]);
+});
+
+test("a new reading closes the panel, since the box may no longer be there", async ({ page, workflow }, info) => {
+  await workflow.open(shipped + nightWatch);
+  await ready(page);
+  await press(box(page, "agent:night-watch"));
+  const token = await page.evaluate((key) => window.localStorage.getItem(key), tokenKey);
+  fs.writeFileSync(info.outputPath("config.yaml"), shipped);
+  await press(page.locator("#switch-token"));
+  await page.locator("#token").fill(token);
+  await page.keyboard.press("Enter");
+  await ready(page);
+  await expect(box(page, "agent:night-watch")).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
+  await expect(opened(page)).toHaveCount(0);
 });
 
 for (const colorScheme of ["light", "dark"]) {
