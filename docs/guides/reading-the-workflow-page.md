@@ -32,7 +32,7 @@ approved:
 
 Part of: overview > dashboard
 
-This guide is for anyone who wants to see which roles a project has, what model each runs on, and where work goes from each. It covers the dashboard's Workflow page and the command `yoyo workflow draw`, which draw the same picture. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md).
+This guide is for anyone who wants to see which roles a project has, what model each runs on, and where work goes from each. It also covers the steps one run goes through, with who does each. It covers the dashboard's Workflow page and the command `yoyo workflow draw`, which draw the same pictures. Starting the dashboard and its token are in [running the dashboard](running-the-dashboard.md).
 
 ## Where the picture comes from
 
@@ -84,7 +84,20 @@ By keyboard, Tab goes through each box and then the arrows that leave it, and En
 
 ### Everything in words
 
-The foot of the page has the whole outline, every box and every arrow whichever path is shown. It is exactly what `yoyo workflow draw` prints.
+Under the list is the whole outline, every box and every arrow whichever path is shown. It is exactly what `yoyo workflow draw` prints.
+
+## The steps of a run
+
+Below the roles, under a heading you can link to as `/workflow#steps`, the page draws the steps one run goes through, the ways it can end, and where each outcome of a step leads. `yoyo workflow draw run` prints the same in words.
+
+Each step says what it does and who does it: the harness, or the agent this project configures for it, with its model. A step that no configured agent can do says so. The step that runs the checks gives the names of the checks on GitHub that a run waits for, where `execution.ci_checks` is on. A run waits for them even where the project opens no pull request for an approved change, and the step then says that a draft pull request is opened only for these checks. The checks in `checks` have no names apart from their commands, so they are counted, and no command is shown. The step that lands or publishes a change says how a change lands in the words of the box above.
+
+- **Runs follow the steps built into `yoyo`**, and the harness compares each run with the steps drawn. Where the project keeps its own copy under `.yoyodyne/workflows/`, the copy is drawn, and each difference from the built steps is listed. Where `execution.declarative_delivery` is off, no run is compared, and the page says so.
+- **The steps drawn are the ones this project's runs are given.** Where a person merges, they end with a change ready for that person. Where the project opens no pull requests, the publishing step says that the change stays on its branch.
+- **Where the merge queue lands changes, a run ends when its change joins the queue.** The landing step says so and shows no outcomes, and the steps and ends that a run there does not reach are named above the picture.
+- **A stopped run** ends as `blocked` or `abandoned`. The lines under the ends say how the harness settles who hears of it, and that a run can also end in ways the steps do not name.
+
+These steps are read and not followed: nothing in them is pressed. By keyboard, Tab goes through each step and then where each of its outcomes leads.
 
 ## The command
 
@@ -93,12 +106,16 @@ yoyo workflow draw                                     # the outline, in words
 yoyo workflow draw --path "Stopped work"               # only the arrows of one path
 yoyo workflow draw --format svg > workflow.svg         # the picture, to open in a browser
 yoyo workflow draw --format svg --narrow > column.svg  # the picture in one column
+yoyo workflow draw run                                 # the steps of a run, in words
+yoyo workflow draw run --format svg > run.svg          # the steps as a picture
 ```
 
-`--path` takes the names above in any case, and a name this configuration has nothing on is refused with the names it does have. Without it every arrow is drawn, where the page opens on Delivery. `--config` names another configuration file.
+`--path` takes the names above in any case, and a name this configuration has nothing on is refused with the names it does have. Without it every arrow is drawn, where the page opens on Delivery. `--path` does not go with `run`. `--config` names another configuration file.
 
 ## When something cannot be read
 
 Where anything in one agent's entry is wrong, such as a number written as a word, an interval that is not one, a persona with only a version, or a misspelled key, its box says that something set for it could not be read, and the rest of the picture is drawn. The same goes for the settings for how a change lands (`approvals.integration`, `approvals.publishing`, `execution.merge_queue` and `execution.upstream_branch`) and for outside messages (`intake`). Arrows to and from that box may be missing. `yoyo config validate` says what is wrong.
+
+The steps of a run are not drawn where a setting for how a change lands could not be read, or where the project's own copy of the steps cannot be used. The page and the command say which it is, and for a copy what is wrong with it. The roles are still drawn.
 
 Where the file is wrong anywhere else, or is not YAML at all, nothing is drawn. The page gives the reason and asks again every ten seconds, and the command prints the reason and exits with an error.

@@ -725,7 +725,7 @@ func TestTheColoursAreTheDashboards(t *testing.T) {
 // reading.
 func TestTheDrawingNamesNoRole(t *testing.T) {
 	t.Parallel()
-	for _, file := range []string{"text.go", "layout.go", "svg.go", "column.go", "page.go", "../../dashboard/assets/workflow.js", "../../dashboard/assets/workflow.html"} {
+	for _, file := range []string{"text.go", "layout.go", "svg.go", "column.go", "page.go", "steps.go", "../../dashboard/assets/workflow.js", "../../dashboard/assets/workflow.html"} {
 		source, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

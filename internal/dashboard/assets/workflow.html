@@ -39,6 +39,7 @@
       <div class="panel-head">
         <h2 id="roles">Who hands work to whom</h2>
         <p id="workflow-from" class="panel-note"></p>
+        <p class="panel-note"><a class="page-link" href="#steps">The steps of a run</a> are below.</p>
       </div>
       <form id="workflow-controls" class="backlog-controls">
         <label>Show <select id="workflow-path"></select></label>
@@ -59,6 +60,17 @@
       <h3 id="outline-heading">Everything in words</h3>
       <p class="panel-note">Every box and every arrow, whatever is shown above, as the command <code>yoyo workflow draw</code> prints them.</p>
       <pre id="workflow-outline" class="workflow-outline"></pre>
+    </section>
+    <section id="run-steps" class="panel" aria-labelledby="steps">
+      <div class="panel-head">
+        <h2 id="steps" tabindex="-1">The steps of a run</h2>
+      </div>
+      <div id="steps-notes"></div>
+      <div id="steps-picture" class="workflow-picture workflow-still"></div>
+      <div id="steps-under"></div>
+      <h3>The steps in words</h3>
+      <p class="panel-note">Everything above, as the command <code>yoyo workflow draw run</code> prints it.</p>
+      <pre id="steps-outline" class="workflow-outline"></pre>
     </section>
   </div>
 </main>

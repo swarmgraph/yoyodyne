@@ -65,11 +65,13 @@ type placedBox struct {
 // placedArrow is every handoff from one box to another, drawn as one line.
 type placedArrow struct {
 	from, to string
-	ids      []string
-	words    []string
-	path     []point
-	label    rect
-	lines    []textLine
+	// lead is where the arrow goes, in words that stand before the rest.
+	lead  string
+	ids   []string
+	words []string
+	path  []point
+	label rect
+	lines []textLine
 }
 
 type layout struct {
@@ -94,8 +96,17 @@ type level struct {
 // arrange is the wide arrangement. headed is whether the title and the notes
 // stand over the boxes, as they do in a file that stands alone.
 func arrange(picture readmodel.WorkflowPicture, headed bool) layout {
-	rows := rowsOf(picture.Boxes)
-	arrows := combined(picture.Handoffs)
+	var said []string
+	if headed {
+		said = above(picture)
+	}
+	return inRows(rowsOf(picture.Boxes), combined(picture.Handoffs), said, nil)
+}
+
+// inRows places boxes that already stand in rows, and the arrows between them.
+// said stands over the boxes, its first line as a heading, and under stands
+// below them; either may be empty.
+func inRows(rows [][]readmodel.PictureBox, arrows []placedArrow, said, under []string) layout {
 	rowOf, columnOf := map[string]int{}, map[string]int{}
 	columns := 0
 	for i, row := range rows {
@@ -165,7 +176,7 @@ func arrange(picture readmodel.WorkflowPicture, headed bool) layout {
 	channels := 0
 	for i := range arrows {
 		arrow := &arrows[i]
-		arrow.lines, arrow.label.w = labelOf(arrow.words)
+		arrow.lines, arrow.label.w = labelOf(*arrow)
 		arrow.label.h = lineHeight * len(arrow.lines)
 		from, to := rowOf[arrow.from], rowOf[arrow.to]
 		out, in := port[end{arrow, true}], port[end{arrow, false}]
@@ -190,8 +201,8 @@ func arrange(picture readmodel.WorkflowPicture, headed bool) layout {
 	placed.width += margin
 
 	y := margin
-	if headed {
-		placed.lines, y = headLines(picture, margin, placed.width-2*margin)
+	if len(said) > 0 {
+		placed.lines, y = headLines(said, margin, placed.width-2*margin)
 	}
 
 	top, bottom := make([]int, len(rows)), make([]int, len(rows))
@@ -213,6 +224,7 @@ func arrange(picture readmodel.WorkflowPicture, headed bool) layout {
 		bottom[i] = y + tallest
 		y = bands(gaps[i], bottom[i]+gapPadding) + gapPadding
 	}
+	y = placed.footLines(under, y, margin, placed.width-2*margin)
 	placed.height = y + margin
 
 	for i := range arrows {
@@ -233,14 +245,25 @@ func arrange(picture readmodel.WorkflowPicture, headed bool) layout {
 
 // headLines is what stands over the boxes, from a margin down, and where the
 // boxes may start.
-func headLines(picture readmodel.WorkflowPicture, margin, width int) ([]textLine, int) {
-	said, y := above(picture), margin
+func headLines(said []string, margin, width int) ([]textLine, int) {
+	y := margin
 	lines := append(wrap(textLine{words: said[0], kind: heading}, width), wrapAll(said[1:], width)...)
 	for i := range lines {
 		y += lineHeight + 2
 		lines[i].at = point{margin, y}
 	}
 	return lines, y + gapPadding
+}
+
+// footLines adds what stands below the boxes, from y down, and returns where it
+// ends.
+func (l *layout) footLines(under []string, y, margin, width int) int {
+	for _, line := range wrapAll(under, width) {
+		y += lineHeight + 2
+		line.at = point{margin, y}
+		l.lines = append(l.lines, line)
+	}
+	return y
 }
 
 // bands gives each stretch of a gap the first band it fits in, from y down, and
@@ -328,10 +351,15 @@ func combined(handoffs []readmodel.PictureHandoff) []placedArrow {
 	return arrows
 }
 
-// labelOf is the words beside an arrow and how wide they are: all of them up to
-// three, and otherwise the first two and how many more there are.
-func labelOf(words []string) ([]textLine, int) {
-	lines := wrapAll(shortened(words), labelWidth-labelIndent)
+// labelOf is the words beside an arrow and how wide they are: where it goes, if
+// it says, and all of its words up to three, and otherwise the first two and how
+// many more there are.
+func labelOf(arrow placedArrow) ([]textLine, int) {
+	words := shortened(arrow.words)
+	if arrow.lead != "" {
+		words = append([]string{arrow.lead + ":"}, words...)
+	}
+	lines := wrapAll(words, labelWidth-labelIndent)
 	widest := 0
 	for _, line := range lines {
 		widest = max(widest, measure(line)+labelIndent)
@@ -348,7 +376,7 @@ func shortened(words []string) []string {
 
 func boxLines(box readmodel.PictureBox, width int) []textLine {
 	lines := wrap(textLine{words: box.Title, kind: heading}, width)
-	for _, words := range nonEmpty(box.Name, definitionOf(box), laneOf(box)) {
+	for _, words := range nonEmpty(box.Name, definitionOf(box), laneOf(box), box.By) {
 		lines = append(lines, wrap(textLine{words: words, kind: strong}, width)...)
 	}
 	return append(lines, wrapAll(facts(box), width)...)

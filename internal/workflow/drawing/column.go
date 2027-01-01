@@ -22,17 +22,30 @@ const (
 )
 
 func column(picture readmodel.WorkflowPicture, headed bool) layout {
-	placed := layout{width: columnWidth}
-	y := columnMargin
+	var said []string
 	if headed {
-		placed.lines, y = headLines(picture, columnMargin, columnWidth-2*columnMargin)
+		said = above(picture)
 	}
 	called := map[string]string{}
 	for _, box := range picture.Boxes {
 		called[box.ID] = box.Called
 	}
 	arrows := combined(picture.Handoffs)
-	for _, box := range picture.Boxes {
+	for i := range arrows {
+		arrows[i].lead = "to " + called[arrows[i].to]
+	}
+	return inColumn(picture.Boxes, arrows, said, nil)
+}
+
+// inColumn places the boxes under each other and the words of each arrow under
+// the box it leaves, with said over them and under below them as inRows has it.
+func inColumn(boxes []readmodel.PictureBox, arrows []placedArrow, said, under []string) layout {
+	placed := layout{width: columnWidth}
+	y := columnMargin
+	if len(said) > 0 {
+		placed.lines, y = headLines(said, columnMargin, columnWidth-2*columnMargin)
+	}
+	for _, box := range boxes {
 		made := placedBox{box: box, area: rect{columnMargin, y, columnWidth - 2*columnMargin, 0}, lines: boxLines(box, columnWidth-2*columnMargin-2*padding)}
 		for i := range made.lines {
 			made.lines[i].at = point{made.area.x + padding, y + padding + lineHeight*(i+1) - 4}
@@ -46,7 +59,7 @@ func column(picture readmodel.WorkflowPicture, headed bool) layout {
 			if arrow.from != box.ID {
 				continue
 			}
-			words := "to " + called[arrow.to] + ": " + strings.Join(shortened(arrow.words), "; ")
+			words := arrow.lead + ": " + strings.Join(shortened(arrow.words), "; ")
 			arrow.lines = wrap(textLine{words: words, kind: plain}, columnWidth-columnMargin-wordsAt-labelIndent)
 			arrow.label = rect{wordsAt, y, columnWidth - columnMargin - wordsAt, max(leastTap, lineHeight*len(arrow.lines)+8)}
 			for i := range arrow.lines {
@@ -59,6 +72,6 @@ func column(picture readmodel.WorkflowPicture, headed bool) layout {
 		}
 		y += gapPadding
 	}
-	placed.height = y
+	placed.height = placed.footLines(under, y, columnMargin, columnWidth-2*columnMargin) + gapPadding
 	return placed
 }

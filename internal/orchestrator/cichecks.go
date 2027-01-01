@@ -73,9 +73,8 @@ var fullCommit = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 // review, and it is not the run's own full local pass over a commit the forge
 // could not settle.
 func (a *activeRun) ciFlow() bool {
-	ci := a.pipeline.Config.Execution.CIChecks
 	switch {
-	case !ci.Enabled || a.pipeline.CIForge == nil:
+	case !a.pipeline.Config.Execution.CIChecks.WaitsOnForge() || a.pipeline.CIForge == nil:
 		return false
 	case a.checkingCandidate || a.state.HarnessAuthored() || a.state.Document != nil || a.state.OutsideFile != nil:
 		return false

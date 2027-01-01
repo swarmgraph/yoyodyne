@@ -48,6 +48,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/machinedash"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -514,7 +515,9 @@ func (r fixtureReader) WorkflowPicture(ctx context.Context) (readmodel.WorkflowP
 	if err != nil {
 		return readmodel.WorkflowPicture{}, err
 	}
-	return readmodel.ReadWorkflowPicture(loaded, unread, chat.MayGive), nil
+	picture := readmodel.ReadWorkflowPicture(loaded, unread, chat.MayGive)
+	picture.Steps = readmodel.ReadRunSteps(loaded, unread, orchestrator.DeliverySteps(loaded, path), chat.MayGive)
+	return picture, nil
 }
 
 // Accomplishment answers from `accomplishment.json` where the fixtures hold

@@ -12,6 +12,9 @@
 // starts a new one. The picture, the list under it and the buttons all choose
 // through choose(), so they cannot come to differ.
 //
+// Below the roles stand the steps of a run, drawn the same way from the same
+// answer. They are read and not followed, so nothing in them is pressed.
+//
 // The token is held as the other pages hold it (dashboard.js), every value goes
 // into the page through textContent or an attribute, and nothing sets a style.
 
@@ -49,6 +52,9 @@
   var place = picture;
   var timer = null;
   var generation = 0;
+  // landed is whether the page has gone to the heading its address names, which
+  // the browser could not do while the page was still reading.
+  var landed = false;
 
   function text(id, words) {
     document.getElementById(id).textContent = words;
@@ -172,7 +178,23 @@
     var wanted = kept(pathKey);
     var offered = reading.paths.some(function (path) { return path.name === wanted; });
     picker.value = offered ? wanted : reading.paths[0].name;
+    paragraphs("steps-notes", reading.steps.notes);
+    paragraphs("steps-under", reading.steps.under);
+    text("steps-outline", reading.steps.outline);
     arrangeAgain();
+    drawSteps();
+    var named = document.getElementById(window.location.hash.slice(1));
+    if (named && !landed) {
+      named.scrollIntoView();
+      named.focus({ preventScroll: true });
+    }
+    landed = true;
+  }
+
+  function paragraphs(id, all) {
+    var element = document.getElementById(id);
+    empty(element);
+    all.forEach(function (words) { element.appendChild(make("p", "", words)); });
   }
 
   function arrangeAgain() {
@@ -204,35 +226,55 @@
     });
   }
 
-  // drawPicture draws every line first, so that none strikes through words, and
-  // then each box followed by the words of the arrows that leave it. That is
-  // the order Tab goes through them.
   function drawPicture() {
-    empty(picture);
+    drawSheet(sheet, picture, "roles", sentence, function (id) { choose(id, picture); });
+  }
+
+  // drawSteps draws no picture where the steps could not be read, which the
+  // notes over it then say.
+  function drawSteps() {
+    var steps = narrow.matches ? reading.steps.narrow : reading.steps.wide;
+    var into = document.getElementById("steps-picture");
+    into.hidden = steps.boxes.length === 0;
+    var called = {};
+    steps.boxes.forEach(function (box) { called[box.id] = box.called; });
+    drawSheet(steps, into, "steps", function (arrow) { return called[arrow.from] + " " + arrow.lead + ": " + arrow.words; }, null);
+  }
+
+  // drawSheet draws every line first, so that none strikes through words, and
+  // then each box followed by the words of the arrows that leave it. That is
+  // the order Tab goes through them. An arrow is a button where pressed is given.
+  function drawSheet(sheet, into, heading, says, pressed) {
+    empty(into);
     var svg = draw("svg", { width: sheet.width, height: sheet.height, viewBox: "0 0 " + sheet.width + " " + sheet.height,
-      role: "group", "aria-labelledby": "roles" }, picture);
-    var head = draw("marker", { id: "workflow-head", viewBox: "0 0 8 8", refX: 8, refY: 4, markerWidth: 8, markerHeight: 8,
+      role: "group", "aria-labelledby": heading }, into);
+    var head = draw("marker", { id: heading + "-head", viewBox: "0 0 8 8", refX: 8, refY: 4, markerWidth: 8, markerHeight: 8,
       markerUnits: "userSpaceOnUse", orient: "auto" }, draw("defs", {}, svg));
     draw("path", { "class": "head", d: "M0 0L8 4L0 8z" }, head);
     sheet.arrows.forEach(function (arrow) {
       var line = draw("g", { "class": "line", "data-line": arrow.id, "aria-hidden": "true" }, svg);
-      draw("path", { "class": "wide-line", d: arrow.route }, line);
-      draw("path", { d: arrow.route, "marker-end": "url(#workflow-head)" }, line);
-      line.addEventListener("click", function () { choose(arrow.id, picture); });
+      if (pressed) {
+        draw("path", { "class": "wide-line", d: arrow.route }, line);
+        line.addEventListener("click", function () { pressed(arrow.id); });
+      }
+      draw("path", { d: arrow.route, "marker-end": "url(#" + heading + "-head)" }, line);
     });
     sheet.boxes.forEach(function (box) {
       var drawn = draw("g", { "class": "box", "data-box": box.id, tabindex: 0, role: "img", "aria-label": box.says }, svg);
       draw("rect", { x: box.x, y: box.y, width: box.w, height: box.h, rx: 8 }, drawn);
       lines(box, drawn);
-      leaving(box.id).forEach(function (arrow) {
-        var label = draw("g", { "class": "arrow", "data-arrow": arrow.id, tabindex: 0, role: "button", "aria-label": sentence(arrow) }, svg);
+      sheet.arrows.filter(function (arrow) { return arrow.from === box.id; }).forEach(function (arrow) {
+        var label = draw("g", { "class": "arrow", "data-arrow": arrow.id, tabindex: 0, role: pressed ? "button" : "img", "aria-label": says(arrow) }, svg);
         draw("rect", { x: arrow.x, y: arrow.y, width: arrow.w, height: arrow.h }, label);
         lines(arrow, label);
-        label.addEventListener("click", function () { choose(arrow.id, picture); });
+        if (!pressed) {
+          return;
+        }
+        label.addEventListener("click", function () { pressed(arrow.id); });
         label.addEventListener("keydown", function (event) {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            choose(arrow.id, picture);
+            pressed(arrow.id);
           }
         });
       });
@@ -415,6 +457,7 @@
   narrow.addEventListener("change", function () {
     if (reading) {
       arrangeAgain();
+      drawSteps();
     }
   });
 

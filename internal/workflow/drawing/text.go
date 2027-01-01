@@ -51,7 +51,7 @@ func above(picture readmodel.WorkflowPicture) []string {
 }
 
 func headingOf(box readmodel.PictureBox) string {
-	return strings.Join(nonEmpty(box.Title+spaced(box.Name), definitionOf(box), laneOf(box)), ", ")
+	return strings.Join(nonEmpty(box.Title+spaced(box.Name), definitionOf(box), laneOf(box), box.By), ", ")
 }
 
 // facts is what a box says under its heading, in the same words in the outline
