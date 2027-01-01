@@ -7,16 +7,22 @@ covers:
     - internal/orchestrator/reviewbound.go
     - internal/orchestrator/checkstagecontinue.go
     - internal/orchestrator/pipeline.go
-checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
+checked_at: 4dd2b31eb848b69c646f37762b11463c2cf074ac
 built: built
 parent: developer-runs
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-12T14:00:00Z
-    reason: moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the sections 'When a run says more than the harness keeps', 'A change too large for the reviewer to be shown' and 'What a check stage may cost, and where the whole suite runs' are moved as they were, with only their relative links fixed for the new folder and this opening paragraph added
+    at: 2027-01-01T06:49:50.668988Z
+    reason: 'Brings the guide into line with the code and with the runs and where-checks-run guides: time waiting for a heavy check''s place is not counted against the stage''s bound, and a check stopped at its own limit clears only the record that the whole set passed, while checks already passed on the same candidate keep their results.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2027-01-01T06:49:50.668988Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 181, for document-181.1 under the automatic approval policy
 ---
 # Checks and review limits
 
@@ -203,8 +209,12 @@ A run's checks are bounded twice, and the two bounds answer different
 questions. `execution.check_timeout` is what one check may spend, thirty
 minutes by default. `execution.check_stage_timeout` is what the whole list may
 spend, from the first check starting to the last one ending — thirty minutes
-by default, and in minutes on purpose. That figure is for an idle machine: the
-bound in force is it scaled for the machine's one-minute load average exactly
+by default, and in minutes on purpose. Time a check spends waiting for a free
+place to run a heavy check is
+[spent against neither bound](configuration/where-checks-run.md). The stage's
+figure is for an idle machine: the
+bound the stage is held to is that figure scaled for the machine's one-minute
+load average exactly
 as a local Git command's budget is, multiplied by how far the load is above the
 number of cores and capped at ten times, read again as each check begins and
 never lowered. [What a whole check stage may
@@ -237,9 +247,11 @@ stage stopped. Both leave the branch and the worktree where they were.
 the same load reading, with the same ten-times ceiling, and is never above the
 stage's scaled bound. A check that reaches it is unfinished — neither passed
 nor failed — and the run stops as one stopped from outside the work, of cause
-`check-time-limit`, with the change preserved, nothing handed to the developer,
-and no check recorded as passed: a pass recorded earlier is cleared, so an unfinished
-check can never let the change through. The reason names the check, its
+`check-time-limit`, with the change preserved and nothing handed to the
+developer. The run's record that its whole set of checks passed is cleared, so
+an unfinished check can never let the change through. Checks that had already
+passed on that same change, attempt and commit keep their own results for the
+rerun. The reason names the check, its
 configured and scaled limits and the load, the attempt and commit it was
 judging, and what it has spent of its allowance.
 
