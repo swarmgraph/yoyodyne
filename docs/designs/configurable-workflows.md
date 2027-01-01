@@ -12,22 +12,22 @@ covers:
     - internal/authority
     - internal/separation
     - internal/agentcontext
-checked_at: bcf0ac61c932ea28e7764b662424aacf76aae5d1
+checked_at: 770e6ab285b0b1a407aee15e55ecae5c895207a4
 built: partly built
 parent: configuration
 status: active
-revision: 23
+revision: 24
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T01:56:30.397287Z
-    reason: Corrects the section against the code at main bcf0ac61c and the workflow picture's design. Fixed descriptions of intake, the merge queue and what follows a landing are not added to the picture. The commands yoyo workflow validate and show do not exist, so they are marked planned and the two that do exist are named. A project's definition is found by its place beside the configuration, not named by a binding. Part of correcting documents whose built marks or text are wrong.
+    at: 2027-01-01T19:20:22.196796Z
+    reason: Carries the approved change to the paragraph on drawing a project's workflow, which said neither the command nor the dashboard page is built. Both are on main and draw the roles. What is left is said in the picture's own design, so this paragraph stays true as its pieces land. Read on main at 9d9c5ad54 and in the guide to the page at 770e6ab28. Nothing else in the section changes. No test was run.
 approved:
     policy: approvals.designs
-    revision: 23
+    revision: 24
     by: harness
-    at: 2026-12-31T01:56:30.397287Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 283, for document-283.1 under the automatic approval policy
+    at: 2027-01-01T19:20:22.196796Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 522, for document-522.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
 
@@ -51,7 +51,7 @@ A project that keeps its own copy of a delivery definition, such as `workflows/d
 
 Two commands show something of a definition today. `yoyo config drift` shows where a project's own copy of a delivery definition differs from the one the build ships. `yoyo conformance --workflow` runs a release readiness definition from a named file. Two more are planned and not built: `yoyo workflow validate`, to check a definition without starting a run, and `yoyo workflow show --effective`, to print the definition a run would follow.
 
-A project's workflow can also be drawn. [A picture of the workflow](workflow-diagrams.md) describes `yoyo workflow draw` and a dashboard page, neither of them built yet. Both show first the project's roles, their models and who hands work to whom, and then the steps of the definition a run follows. Each fact is read from the place the running code acts on, and nothing outside a definition is described as though it were one. Drawing adds nothing a definition may configure, and it is not the visual authoring the conversion order below leaves for demonstrated need: it shows how the project is set up.
+A project's workflow can also be drawn. The command `yoyo workflow draw` and the dashboard's Workflow page are built, and both draw the project's roles, their models and who hands work to whom. They are also to draw the steps of the definition a run follows, below the roles. [A picture of the workflow](workflow-diagrams.md) rules what both show, and its opening says how much of it is built. Each fact is read from the place the running code acts on, and nothing outside a definition is described as though it were one. Drawing adds nothing a definition may configure, and it is not the visual authoring the conversion order below leaves for demonstrated need: it shows how the project is set up.
 
 ## Actions and evidence
 
