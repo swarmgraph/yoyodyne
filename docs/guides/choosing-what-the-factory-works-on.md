@@ -213,7 +213,8 @@ turning epic mode back on for it is not refused.
 list. The members are that list and what you add. An item moved below the epic
 afterwards, or created directly under it, may not start until you add it, and the
 epic itself is not a member. A piece made from a member may start without you once it
-is judged to ask only for what you named: see [what joins a named epic](#what-joins-a-named-epic).
+has joined, which it does as it is created, on the development manager's one sentence,
+`epic_why`, saying why it is inside the epic: see [what joins a named epic](#what-joins-a-named-epic).
 A member waits on a prerequisite outside the members, which is not started.
 `start` and `add` refuse an item that another open epic has, or that joined one,
 and name that epic.
@@ -240,7 +241,8 @@ whoever decided it, you included: one refused then creates nothing, is no longer
 waiting on anybody, and its refusal is recorded on it. The refusal goes to the role, names the member, the item and the
 `yoyo epic add` that would bring it in, and nothing is changed. The one creation
 allowed is the development manager's split of a member or a correction the epic
-owes, which is judged for joining as it is made. A developer's landing that names
+owes: it joins as it is created, on the sentence she gives in `epic_why`, and is refused,
+with nothing created, where she gives none. A developer's landing that names
 such work as what its item waits on is held to the same rule: the item is parked
 instead, and the parking reason names the epic and the add. Your own commands, and
 changes a person makes to the tracker directly, are never refused, and no link is
@@ -322,7 +324,7 @@ that record, which your commands never write: the pieces that joined it, review
 comments acted on, checks of the whole epic, its delivery, and each start and paid
 call, written down before it is made. For now the starts of runs are written there,
 each pointing to the run's own record, and [the pieces that may join](#what-joins-a-named-epic)
-with their judgments. There is one entry for each time you
+with each role's decision and each judgment about them. There is one entry for each time you
 named an epic, so an epic you ended and named again starts with an empty one and
 the old entry is kept. Beside the entries, not in any one of them, it keeps each
 member tied to the other item whose landed change delivered it, written when the Lead
@@ -333,7 +335,7 @@ a role did its whole work in conversation and no file changes ([which epics the 
 says how status counts one). A build older than ties refuses a progress file holding
 one, and so starts nothing while epic mode is on. `epic-progress-begun.json` lists the namings whose entry was
 begun, which shows that an entry once existed. Neither file is made until the first
-run starts in an epic you named, the first piece is put to be judged, or the first tie is written, and neither is read to decide a start while epic
+run starts in an epic you named, the first piece joins or is put to be judged, or the first tie is written, and neither is read to decide a start while epic
 mode is off. While it is on:
 
 - Either file being there and not readable whole refuses every start that asks
@@ -591,13 +593,16 @@ While the epic is not delivered, each such comment is written into the epic's en
 owes, in the same write and before anything else is done with it. The same comment
 read twice, or again after a restart, owes that one piece. Status names it as the
 development manager's step: she writes the piece with a `create` whose `parent` is the
-epic and whose `epic_comment` names the comment as status shows it. The harness refuses
-that creation, saying why, where no correction is owed for the comment or a piece was
-already written for it. It writes the piece's identifier into the comment's entry
-first and then a note of fixed form on the piece, and the piece joins the epic once
-a reviewer session that did not write it, given the epic's description, the member
-and the comment, judges it inside, or once the Lead Product Manager or the development
-manager decides it is in. Judged outside, or where the session cannot tell, it
+epic, whose `epic_comment` names the comment as status shows it, and whose `epic_why`
+says in one sentence why the piece is inside the epic. The harness refuses
+that creation, saying why and creating nothing, where that sentence is missing, no
+correction is owed for the comment, or a piece was already written for it. It writes the piece's identifier into the comment's entry
+first and then a note of fixed form on the piece, and the piece joins the epic in that
+same act, on the sentence, with no reviewer session asked. Where one of the harness's own
+checks keeps it out, such as there being no room, the reply says which, and either role can
+let it in later with `epic-piece`. A reviewer session that did not write it, given the
+epic's description, the member and the comment, judges it only where no role has decided
+it. Judged outside, or where the session cannot tell, it
 is a question about scope for the Lead Product Manager. Once that piece is closed, is
 no longer in the tracker, or is decided out by either role, before it joined, it asks her nothing more: status names
 a piece in its place as the development manager's step, and the harness lets her

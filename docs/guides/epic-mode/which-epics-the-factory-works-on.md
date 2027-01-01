@@ -437,8 +437,9 @@ is the one shown:
   pull request still open for a person to merge.
 - **Working:** a member is running or ready, the check of the whole epic is owed, or
   a role owes a step. Each step is named with the role that owes it. A piece that has
-  not been judged, or is a question about scope, is one, until it joins, you add it, a
-  role decides it is out, or it is closed.
+  not joined and is not judged yet, or is a question about scope, is one, until it joins,
+  you add it, a role decides it is out, or it is closed. So is a piece that joined and
+  whose text was changed with no reason given: the Lead Product Manager decides it.
 - **Out of budget:** nothing is under way and the epic's budget refuses the next
   start. A member that is ready only because the budget refuses it does not count as
   ready for Working.
@@ -495,9 +496,10 @@ harness stopped partway looks it up before making it again.
 
 An answer of not met writes, beside that check, that one correction is owed for it and
 what is missing, and status says the development manager owes the piece. She writes
-it with a `create` whose parent is the epic and whose `epic_check` names the check;
-the harness refuses that where no correction is owed for the check or one has already
-been written, writes the new item into the owed correction, and then adds a note to
+it with a `create` whose parent is the epic, whose `epic_check` names the check, and
+whose `epic_why` says in one sentence why the piece is inside the epic; the harness
+refuses that where the sentence is missing, no correction is owed for the check, or one
+has already been written, and otherwise writes the new item into the owed correction, and then adds a note to
 the item naming the epic, the check and the commit it read. Where one of the project's
 checks failed on that commit, the owed correction, status and that note also name the
 file each failing test's output is kept in, with secrets masked, so whoever takes the
