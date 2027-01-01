@@ -74,14 +74,11 @@ func (s *Store) WithEnded(ended func(id string) (bool, error)) *Store {
 }
 
 // endedPiece is the piece the correction written(entry) names where it was
-// closed, or left the tracker, before it joined, and empty where there is none
-// or nothing is wired to ask. It asks the tracker, so it is read before the lock
+// closed, or left the tracker, before it joined, or a role left it out, and empty
+// where there is none or nothing is wired to ask. It asks the tracker, so it is read before the lock
 // is taken, and the write under the lock accepts a new piece only in place of
 // this same one.
 func (s *Store) endedPiece(epic string, written func(Entry) *Correction) (string, error) {
-	if s.ended == nil {
-		return "", nil
-	}
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil {
 		return "", err
@@ -92,7 +89,13 @@ func (s *Store) endedPiece(epic string, written func(Entry) *Correction) (string
 	}
 	entry, _ := view.Entry(Of(named))
 	owed := written(entry)
-	if owed == nil || owed.Piece == "" || entry.Has(owed.Piece) {
+	if owed == nil || owed.Piece == "" || entry.in(owed.Piece) {
+		return "", nil
+	}
+	if entry.LeftOut(owed.Piece) {
+		return owed.Piece, nil
+	}
+	if s.ended == nil {
 		return "", nil
 	}
 	ended, err := s.ended(owed.Piece)
@@ -247,7 +250,7 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 
 // Rejudge begins a new judgment of a piece's text, under a new reservation, once
 // its latest judgment is settled and no judgment judged that text. The latest is
-// kept among the earlier ones.
+// kept among the earlier ones. A piece a role left out is judged no more.
 func (s *Store) Rejudge(naming Naming, item, judgment, digest string) error {
 	return epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
 		if _, _, err := s.open(record, naming); err != nil {
@@ -258,6 +261,9 @@ func (s *Store) Rejudge(naming Naming, item, judgment, digest string) error {
 				return fmt.Errorf("the judgment of work item %s is not settled", item)
 			}
 			if _, judged := piece.JudgedAs(digest); judged || digest == "" || judgment == "" {
+				return errUnchanged
+			}
+			if decided, made := piece.Decided(); made && decided.Answer == AnswerOutside {
 				return errUnchanged
 			}
 			piece.Earlier = append(piece.Earlier, EarlierJudgment{Judgment: piece.Judgment, Digest: piece.Digest, Outcome: *piece.Outcome, Question: piece.Question})
@@ -610,10 +616,10 @@ func commentOwedFor(view View, epic epicscope.Epic, commentID, piece, ended stri
 		return fmt.Errorf("epic %s has read no review comment %s", epic.WorkItemID, commentID)
 	case comment.Owed == nil:
 		return fmt.Errorf("no correction is owed for the review comment %s of epic %s", commentID, epic.WorkItemID)
-	case comment.Owed.Piece != "" && comment.Owed.Piece != piece && (comment.Owed.Piece != ended || entry.Has(ended)):
+	case comment.Owed.Piece != "" && comment.Owed.Piece != piece && (comment.Owed.Piece != ended || entry.in(ended)):
 		return fmt.Errorf("the correction owed for the review comment %s of epic %s has already been written, as %s", commentID, epic.WorkItemID, comment.Owed.Piece)
 	case slices.Contains(comment.Owed.Closed, piece):
-		return fmt.Errorf("%s was closed before it joined epic %s, so it cannot be written for the review comment %s again", piece, epic.WorkItemID, commentID)
+		return fmt.Errorf("%s was closed or left out, and another piece was written in its place in epic %s, so it cannot be written for the review comment %s again", piece, epic.WorkItemID, commentID)
 	}
 	return nil
 }
@@ -1133,10 +1139,10 @@ func owedFor(view View, epic epicscope.Epic, checkID, piece, ended string) error
 		return fmt.Errorf("epic %s has no check %s", epic.WorkItemID, checkID)
 	case entry.Checks[at].Owed == nil:
 		return fmt.Errorf("no correction is owed for the check %s of epic %s", checkID, epic.WorkItemID)
-	case entry.Checks[at].Owed.Piece != "" && entry.Checks[at].Owed.Piece != piece && (entry.Checks[at].Owed.Piece != ended || entry.Has(ended)):
+	case entry.Checks[at].Owed.Piece != "" && entry.Checks[at].Owed.Piece != piece && (entry.Checks[at].Owed.Piece != ended || entry.in(ended)):
 		return fmt.Errorf("the correction owed for the check %s of epic %s has already been written, as %s", checkID, epic.WorkItemID, entry.Checks[at].Owed.Piece)
 	case slices.Contains(entry.Checks[at].Owed.Closed, piece):
-		return fmt.Errorf("%s was closed before it joined epic %s, so it cannot be written for the check %s again", piece, epic.WorkItemID, checkID)
+		return fmt.Errorf("%s was closed or left out, and another piece was written in its place in epic %s, so it cannot be written for the check %s again", piece, epic.WorkItemID, checkID)
 	}
 	return nil
 }

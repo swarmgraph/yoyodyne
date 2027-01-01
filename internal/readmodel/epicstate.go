@@ -156,7 +156,9 @@ type EpicStanding struct {
 	// acts (epicjoined.go), and JoinedMay how many may (epicprogress.MayJoin),
 	// carried where any has. Findings is each finding or build piece admitted
 	// naming the epic that did not join, which he was asked about.
-	Joined    []EpicJoined          `json:"joined,omitempty"`
+	Joined []EpicJoined `json:"joined,omitempty"`
+	// LeftOut is each piece a role decided is out that never joined.
+	LeftOut   []EpicJoined          `json:"left_out,omitempty"`
 	JoinedMay int                   `json:"joined_may,omitempty"`
 	Findings  []EpicFindingQuestion `json:"findings,omitempty"`
 	// Landed is each closed member counted done because a commit recorded for
@@ -617,6 +619,7 @@ func (s *epicStandings) of(epic epicscope.Epic) EpicStanding {
 	if entry, _ := s.view.Entry(epicprogress.Of(epic)); epic.Open() && s.view.Unreadable(epicprogress.Of(epic)) == "" {
 		standing.Feedback = feedbackAfterDelivery(epic, entry, s.items)
 		standing.Joined, standing.Findings = s.joinedOf(epic, entry)
+		standing.LeftOut = s.leftOutOf(epic, entry)
 		if len(standing.Joined) > 0 {
 			standing.JoinedMay = epicprogress.MayJoin(epic)
 		}
@@ -1233,7 +1236,7 @@ func evidenceAsked(check epicprogress.Check) *EpicWait {
 // correctionOwed is who owes the next step of the correction a check owes: the
 // development manager writes the piece, a reviewer session judges whether it
 // joins, and a piece judged anything but inside is a question about scope. A
-// piece closed, or gone from the tracker, before it joined asks nothing more
+// piece closed, gone from the tracker or left out by a role before it joined asks nothing more
 // (piecesAsked), so the correction is owed again, for the evidence the check
 // asked for, and the development manager writes another piece in its place
 // (epicprogress.Store.Correcting).
@@ -1244,8 +1247,8 @@ func correctionOwed(entry epicprogress.Entry, check epicprogress.Check, ended fu
 	if said := epicprogress.OutputsSaid(owed.Outputs); said != "" {
 		outputs = " (" + said + ")"
 	}
-	if owed.Piece != "" && !entry.Has(owed.Piece) && ended(owed.Piece) {
-		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check, in place of %s, which was closed before it joined%s: %s", check.ID, owed.Piece, outputs, owed.Missing)}
+	if why := lostCorrection(entry, owed.Piece, ended); why != "" {
+		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check, in place of %s, which %s%s: %s", check.ID, owed.Piece, why, outputs, owed.Missing)}
 	}
 	if owed.Piece == "" {
 		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check%s: %s", check.ID, outputs, owed.Missing)}
@@ -1718,14 +1721,14 @@ func (s *epicStandings) pieces(epic epicscope.Epic, entry epicprogress.Entry, id
 
 // piecesAsked is each piece that may join and has not: one still to be judged, and
 // one that is a question about scope. A piece that is closed, is in an open
-// epic, or joined and was taken out asks nothing more.
+// epic, joined and was taken out, or was left out by a role asks nothing more.
 func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, piece := range entry.Pieces {
 		id := piece.WorkItemID
 		// A finding that did not join is the operator's question, and nothing
 		// waits on it (epicjoined.go).
-		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.AsksOperator(piece) && !s.view.HasRoomAgain(epic, piece) {
+		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.LeftOut(id) && !epic.Has(id) || entry.AsksOperator(piece) && !s.view.HasRoomAgain(epic, piece) {
 			continue
 		}
 		// A piece that joined starts no developer on a text no judgment found inside.
@@ -1786,6 +1789,20 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 	return waits
 }
 
+// lostCorrection is why the piece written for a correction will not give it, and
+// empty where it still may: it was closed before it joined, or a role left it out.
+func lostCorrection(entry epicprogress.Entry, piece string, ended func(string) bool) string {
+	switch {
+	case piece == "":
+		return ""
+	case entry.LeftOut(piece):
+		return "a role decided is out of the epic"
+	case !entry.Has(piece) && ended(piece):
+		return "was closed before it joined"
+	}
+	return ""
+}
+
 // askedIn names the report that puts a question about scope to the Lead Product
 // Manager, which her handling answers, and is empty where none was filed.
 func askedIn(question string) string {
@@ -1808,11 +1825,11 @@ func commentsOwed(entry epicprogress.Entry, ended func(string) bool) []EpicWait 
 	for _, comment := range entry.Comments {
 		owed := comment.Owed
 		switch {
-		case owed == nil || owed.Piece != "" && entry.Has(owed.Piece):
-		case owed.Piece != "" && ended(owed.Piece):
+		case owed == nil || entry.Has(owed.Piece):
+		case lostCorrection(entry, owed.Piece, ended) != "":
 			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverDevelopmentManager, Says: fmt.Sprintf(
-				"write the piece that answers the review comment %s on merged pull request #%d of %s, naming that comment, in place of %s, which was closed before it joined: %s",
-				comment.ID, comment.PullRequest, comment.Member, owed.Piece, singleLine(owed.Missing, maxEpicReasonBytes))})
+				"write the piece that answers the review comment %s on merged pull request #%d of %s, naming that comment, in place of %s, which %s: %s",
+				comment.ID, comment.PullRequest, comment.Member, owed.Piece, lostCorrection(entry, owed.Piece, ended), singleLine(owed.Missing, maxEpicReasonBytes))})
 		case owed.Piece == "":
 			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverDevelopmentManager, Says: fmt.Sprintf(
 				"write the piece that answers the review comment %s on merged pull request #%d of %s, naming that comment: %s",
@@ -2159,12 +2176,12 @@ func (f epicFacts) suggestions(sources Sources) (int, string) {
 // could block a member, and asked the Lead Product Manager about, while it stays
 // open and outside: it starts nothing and joins nothing, and her answer is the
 // next step (docs/designs/epic-mode-design.md, section 5, "An item outside
-// the epic that could block a member").
+// the epic that could block a member"). One a role has left out since is decided.
 func (s *epicStandings) blockersAsked(epic epicscope.Epic, entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, blocker := range entry.Blockers {
 		id := blocker.WorkItemID
-		if s.done(id) || s.gone(id) || slices.ContainsFunc(s.view.Holders(id), func(holder epicscope.Epic) bool { return holder.WorkItemID == epic.WorkItemID }) {
+		if s.done(id) || s.gone(id) || entry.LeftOut(id) || slices.ContainsFunc(s.view.Holders(id), func(holder epicscope.Epic) bool { return holder.WorkItemID == epic.WorkItemID }) {
 			continue
 		}
 		var titled []titledItem

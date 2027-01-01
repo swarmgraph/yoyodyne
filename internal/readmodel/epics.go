@@ -322,7 +322,10 @@ func (o *OpenEpic) forTheCard(f epicFacts, epic epicscope.Epic) {
 		o.TakenOut[at].Title = f.title(o.TakenOut[at].WorkItemID, "")
 	}
 	for at := range o.Joined {
-		o.Joined[at].Title = f.title(o.Joined[at].WorkItemID, "")
+		o.Joined[at].Title, o.Joined[at].How = f.title(o.Joined[at].WorkItemID, ""), o.Joined[at].how()
+	}
+	for at := range o.LeftOut {
+		o.LeftOut[at].Title = f.title(o.LeftOut[at].WorkItemID, "")
 	}
 	for at := range o.Landed {
 		o.Landed[at].Says = o.Landed[at].Line()

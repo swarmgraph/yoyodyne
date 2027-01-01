@@ -61,6 +61,11 @@ func (j Joiner) outsideBlockers(ctx context.Context) ([]outsideBlocker, error) {
 		inside := append([]string{epic.WorkItemID}, view.Items(epic)...)
 		undecided := j.undecided(view, epic, entry, items)
 		for _, blocker := range beads.OutsideBlockers(inside, func(id string) bool { return undecided[id] || slices.Contains(inside, id) }, items) {
+			// Every split piece is a child of what it came from, and a role has just
+			// decided this one: being a child alone is no question to ask about it.
+			if blocker.Child && entry.LeftOut(blocker.ID) {
+				continue
+			}
 			found = append(found, outsideBlocker{naming, entry, blocker})
 		}
 	}

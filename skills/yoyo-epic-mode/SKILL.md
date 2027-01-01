@@ -90,8 +90,14 @@ worked out from the tracker afterwards.
 - **Pieces the development manager splits from a member** may join without
   anybody adding them. A reviewer session that did not write the piece judges
   whether it asks only for what the epic's description or its member already
-  asks; if it does, the piece joins and starts. At most twelve pieces join one
+  asks; if it does, the piece joins and starts. The Lead Product Manager may
+  also decide any piece in or out, and the development manager the ones she
+  split or wrote as a correction; their decision stands over the reviewer's. At most twelve pieces join one
   naming, or twice the number of members the operator put in where that is more. Do not add these yourself.
+- **A piece a role stopped** stays listed on `yoyo status` with who decided it
+  and why. It starts nothing and the epic is delivered without it, so leave it,
+  unless the operator asks for it back: then `yoyo epic add <epic> <piece>` puts
+  it in as his own.
 - **Anything else filed under a member, or under the epic, after it was named**
   does not join and does not start: an item a person or another role filed, an
   item moved below a member, an item made a prerequisite of a member. Children a

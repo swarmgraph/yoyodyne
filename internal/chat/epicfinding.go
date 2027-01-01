@@ -77,5 +77,5 @@ func (s *Session) linkFinding(action TrackerAction, created beads.WorkItem) stri
 	if err := s.options.EpicFindings.AdmitFinding(epic, created.ID, strings.TrimSpace(action.Report), epicprogress.TextDigest(authored)); err != nil {
 		return fmt.Sprintf(", and it was NOT recorded as a finding that may join epic %s, so it starts nothing and nobody is asked: %s", epic, singleLine(err.Error(), maxTrackerFailureBytes))
 	}
-	return fmt.Sprintf(", as a finding that may belong to epic %s: a reviewer session that neither found nor wrote it judges whether the epic already asks for it, and it joins only then; otherwise the harness asks the operator whether to add it", epic)
+	return fmt.Sprintf(", as a finding that may belong to epic %s: a reviewer session that neither found nor wrote it judges whether the epic already asks for it, and it joins only then or where the Lead Product Manager decides it in with \"epic-piece\"; otherwise the harness asks the operator whether to add it", epic)
 }

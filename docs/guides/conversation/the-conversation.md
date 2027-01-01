@@ -74,6 +74,9 @@ because two passes of the role that carried it left it as it was can go back to
 that role with `send-back`, naming the item and her reason: that role is woken for
 it again with its count of passes started over, and the item is noted
 ([which epics the factory works on](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on) has the rules, and `yoyo epic send-back` is yours).
+Whether a piece made in an epic is in it or out of it, she decides with
+`epic-piece`, as the development manager does for the pieces that are her own
+([what joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic)).
 When the architect or the development manager finishes an item carried in her
 own conversation, she records it with `finished` and her reason, since only the
 Lead Product Manager closes work: the item is noted, waits under a heading of

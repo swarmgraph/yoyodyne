@@ -26,9 +26,9 @@ func FromFinding(reportID string) string { return "the finding admitted from " +
 // AsksOperator reports a finding or a build piece judged not to join, by its
 // first judgment: the harness asks the operator about it rather than the Lead
 // Product Manager. One that joined is a joined piece like any other, and a later
-// judgment of it is a question about scope for her.
+// judgment of it is a question about scope for her. One a role decided asks nobody.
 func (e Entry) AsksOperator(piece Piece) bool {
-	return piece.Admitted() && piece.Outcome != nil && piece.Outcome.Answer != AnswerInside && !e.Has(piece.WorkItemID)
+	return piece.Admitted() && piece.Outcome != nil && piece.Outcome.Role == "" && piece.Outcome.Answer != AnswerInside && !e.Has(piece.WorkItemID)
 }
 
 // asksQuestion reports an outcome that files a question: one of outside or cannot

@@ -281,7 +281,7 @@ func (c epicCommand) start(ctx context.Context, operator *epicscope.Operator, id
 		fmt.Fprintf(c.stdout, "  %s\n", titles.Name(member.WorkItemID))
 	}
 	for _, piece := range entry.Joined {
-		if started.Epic.Has(piece.WorkItemID) || started.Epic.TakenOut(piece.WorkItemID) {
+		if started.Epic.Has(piece.WorkItemID) || !slices.Contains(view.Items(started.Epic), piece.WorkItemID) {
 			continue
 		}
 		fmt.Fprintf(c.stdout, "  %s, which joined it\n", titles.Name(piece.WorkItemID))

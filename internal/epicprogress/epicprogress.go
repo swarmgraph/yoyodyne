@@ -457,13 +457,16 @@ type Outcome struct {
 	Answer  Answer    `json:"answer"`
 	Why     string    `json:"why"`
 	Session string    `json:"session,omitempty"`
+	// Role is the role that decided, where a role did and no reviewer session
+	// judged (decide.go). Session is then the conversation and turn.
+	Role domain.AgentRole `json:"role,omitempty"`
 	// Blocking is each open item outside the epic a finding reaches by its links,
 	// which kept it from joining without a judgment being made.
 	Blocking []string `json:"blocking,omitempty"`
 }
 
 func (o Outcome) valid() bool {
-	return o.Answer.Valid() && o.Why != "" && !o.At.IsZero() && !slices.ContainsFunc(o.Blocking, func(id string) bool { return !beads.ValidIssueID(id) })
+	return o.Answer.Valid() && o.Why != "" && !o.At.IsZero() && (o.Role == "" || o.Session != "") && !slices.ContainsFunc(o.Blocking, func(id string) bool { return !beads.ValidIssueID(id) })
 }
 
 // Asked is what is kept of a piece that may join, where anything is.
@@ -1451,7 +1454,8 @@ func (v View) RunsSharedBy() map[string]int {
 	return shared
 }
 
-// Items is every item in an epic, the members first, each once.
+// Items is every item in an epic, the members first, each once. A piece a role
+// stopped is not in it.
 func (v View) Items(epic epicscope.Epic) []string {
 	var items []string
 	for _, member := range epic.Members {
@@ -1459,7 +1463,7 @@ func (v View) Items(epic epicscope.Epic) []string {
 	}
 	entry, _ := v.Entry(Of(epic))
 	for _, joined := range entry.Joined {
-		if !epic.Has(joined.WorkItemID) && !epic.TakenOut(joined.WorkItemID) {
+		if !epic.Has(joined.WorkItemID) && !epic.TakenOut(joined.WorkItemID) && !entry.LeftOut(joined.WorkItemID) {
 			items = append(items, joined.WorkItemID)
 		}
 	}
@@ -1484,12 +1488,16 @@ func Holding(stateRoot string, product domain.ProductID) epicscope.JoinedReader 
 // AskedOperator reports an item outside the epic, not taken out, that the
 // harness asked the operator whether it belongs in it: a finding that did not
 // join, or a piece whose question about scope the Lead Product Manager's
-// handling put to him. Taking it out is his answer no (epicscope.Operator.Remove).
+// handling put to him. A piece a role left out counts too, so that he can keep it
+// out himself, past any role's letting it in. Taking it out is his answer no (epicscope.Operator.Remove).
 func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 	if epic.Has(item) || epic.TakenOut(item) {
 		return false
 	}
 	entry, _ := v.Entry(Of(epic))
+	if entry.LeftOut(item) {
+		return true
+	}
 	piece, asked := entry.Asked(item)
 	if !asked || entry.Has(item) {
 		return false
@@ -1501,12 +1509,13 @@ func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 }
 
 // Holders is every open epic the item is in, as a member or as a piece that
-// joined and was not taken out. An ended epic holds nothing.
+// joined and was neither taken out nor stopped by a role. An ended epic holds
+// nothing.
 func (v View) Holders(item string) []epicscope.Epic {
 	var holders []epicscope.Epic
 	for _, epic := range v.Record.OpenEpics() {
 		entry, _ := v.Entry(Of(epic))
-		if epic.Has(item) || entry.Has(item) && !epic.TakenOut(item) {
+		if epic.Has(item) || entry.in(item) && !epic.TakenOut(item) {
 			holders = append(holders, epic)
 		}
 	}
@@ -1520,11 +1529,17 @@ func (v View) Holders(item string) []epicscope.Epic {
 // it as an outside item that could block a member. The Lead Product
 // Manager's pass is shown it beside the report, so she can record that nothing
 // more is needed (the design's "A piece split from a member", point 5). A question
-// whose judgment made once more was outside again is not one.
+// whose judgment made once more was outside again is not one. A question about a
+// piece a role has decided since is one too, whichever way it was decided.
 func (v View) AnsweredByRereading() map[string]string {
 	answered := map[string]string{}
 	for _, entry := range v.progress.Entries {
 		for _, piece := range entry.Pieces {
+			for _, question := range piece.questionsDecided() {
+				decided, _ := piece.Decided()
+				answered[question] = fmt.Sprintf("This question about scope is already answered: whether %s is in epic %s was %s. Nothing more is needed; record that with a \"handle\" action naming this report.",
+					piece.WorkItemID, entry.WorkItemID, decided.Says())
+			}
 			if !entry.Has(piece.WorkItemID) {
 				continue
 			}

@@ -328,14 +328,13 @@ func (j Joiner) owed(ctx context.Context) ([]owed, map[string]beads.WorkItem, er
 		}
 		first := len(found)
 		entry, _ := view.Entry(naming)
-		since := memberSince(epic, entry, view.Items(epic))
 		for _, item := range listed {
 			if item.Status == "closed" || epic.TakenOut(item.ID) {
 				continue
 			}
 			piece, asked := entry.Asked(item.ID)
 			if !asked {
-				if piece, comment, may := j.mayJoin(view, epic, entry, since, item); may {
+				if piece, comment, may := view.MadeFrom(epic, item, j.SplitFrom); may {
 					found = append(found, owed{epic, piece, item, false, judgeIt, comment})
 				}
 				continue
@@ -419,39 +418,9 @@ func (j Joiner) standingQuestion(entry epicprogress.Entry, piece epicprogress.Pi
 	return "", nil
 }
 
-// mayJoin is the piece an item nothing was asked about yet would be judged as, and
-// the review comment whose owed correction names it, where one does. It answers
-// no for an item no act of the rule made, or that an open epic holds.
-func (j Joiner) mayJoin(view epicprogress.View, epic epicscope.Epic, entry epicprogress.Entry, since map[string]time.Time, item beads.WorkItem) (epicprogress.Piece, *epicprogress.Comment, bool) {
-	if len(view.Holders(item.ID)) > 0 {
-		return epicprogress.Piece{}, nil, false
-	}
-	piece := epicprogress.Piece{WorkItemID: item.ID, Digest: epicprogress.TextDigest(item)}
-	// A correction, a review comment's or a check's, is read from the progress
-	// alone, whatever its notes say.
-	if comment, correcting := entry.CorrectingComment(item.ID); correcting {
-		piece.From = epicprogress.FromComment(comment.ID)
-		return piece, &comment, true
-	}
-	if check, correcting := entry.Correcting(item.ID); correcting {
-		piece.From = epicprogress.FromCheck(check.ID)
-		return piece, nil, true
-	}
-	from, split := j.SplitFrom(item.Notes)
-	entered, member := since[from]
-	// The split is of a member only where it was one at the time. The tracker
-	// keeps whole seconds.
-	if !split || !member || item.CreatedAt.IsZero() || item.CreatedAt.Before(entered.Truncate(time.Second)) || item.ID == epic.WorkItemID {
-		return epicprogress.Piece{}, nil, false
-	}
-	piece.From = from
-	return piece, nil, true
-}
-
 // undecided is each open item in no open epic whose judgment, which may let it
 // join this one, is owed or not yet answered.
 func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epicprogress.Entry, items []beads.WorkItem) map[string]bool {
-	since := memberSince(epic, entry, view.Items(epic))
 	waiting := map[string]bool{}
 	for _, item := range items {
 		if item.Status == "closed" || epic.TakenOut(item.ID) || len(view.Holders(item.ID)) > 0 {
@@ -461,7 +430,7 @@ func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epi
 			waiting[item.ID] = piece.Outcome == nil || view.HasRoomAgain(epic, piece)
 			continue
 		}
-		_, _, waiting[item.ID] = j.mayJoin(view, epic, entry, since, item)
+		_, _, waiting[item.ID] = view.MadeFrom(epic, item, j.SplitFrom)
 	}
 	return waiting
 }
@@ -483,8 +452,11 @@ func joinedHere(view epicprogress.View, epic epicscope.Epic, item string) bool {
 // and where her handling does not leave the piece to the operator. One judged
 // outside or cannot tell before the text of what it came from was given, with no
 // handling of its question, is judged once more where rereads says that text can
-// be given.
+// be given. A piece a role left out owes nothing, whatever its text becomes.
 func (j Joiner) next(entry epicprogress.Entry, piece epicprogress.Piece, item beads.WorkItem, pile *pile, rereads bool) (step, bool, error) {
+	if entry.LeftOut(piece.WorkItemID) {
+		return 0, false, nil
+	}
 	if piece.Outcome == nil {
 		return judgeIt, j.due(entry, piece), nil
 	}
@@ -589,20 +561,6 @@ func (p *pile) answer(id string) (report.Handling, bool, error) {
 	}
 	handling, found := p.handlings[id]
 	return handling, found, nil
-}
-
-// memberSince is when each item now in an epic entered it.
-func memberSince(epic epicscope.Epic, entry epicprogress.Entry, items []string) map[string]time.Time {
-	since := map[string]time.Time{}
-	for _, joined := range entry.Joined {
-		if slices.Contains(items, joined.WorkItemID) {
-			since[joined.WorkItemID] = joined.At
-		}
-	}
-	for _, member := range epic.Members {
-		since[member.WorkItemID] = member.AddedAt
-	}
-	return since
 }
 
 // due reports a piece whose judgment may be tried now. One whose result cannot be
@@ -730,6 +688,10 @@ func (j Joiner) judge(ctx context.Context, one owed, items map[string]beads.Work
 		return nil
 	}
 	entry, _ := view.Entry(naming)
+	// A role may have decided it meanwhile, which settles it without a judgment.
+	if now, _ := entry.Asked(piece.WorkItemID); now.Outcome != nil || entry.LeftOut(piece.WorkItemID) {
+		return nil
+	}
 	// A piece that joined keeps its one place however often it is judged.
 	if full := entry.Full(epic); full != "" && !entry.Has(piece.WorkItemID) {
 		return settle(epicprogress.Outcome{Answer: epicprogress.AnswerLimit, Why: full})
@@ -786,7 +748,7 @@ func (j Joiner) askScope(naming epicprogress.Naming, item string) error {
 	if asked && entry.AsksOperator(piece) {
 		return j.askFindingOperator(naming, piece)
 	}
-	if !asked || piece.Outcome == nil || !piece.Outcome.Answer.Asks() || piece.Admitted() && !entry.Has(item) {
+	if !asked || piece.Outcome == nil || piece.Outcome.Role != "" || !piece.Outcome.Answer.Asks() || piece.Admitted() && !entry.Has(item) {
 		return nil
 	}
 	pile := &pile{reports: j.Evidence.Reports}
