@@ -266,14 +266,18 @@ func spokenInterval(every time.Duration) string {
 }
 
 // hasOtherModels is whether some setting has an agent's work served by a model
-// that is not the one its own block names first.
+// that is not the one its own block names first. A setting that only moves the
+// same model to another account is not one.
 func (r pictureReading) hasOtherModels(name string) bool {
 	c, agent := r.config, r.config.Agents[name]
 	other := func(model string) bool {
 		model = strings.TrimSpace(model)
 		return model != "" && model != strings.TrimSpace(agent.Model)
 	}
-	if agent.Failover.Alternate() != "" || other(c.ProgramManagerPasses()[name].Triggers.ModelSelector()) {
+	if alternate := agent.Failover.Alternate(); alternate != "" && (other(alternate) || agent.Failover.CrossesProviders(agent.Backend)) {
+		return true
+	}
+	if other(c.ProgramManagerPasses()[name].Triggers.ModelSelector()) {
 		return true
 	}
 	if name != c.AgentNameForRole(agent.Role) {
@@ -303,7 +307,16 @@ func (r pictureReading) developerHasOtherModels(name string, agent config.AgentC
 			return true
 		}
 	}
-	if cheaper, named := execution.ModelOfKind(agent.Backend, config.ModelKindCheaper); named && execution.DeveloperCheaperFirst.Enabled && other(cheaper) {
+	// Starting on the cheaper model, and trying it on small conflicts, both use
+	// the provider's stronger model beside it, which need not be the agent's own.
+	// Where the provider names no cheaper model neither does anything.
+	cheaper, hasCheaper := execution.ModelOfKind(agent.Backend, config.ModelKindCheaper)
+	stronger, _ := execution.ModelOfKind(agent.Backend, config.ModelKindStronger)
+	conflict, _ := execution.ConflictModelKind()
+	if hasCheaper && (execution.DeveloperCheaperFirst.Enabled || conflict == config.ModelKindCheaper) && (other(cheaper) || other(stronger)) {
+		return true
+	}
+	if conflict == config.ModelKindStronger && other(stronger) {
 		return true
 	}
 	// Slot 0 is a run in no slot, which the agent's own setting covers.
@@ -313,7 +326,17 @@ func (r pictureReading) developerHasOtherModels(name string, agent config.AgentC
 		}
 	}
 	for _, slot := range execution.DeveloperSlots {
-		if pair := slot.Routing; pair != nil && (pair.Enabled || pair.Primary != nil && other(pair.Primary.Model)) {
+		pair := slot.Routing
+		if pair == nil || pair.Primary == nil {
+			continue
+		}
+		// What a half leaves out it takes from the one before it: the primary
+		// from the agent, and the alternate's provider from the primary.
+		provider := cmp.Or(pair.Primary.Provider, agent.Backend)
+		if other(pair.Primary.Model) || provider != agent.Backend {
+			return true
+		}
+		if pair.Enabled && pair.Alternate != nil && (other(pair.Alternate.Model) || cmp.Or(pair.Alternate.Provider, provider) != agent.Backend) {
 			return true
 		}
 	}

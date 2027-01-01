@@ -163,6 +163,7 @@ func TestABoxWithAnotherModelSetSaysThereAreOthers(t *testing.T) {
 	task := func(model, enabled string) string {
 		return "recurring_tasks:\n  look:\n    role: architect\n    every: 45m\n    enabled: " + enabled + "\n    prompt: look\n    model: " + model + "\n"
 	}
+	const onCheaper = "agents:\n  developer:\n    model: sonnet\n"
 	for name, test := range map[string]struct{ settings, box string }{
 		"nothing else":             {"", ""},
 		"failover":                 {"agents:\n  architect:\n    failover:\n      enabled: true\n      model: sonnet\n", "architect"},
@@ -178,6 +179,15 @@ func TestABoxWithAnotherModelSetSaysThereAreOthers(t *testing.T) {
 		"reviews of a document": {"execution:\n  reviewer_models:\n    documents: cheaper\n", "reviewer"},
 		"a slot's own pair": {"execution:\n  developer_slots:\n    - routing:\n        enabled: true\n        primary: {model: opus}\n        alternate: {model: sonnet}\n",
 			"developer"},
+		"small conflicts on the cheaper model":              {"execution:\n  conflict_resolution_model: cheaper\n", "developer"},
+		"small conflicts on the stronger, its own":          {"execution:\n  conflict_resolution_model: stronger\n", ""},
+		"small conflicts on a stronger one than its own":    {onCheaper + "execution:\n  conflict_resolution_model: stronger\n", "developer"},
+		"small conflicts on the cheaper, its own":           {onCheaper + "execution:\n  conflict_resolution_model: cheaper\n", "developer"},
+		"starting cheaper, where the cheaper is its own":    {onCheaper + "execution:\n  developer_cheaper_first:\n    enabled: true\n", "developer"},
+		"a slot's pair that differs only by account":        {"accounts: {first: {}, second: {}}\nexecution:\n  developer_slots:\n    - routing:\n        enabled: true\n        primary: {model: opus, account: first}\n        alternate: {model: opus, account: second}\n", ""},
+		"a slot's pair that is off":                         {"execution:\n  developer_slots:\n    - routing:\n        enabled: false\n        primary: {model: opus}\n        alternate: {model: sonnet}\n", ""},
+		"a slot's pair that is off, its first half another": {"execution:\n  developer_slots:\n    - routing:\n        enabled: false\n        primary: {model: sonnet}\n        alternate: {model: opus}\n", "developer"},
+		"failover to the same model on another account":     {"accounts: {first: {}, second: {}}\nagents:\n  architect:\n    account: first\n    failover:\n      enabled: true\n      model: opus\n      account: second\n", ""},
 	} {
 		d := draw(t, shipped+test.settings)
 		for _, box := range d.picture.Boxes {
