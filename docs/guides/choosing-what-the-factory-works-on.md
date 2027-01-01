@@ -382,7 +382,8 @@ Where it answers that the piece asks only for what the description or what it ca
 already asks, the piece joins and may start, so a piece that carries out part of a member
 you added joins, whatever the description says. Where it answers that the piece asks for
 more than both, or cannot tell, the piece does not join and starts nothing, and it is a
-question about scope for the Lead Product Manager, which `yoyo status` names.
+question about scope for the Lead Product Manager, which `yoyo status` names. Who may
+decide such a piece without a judgment is said below.
 
 A piece judged outside, or cannot tell, before the text of what it came from was given,
 whose question has no handling yet, is judged once more with that text. Judged inside,
@@ -419,6 +420,31 @@ is never judged again, so a piece put back to it goes on at once. A piece that j
 before this rule is judged once before its next developer session. An item you named
 or added is never compared.
 
+A role may also decide a piece that exists, in or out, with the `epic-piece` action in
+its conversation and a reason. The Lead Product Manager may decide any piece made by a
+split, a correction, a finding or a build piece. The development manager may decide only
+the ones that are hers: a piece she split from a member or wrote in its place, and a
+correction. A role's decision about a text stands over any judgment of it, so a piece
+decided in joins and may start with no judgment made, a question about scope filed
+about it is marked as answered, and a later edit of it is judged as any joined piece's is.
+A piece decided out is judged no more, whatever its text becomes, and you are asked
+nothing about it. The development manager cannot let in a piece the Lead Product Manager
+decided is out, and no role can let in a piece you took out.
+
+Deciding out a piece that had joined stops it. It starts no further session, a run under
+way waits before its next one with its work kept, and the epic can be delivered without
+it. It still counts toward the most that may join. Stopping is refused once the piece's
+change has landed, is being landed, is in the merge queue, or is on a pull request GitHub
+still has to merge. A change the merge queue handed back, a pull request handed back for a
+fresh run, and one whose merge GitHub dropped have landed nothing, so a piece can be
+stopped while its change is worked on again. The Lead Product Manager may let it back in
+later, and its run then goes on; the check of the whole epic is owed again. A piece is let in only
+while its epic is open, what it was made from is still in the epic, no open work outside
+the epic could block it, and there is room. A refusal says which of these stopped it, and
+deciding again what is already recorded changes nothing. You can still take a stopped
+piece out with `yoyo epic remove`, or put one in with `yoyo epic add`, and then no role
+decides it.
+
 The most pieces that may join one naming of an epic, by any of these acts together, is
 twelve, or twice the number of members you have put in, whichever is larger: twelve for
 an epic of two members, forty for one of twenty. It is worked out from your record of the
@@ -454,7 +480,7 @@ listing any open work it waits on, puts it in, and
 takes the question off `yoyo status`, the dashboard and the Blocked list. Nothing waits on
 your answer and the epic carries on, and the finding
 is never judged again, unless it was turned away for the limit alone and there is room
-again. Where the limit is why, the question says how many pieces have joined and how many
+again. The Lead Product Manager can still decide it in or out. Where the limit is why, the question says how many pieces have joined and how many
 may. An item that already existed never joins this way, and the field
 is refused while epic mode is off or where the epic it names is not open. A finding that
 joined is like any other piece that joined.
@@ -480,8 +506,9 @@ waiting on a piece that did not join waits on open work outside the epic, and do
 join.
 
 `yoyo status` shows under each open epic every item that joined without you, by which
-act and from what, with the reviewer's reason, how many have joined and how many may, and
-each finding or build piece it asked you about.
+act and from what, with the reviewer's reason or, where a role decided it, the role, the
+conversation and turn, when and why; each piece a role stopped or left out, the same way;
+how many have joined and how many may, and each finding or build piece it asked you about.
 
 A watching scheduler makes the judgments beside its other work. The pause is read
 before each, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record
@@ -546,13 +573,14 @@ development manager's step: she writes the piece with a `create` whose `parent` 
 epic and whose `epic_comment` names the comment as status shows it. The harness refuses
 that creation, saying why, where no correction is owed for the comment or a piece was
 already written for it. It writes the piece's identifier into the comment's entry
-first and then a note of fixed form on the piece, and the piece joins the epic only
-once a reviewer session that did not write it, given the epic's description, the member
-and the comment, judges it inside. Judged outside, or where the session cannot tell, it
-is a question about scope for the Lead Product Manager. Once that piece is closed, or
-is no longer in the tracker, before it joined, it asks her nothing more: status names
+first and then a note of fixed form on the piece, and the piece joins the epic once
+a reviewer session that did not write it, given the epic's description, the member
+and the comment, judges it inside, or once the Lead Product Manager or the development
+manager decides it is in. Judged outside, or where the session cannot tell, it
+is a question about scope for the Lead Product Manager. Once that piece is closed, is
+no longer in the tracker, or is decided out by either role, before it joined, it asks her nothing more: status names
 a piece in its place as the development manager's step, and the harness lets her
-write one, keeping the closed piece's identifier in the comment's entry.
+write one, keeping the earlier piece's identifier in the comment's entry.
 
 A comment read once the epic is delivered, integrated or handed over, becomes one
 parked work item that starts nothing, for the Lead Product Manager. The comment is

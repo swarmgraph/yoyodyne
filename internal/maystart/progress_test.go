@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/home"
@@ -167,5 +169,30 @@ func TestAnItemInTwoOpenEpicsDoesNotStart(t *testing.T) {
 	wantAnswer(t, root, DocumentRun(PublishDocument, piece), MayNot, openEpicID, otherEpic)
 	wantAnswer(t, root, Run(ReadyWork, member), May)
 	end(t, root, otherEpic)
+	wantAnswer(t, root, Run(ReadyWork, piece), May)
+}
+
+// A piece a role stopped starts nothing more, by any path, until a role lets it
+// back in, and the refusal says who stopped it and why.
+func TestAPieceARoleStoppedStartsNothing(t *testing.T) {
+	t.Parallel()
+	root := joined(t)
+	store, err := epicprogress.Open(root, product)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decide := func(in bool) {
+		t.Helper()
+		if _, err := store.DecidePiece(epicprogress.Decision{Item: beads.WorkItem{ID: piece, Title: "A page", Status: "open"}, Role: domain.RoleProductManager, In: in,
+			Why: "not worth a run", Session: "conversation chat-1, turn 2", Items: func() ([]beads.WorkItem, error) { return nil, nil }, Landed: func() (string, error) { return "", nil }}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide(false)
+	for _, path := range []Path{ReadyWork, NamedRun, PickUpRun, DecidedRerun} {
+		wantAnswer(t, root, Run(path, piece), MayNot, "decided out by the Lead Product Manager in conversation chat-1, turn 2", "not worth a run")
+	}
+	wantAnswer(t, root, Run(ReadyWork, member), May)
+	decide(true)
 	wantAnswer(t, root, Run(ReadyWork, piece), May)
 }

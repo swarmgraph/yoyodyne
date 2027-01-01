@@ -320,6 +320,9 @@ const (
 	// that role with her reason and its count of passes started again. Its
 	// subject is the work item the work is about. See epicsendback.go.
 	actionSendBack = "send-back"
+	// actionEpicPiece decides whether a piece made in a named epic is in it or out
+	// of it, "in" or "out" in "decision". See epicpiece.go.
+	actionEpicPiece = "epic-piece"
 	// actionFinished records that the role finished an item carried in its own
 	// conversation, with the reason, so the Lead Product Manager, who alone
 	// closes work, is handed it to close. It writes a note on the item and one
@@ -376,6 +379,7 @@ var trackerActionArguments = map[string][]string{
 	actionAgree:          {"document", "revision", "item_changed"},
 	actionOperatorRaised: {"decision", "turn", "words"},
 	actionSendBack:       {},
+	actionEpicPiece:      {"decision"},
 	actionFinished:       {},
 	actionObserved:       {"document", "entry", "decision", "read"},
 	actionIntakeTest:     {"message", "question"},
@@ -482,6 +486,10 @@ var trackerCapabilities = map[string]capability.Capability{
 	// takes it next, which is ordering, and hers alone, so it has no lane-scoped
 	// name.
 	actionSendBack: capability.BacklogOrder,
+	// Deciding that a piece made in an epic belongs to it is part of breaking work
+	// down, held by the two roles that decompose; which pieces each decides is asked
+	// as it is carried out. It has no lane-scoped name.
+	actionEpicPiece: capability.WorkDecompose,
 	// Saying an item carried in one's own conversation is finished decides
 	// nothing: it hands the item to the Lead Product Manager, who closes it or
 	// sends it back, so it is a capability of its own, held by the roles that
@@ -532,7 +540,7 @@ var trackerActionNames = []string{
 	actionReprioritize, actionPark, actionUnpark, actionPlace, actionUnplace, actionPutFirst, actionDropFirst, actionLink, actionUnlink, actionRepair,
 	actionClose, actionRetire, actionInFlight, actionTriage, actionHandle, actionBrake, actionKeepVersion, actionWithdraw,
 	actionDirective, actionAmendment, actionQueue, actionHeldDocument, actionTeamConflict, actionGrant, actionAgree, actionOperatorRaised,
-	actionSendBack, actionFinished, actionObserved, actionIntakeTest, actionIntakeAnswer,
+	actionSendBack, actionEpicPiece, actionFinished, actionObserved, actionIntakeTest, actionIntakeAnswer,
 }
 
 // providerPathClause is what every role that writes an item's text is told
@@ -690,13 +698,13 @@ type TrackerAction struct {
 	// EpicFinding names the one open epic a finding the Lead Product Manager admits
 	// from a report may belong to, while epic mode is on, and is taken by a creation
 	// alone. A reviewer session then judges whether that epic already asks for it,
-	// and it joins only where it does (epicfinding.go).
+	// and it joins where it does or where she decides it in (epicfinding.go).
 	EpicFinding string `json:"epic_finding,omitempty"`
 	// EpicBuildPiece names the one build piece of a member's landed design or
 	// ruling an item the Lead Product Manager admits carries out, while epic mode is
 	// on, and is taken by a creation alone. A reviewer session then judges whether
-	// the epic already asks for it, and it joins only where it does
-	// (epicbuildpiece.go).
+	// the epic already asks for it, and it joins where it does or where she decides
+	// it in (epicbuildpiece.go).
 	EpicBuildPiece *EpicBuildPiece `json:"epic_build_piece,omitempty"`
 	// DeliveredBy names the one work item whose own landed change did a member's
 	// work, and is taken by a close and by nothing else. The harness checks that
@@ -850,7 +858,8 @@ type TrackerAction struct {
 	// blocks the item — and prose is what "reason" carries beside it. On an
 	// "inflight" it is the Lead Product Manager's decision about the item, from
 	// triage.ProductDecisionVocabulary, on a "brake" the decision about the
-	// hold, and on a "queue" what becomes of the released entry.
+	// hold, on a "queue" what becomes of the released entry, and on an
+	// "epic-piece" whether the piece is "in" or "out".
 	Decision string `json:"decision,omitempty"`
 	// Budget is the cap a crossing decision crosses, named in the vocabulary the
 	// refusal names. It is taken by that decision and by nothing else: a cap is
@@ -1676,6 +1685,8 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, proposalReferenceProblems(a.Proposal)...)
 	case actionAgree:
 		problems = append(problems, a.agreementProblems()...)
+	case actionEpicPiece:
+		problems = append(problems, a.epicPieceProblems()...)
 	case actionObserved:
 		problems = append(problems, a.observedProblems()...)
 	case actionDirective:
@@ -3183,6 +3194,8 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			return
 		}
 		s.sendBackEpicWork(ctx, outcome)
+	case actionEpicPiece:
+		s.decideEpicPiece(ctx, outcome)
 	case actionFinished:
 		s.recordFinished(ctx, outcome)
 	case actionKeepVersion:

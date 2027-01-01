@@ -220,7 +220,7 @@ func TestAPieceClosedBeforeItJoinedMayBeReplaced(t *testing.T) {
 	refused(t, store.MayCorrect(epic, "check-1"), "has already been written, as "+replacement)
 	closed[replacement] = true
 	_, err = store.Correcting(epic, "check-1", correcting)
-	refused(t, err, correcting+" was closed before it joined")
+	refused(t, err, correcting+" was closed or left out")
 	_, err = store.Correcting(epic, "check-1", third)
 	must(t, err)
 	if owed := entryOf(t, root, naming).Checks[0].Owed; owed.Piece != third || len(owed.Closed) != 2 {

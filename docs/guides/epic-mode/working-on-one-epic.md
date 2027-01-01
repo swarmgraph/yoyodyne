@@ -96,6 +96,13 @@ not start: it becomes a question for the Lead Product Manager, who may in turn a
 you whether to add it. Anything else filed under a member, by you or another role,
 does not join until you add it with `yoyo epic add`.
 
+**In or out by a role's decision.** The Lead Product Manager can also decide any such
+piece in or out, and the development manager can decide the ones she split or wrote as
+a correction. Their decision stands over the reviewer's. A piece decided out after it
+joined stops: a run of it waits with its work kept, and the epic can be delivered
+without it. A piece the Lead Product Manager decided out cannot be let in by the
+development manager, and one you took out can be put back only by you.
+
 **Findings.** When the Lead Product Manager admits work from a report and names an
 open epic it may belong to, a reviewer session that neither found nor wrote it judges
 whether the epic already asks for it. If it does, it joins and may start. If not, it
@@ -107,7 +114,7 @@ carries on meanwhile.
 At most twelve pieces join one epic without you, or twice the number of members you put
 in where that is more, counting split pieces, corrections and findings together. A piece
 turned away for that limit alone is judged once you make room by adding members. `yoyo status` shows each one that joined,
-where it came from, the reviewer's reason, how many have joined and how many may. See
+where it came from, the reviewer's reason or the role that decided it and why, how many have joined and how many may. See
 [what joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic).
 
 To take an item out, or to keep out one you were asked about, give your reason:

@@ -1306,7 +1306,7 @@ var standingWarningAgeSeconds = 5 * 60;
       counts.push(joined.length + " joined without you");
       parts.push(epicList(key + "-joined", "Joined without you: " + joined.length + (epic.joined_may ? " of the " + epic.joined_may + " that may" : ""), null, function (list) {
         joined.forEach(function (piece) {
-          list.appendChild(namedRow(piece.work_item_id, piece.title, ", " + piece.act + ", joined at " + moment(piece.at) + ": " + piece.reason));
+          list.appendChild(namedRow(piece.work_item_id, piece.title, ", " + piece.act + ", " + (piece.how || "joined") + " at " + moment(piece.at) + ": " + piece.reason));
         });
       }));
     }

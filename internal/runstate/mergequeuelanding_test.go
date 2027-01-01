@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
@@ -124,6 +126,34 @@ func TestTheRunStoreReadsTheLandingOfARunsQueueEntry(t *testing.T) {
 	read, found, err := runs.MergeQueueLanding(entry.AdmissionRecord())
 	if err != nil || !found || read.EntryID != entry.EntryID || len(read.Attempts) != 1 {
 		t.Fatalf("MergeQueueLanding() = %#v, %t, %v; want the entry's own landing", read, found, err)
+	}
+}
+
+// The queue holds a run's change from its admission until it is handed back,
+// whatever the run's own record still says.
+func TestTheMergeQueueHoldsARunsChangeUntilItIsHandedBack(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	queues := newMergeQueueStore(t, root)
+	entry := admittedEntry(t, queues)
+	runs, err := NewStore(root, queues.productID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held, err := runs.MergeQueueHolds(entry.AdmissionRecord(), entry.RunID); err != nil || !held {
+		t.Fatalf("once admitted: %t, %v; want it held", held, err)
+	}
+	landing := NewMergeQueueLanding(entry)
+	landing.Handback = &MergeQueueHandback{
+		At: time.Date(2026, 10, 8, 10, 0, 0, 0, time.UTC), Continuation: MergeQueueReleased,
+		Mover: ownership.MoverOf(domain.RoleDevelopmentManager), Reason: "it came back", ApprovedHead: entry.ApprovedHead,
+	}
+	if err := queues.RecordLanding(workerLease(t, queues, mainQueue), mainQueue, landing); err != nil {
+		t.Fatal(err)
+	}
+	if held, err := runs.MergeQueueHolds(entry.AdmissionRecord(), entry.RunID); err != nil || held {
+		t.Fatalf("once handed back: %t, %v; want it not held", held, err)
 	}
 }
 
