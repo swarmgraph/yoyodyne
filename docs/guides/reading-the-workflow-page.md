@@ -5,17 +5,28 @@ title: 'Reading the Workflow page: the roles, their models, and who hands work t
 covers:
     - internal/cli/workflow.go
     - internal/workflow/drawing
+    - internal/workflow/handoffs/handoffs.go
     - internal/readmodel/workflowpicture.go
-checked_at: c6ccba558ac39a0323c8cd638435e5915929183a
+    - internal/config/drawable.go
+    - internal/config/drawablekeys.go
+    - internal/dashboard/assets/workflow.js
+    - internal/dashboard/assets/workflow.html
+checked_at: 9a6f521d297712c82d117cc2a5862715bf0b47f4
 built: built
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2027-01-01T06:05:00Z
-    reason: The dashboard has a page that draws the roles, their models and who hands work to whom, and the command that draws the same had only a paragraph in the guide to setup. This describes both as built.
+    at: 2027-01-01T17:58:12.26927Z
+    reason: The guide describes what the page's own script and markup do, how an entry that cannot be read is handled, and the names of the paths, but did not list the files that hold them as code it covers, so a change to one of those files would not have prompted a check of the guide. This adds the five files. The text is unchanged.
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2027-01-01T17:58:12.26927Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 515, for document-515.1 under the automatic approval policy
 ---
 # Reading the Workflow page: the roles, their models, and who hands work to whom
 
