@@ -14,6 +14,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 const (
@@ -96,6 +98,8 @@ func TestAProductDecisionAboutWorkInFlightReachesTheDevelopmentManagerAndHerStop
 	if attention := productDecisionAttentionOf(readmodel.ReadStanding(context.Background(), sources)); attention == nil || attention.ID != running.RunID ||
 		attention.Mover != readmodel.MoverDevelopmentManager || !strings.Contains(attention.What(), "superseded by "+supersedingItem) {
 		t.Fatalf("attention = %#v, want the undecided decision named as the development manager's", attention)
+	} else {
+		crossing.Crossed(t, handoffs.NoLongerWanted, handoffs.Giver{Act: handoffs.Act(decided.Action.Action)}, handoffs.Of(attention.Mover))
 	}
 
 	// She decides: the run stops.
@@ -217,12 +221,16 @@ func productManagerSession(t *testing.T, parts components, provider chat.Backend
 		t.Fatalf("NewConversationStore() error = %v", err)
 	}
 	session, err := chat.Open(chat.Options{
-		Role:         domain.RoleProductManager,
-		Agent:        "product-manager",
-		Backend:      provider,
-		Store:        store,
-		Tracker:      tracker,
-		InFlight:     conversationInFlight(parts, domain.RoleProductManager),
+		Role:      domain.RoleProductManager,
+		Agent:     "product-manager",
+		Backend:   provider,
+		Store:     store,
+		Tracker:   tracker,
+		InFlight:  conversationInFlight(parts, domain.RoleProductManager),
+		CapGrants: conversationCapGrants(parts, domain.RoleProductManager),
+
+		EscalationAnswers: conversationEscalationAnswers(parts, domain.RoleProductManager),
+
 		Model:        "opus",
 		Provider:     domain.BackendClaudeCode,
 		AccountAlias: config.DefaultAccountAlias,

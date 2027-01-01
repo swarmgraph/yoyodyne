@@ -118,7 +118,7 @@ func (b BatchPullRequest) IsZero() bool {
 // team's branch is set and the route is enabled. With either off, nothing of the
 // route runs.
 func (e Execution) BatchRouteOn() bool {
-	return e.BatchPullRequest.Enabled && strings.TrimSpace(e.UpstreamBranch) != ""
+	return e.BatchPullRequest.Enabled && e.NamesTeamBranch()
 }
 
 // MergeMethodInForce is the configured merge method, or merge where none is.

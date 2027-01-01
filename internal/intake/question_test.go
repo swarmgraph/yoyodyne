@@ -10,8 +10,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/intakerules"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 const (
@@ -66,6 +69,7 @@ func TestAQuestionReachesTheLeadProductManagerWithoutTheMessage(t *testing.T) {
 	if question.For != domain.RoleProductManager {
 		t.Fatalf("the question is for %q, want the Lead Product Manager", question.For)
 	}
+	crossing.Crossed(t, handoffs.MessageAsksManager, handoffs.By(handoffs.Reader), handoffs.Role(question.For))
 	for _, want := range []string{number, "query bugs", "Sender: U-listed", fmt.Sprintf("%d bytes", len(questionHostileText)),
 		"[slack-bug-report] A person reports something in the product that is broken.", "[slack-feature-request]", "intake.test", "intake.answer"} {
 		if !strings.Contains(question.Message, want) {
@@ -295,6 +299,8 @@ func TestUnderQuestionsPersonTheQuestionIsTheOperatorsUnderHumanGate(t *testing.
 	if asked := f.recorded(t, number).Asked; asked == nil || asked.To != config.IntakeQuestionsPerson || asked.Report != "" {
 		t.Fatalf("asked = %+v", asked)
 	}
+	waits := ownership.Resolve(ownership.KindIntakeQuestion, ownership.Record{QuestionsToPerson: f.recorded(t, number).Asked.To == config.IntakeQuestionsPerson})
+	crossing.Crossed(t, handoffs.MessageAsksOperator, handoffs.By(handoffs.Reader), handoffs.Of(waits.Owner))
 	ctx := context.Background()
 	if _, err := f.reader.Test(ctx, number, "Is it broken?"); err == nil {
 		t.Fatal("the Lead Product Manager tested a question reserved for the operator")

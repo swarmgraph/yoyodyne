@@ -10,6 +10,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // handedBackForAConflict is a run whose approved change the queue handed back
@@ -89,9 +91,15 @@ func TestAHandedBackChangeIsResolvedInANewSessionGivenTheChangeAndTheConflict(t 
 		state.AuthorSessions[1].Handback != state.ConflictHandbacks[0].ID {
 		t.Fatalf("session %q, author sessions %#v; want both sessions recorded as authors", state.ProviderSessionID, state.AuthorSessions)
 	}
+	before := len(provider.RequestsForRole(domain.RoleReviewer))
 	if pass := r.catchUpPass(t, rejoined.MergeQueue.Key()); pass.Outcome != runstate.MergeQueuePassLanded {
 		t.Fatalf("Pass() = %#v, want the resolved change landed", pass)
 	}
+	reviews := provider.RequestsForRole(domain.RoleReviewer)
+	if len(reviews) != before+1 {
+		t.Fatalf("the queue asked for %d reviews of the combined change, want one", len(reviews)-before)
+	}
+	crossing.Crossed(t, handoffs.QueueAsksReview, landingGives, asked(reviews[before]))
 	generations, err := r.queue.Generations(rejoined.MergeQueue.Key(), rejoined.MergeQueue.EntryID)
 	if err != nil || len(generations) == 0 {
 		t.Fatalf("Generations() = %v, %v", generations, err)

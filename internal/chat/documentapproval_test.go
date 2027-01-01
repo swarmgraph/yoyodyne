@@ -7,6 +7,8 @@ import (
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // waitingDocuments is the documents the needs-a-human line names, read from
@@ -56,6 +58,7 @@ func TestAWaitingDocumentIsListedUntilTheOperatorDecidesIt(t *testing.T) {
 			if waiting := listed[0].DocumentApproval; waiting.Document != "v2-goals" || waiting.WrittenAt.IsZero() || !waiting.ProductIntent {
 				t.Fatalf("listed document = %#v, want the goals with when they were written", waiting)
 			}
+			crossing.Crossed(t, handoffs.ProductDocumentWritten, documentGives(session), movedBy(listed[0]))
 
 			// The decision is sent as the message the command line and the
 			// dashboard send, which is what saves the conversation's record.

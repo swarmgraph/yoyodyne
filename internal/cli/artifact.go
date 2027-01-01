@@ -472,7 +472,7 @@ func (f *artifactFlags) store(stderr io.Writer) (artifact.Store, artifact.Policy
 // says its designs need approving gets that, and one that says its goals do not
 // is told so rather than nagged.
 func artifactPolicy(approvals config.Approvals, product config.Product) artifact.Policy {
-	return artifact.Policy{Brief: approvals.Brief, Goals: approvals.Goals, Designs: approvals.Designs, SpecificationsHome: product.Specifications}
+	return artifact.PolicyOf(approvals, product)
 }
 
 // artifactStore is how the configured directories become a store, in one place

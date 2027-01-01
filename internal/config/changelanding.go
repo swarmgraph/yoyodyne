@@ -36,7 +36,7 @@ func (c Config) ChangeLands(separateIntentRepository bool) ChangeLanding {
 		return MergeQueueLands
 	case c.Approvals.Integration == domain.ApprovalAutomatic:
 		return HarnessLands
-	case c.Approvals.Publishing == domain.ApprovalAutomatic && !separateIntentRepository:
+	case c.OpensPullRequests(separateIntentRepository):
 		return PersonMergesPullRequest
 	}
 	return PersonMergesBranch

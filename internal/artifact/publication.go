@@ -98,8 +98,8 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 		if err != nil {
 			return ConfirmedDocument{}, false, err
 		}
-		name, mode, governed := policy.Setting(KindInvariant)
-		if !governed || mode != domain.ApprovalAutomatic {
+		name, automatic := policy.AutomaticFor(Artifact{Kind: KindInvariant})
+		if !automatic {
 			return ConfirmedDocument{}, false, nil
 		}
 		confirmed, err := s.invariantCandidate(prepared, Approval{By: ApproverHarness, Policy: name, At: now.UTC(), Reason: reason})
@@ -139,7 +139,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 	if from != "" {
 		governing.Path = from
 	}
-	name, mode, governed := policy.SettingFor(governing)
+	name, automatic := policy.AutomaticFor(governing)
 	if IntentPolicy(name) {
 		revision := recorded.RevisionNumber()
 		overruled, err := s.markOverruled(role, write, recorded, body)
@@ -156,7 +156,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 		}
 		return confirmed, true, nil
 	}
-	if !governed || mode != domain.ApprovalAutomatic {
+	if !automatic {
 		return ConfirmedDocument{}, false, nil
 	}
 	recorded.Approvals = append(recorded.Approvals, Approval{Revision: recorded.RevisionNumber(), By: ApproverHarness, Policy: name, At: now.UTC(), Reason: reason})

@@ -16,6 +16,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // stoppedDocument is a conversation whose document stopped after three returned
@@ -146,6 +148,12 @@ func TestARevisionAfterThreeReturnedRunsIsHeldForTheDevelopmentManager(t *testin
 	if told := toldArchitect(stopped.provider, saved); !strings.Contains(told, "held for the development manager, who releases it") {
 		t.Errorf("the writer was not told: %s", told)
 	}
+	// The list is put in front of the one role whose conversation may decide it.
+	_, shown := decideAs(t, decidesIn(t, string(handoffs.HeldDocument)), "Read.", func(options *chat.Options) { options.HeldConversations = stopped.store.Recorded })
+	if !strings.Contains(shown.Prompt, held.Reference) {
+		t.Fatalf("the turn does not show document %s:\n%s", held.Reference, shown.Prompt)
+	}
+	crossing.Crossed(t, handoffs.DocumentHeld, handoffs.By(handoffs.Role(held.Owner)), asked(shown), held.Owner)
 }
 
 // A release starts one run of the held text and the writer is told why. That
@@ -161,6 +169,7 @@ func TestAReleasedRevisionRunsOnceAndItsReturnHoldsTheNext(t *testing.T) {
 	if len(requests) != before+1 || !strings.Contains(requests[before].Prompt, "released by the development manager in conversation chat-dm") || !strings.Contains(requests[before].Prompt, "it now states the missing decision") {
 		t.Fatalf("the writer's next turn did not carry the release")
 	}
+	crossing.Crossed(t, handoffs.HeldDocumentDecided, handoffs.Giver{Act: handoffs.HeldDocument}, asked(requests[before]), domain.RoleArchitect)
 	recorded := documentRuns(t, stopped.runs)
 	if len(recorded) != runstate.MaxDocumentReturns+1 {
 		t.Fatalf("runs = %d, want one for the release", len(recorded))

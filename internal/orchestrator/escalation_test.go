@@ -30,6 +30,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/review"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // The reviewer's half of the verb: no change would satisfy this item, so there is
@@ -154,6 +156,7 @@ func TestADeveloperEscalationEndsTheRunInTheRoundItWasRaised(t *testing.T) {
 	if entry.Escalation == nil || entry.Escalation.RaisedBy != domain.RoleDeveloper {
 		t.Fatalf("entry escalation = %#v, want the developer's judgement", entry.Escalation)
 	}
+	crossing.Crossed(t, handoffs.DeveloperCannotMeet, handoffs.By(handoffs.Role(entry.Escalation.RaisedBy)), stoppedWith(t, store, entry.RunID))
 	if !strings.Contains(entry.Escalation.Reason, "the entanglement ruling forbids") {
 		t.Errorf("the entry does not carry the account she decides from: %q", entry.Escalation.Reason)
 	}
@@ -248,6 +251,7 @@ func TestAReviewerEscalationCostsNoRoundAndNoRepairAttempt(t *testing.T) {
 		entry.Escalation.RaisedBy != domain.RoleReviewer {
 		t.Fatalf("entry = %#v, want the reviewer's escalation", entry)
 	}
+	crossing.Crossed(t, handoffs.ReviewerCannotMeet, handoffs.By(handoffs.Role(entry.Escalation.RaisedBy)), stoppedWith(t, store, entry.RunID))
 	if !strings.Contains(entry.Escalation.Reason, "this needs replanning") {
 		t.Errorf("the entry does not carry the reviewer's summary: %q", entry.Escalation.Reason)
 	}

@@ -15,7 +15,6 @@ package orchestrator
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -72,7 +71,7 @@ func withoutMetDependencies(item beads.WorkItem, met map[string]bool) beads.Work
 // read the item is returned as it is, so a dependency is never lifted on a
 // guess.
 func (p Pipeline) releaseTeamMerged(ctx context.Context, item beads.WorkItem, targetBranch string) beads.WorkItem {
-	if strings.TrimSpace(p.Config.Execution.UpstreamBranch) == "" || len(blockingDependencies(item)) == 0 {
+	if !p.Config.Execution.NamesTeamBranch() || len(blockingDependencies(item)) == 0 {
 		return item
 	}
 	waits, ok := p.Store.(TeamMergeWaits)

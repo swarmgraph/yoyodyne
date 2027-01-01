@@ -57,6 +57,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
 )
 
 // DesignLandingRuns is the run records a landing waiting on the Lead Product
@@ -109,15 +110,15 @@ func designLandingOf(state runstate.State) DesignLanding {
 	}
 }
 
-// designLandingsWaiting is the Lead Product Manager's task the wake is a firing
-// of, and the run records of the landings waiting for her, oldest first. It
-// claims nothing, and finds nothing due sooner than the recurring minimum after
-// her task last fired.
+// designLandingsWaiting is the task the wake is a firing of, that of the role the
+// list of handoffs says takes a landed design, and the run records of the
+// landings waiting for that role, oldest first. It claims nothing, and finds
+// nothing due sooner than the recurring minimum after the task last fired.
 func (t Trigger) designLandingsWaiting() (string, config.RecurringTask, []runstate.State, error) {
 	if t.DesignLandings == nil {
 		return "", config.RecurringTask{}, nil, nil
 	}
-	name, task, found := t.productManagerTask()
+	name, task, found := t.taskForRole(handoffs.TakerRole(handoffs.DesignNamesPieces))
 	if !found {
 		return "", config.RecurringTask{}, nil, nil
 	}

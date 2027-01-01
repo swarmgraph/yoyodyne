@@ -137,7 +137,7 @@ func teamPullRequestReconciler(ctx context.Context, configPath string) (context.
 	}
 	return ctx, reconciler, orchestrator.TeamPullRequestTracking{
 		TargetBranch:   target,
-		UpstreamBranch: parts.config.Execution.UpstreamBranch,
+		UpstreamBranch: parts.config.Execution.TeamBranch(),
 	}, nil
 }
 

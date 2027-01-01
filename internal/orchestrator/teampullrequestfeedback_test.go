@@ -12,6 +12,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // fakeTeamFeedback answers every pull request's feedback with one reading.
@@ -119,6 +121,7 @@ func TestTakeUpTeamFeedbackListsRequestedChangesWithTheItemsThatTouchedTheFile(t
 		if reported.For != domain.RoleDevelopmentManager || reported.Severity != report.SeverityWarning || reported.Role != report.HarnessReporter {
 			t.Fatalf("report = %#v, want a warning from the harness addressed to the development manager", reported)
 		}
+		crossing.Crossed(t, handoffs.TeamCommented, landingGives, reportedTo(reported.For))
 		if !strings.Contains(reported.Message, "pull request #7") || !strings.Contains(reported.Message, "Nothing was started") || strings.Contains(reported.Message, "Answered by the harness") {
 			t.Fatalf("message = %q, want the pull request named, nothing started, and the harness's own words left out", reported.Message)
 		}

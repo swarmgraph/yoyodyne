@@ -1156,6 +1156,9 @@ func TestARecordedRepairIsCarriedOutOnTheReasoningSheRecorded(t *testing.T) {
 	if outcome.RunID != docketedRunID {
 		t.Fatalf("outcome = %#v, want the continued run", outcome)
 	}
+	if run := harness.reload(t); run.Phase != runstate.PhaseDeveloping {
+		t.Fatalf("phase = %q, want the run back at its developer", run.Phase)
+	}
 	if !strings.Contains(carried.Reason, rerunReasoning) {
 		t.Fatalf("reason = %q, want the reasoning read from the record she wrote", carried.Reason)
 	}

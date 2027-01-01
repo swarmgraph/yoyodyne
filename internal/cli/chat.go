@@ -1378,7 +1378,7 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// The clean checkout of the target branch the architect reads, readied
 		// and held for each of her messages. Wired for that role alone.
 		ReadCheckouts:  conversationReadCheckouts(parts, role),
-		DocumentPolicy: artifact.Policy{Brief: cfg.Approvals.Brief, Goals: cfg.Approvals.Goals, Designs: cfg.Approvals.Designs, SpecificationsHome: cfg.Product.Specifications},
+		DocumentPolicy: artifact.PolicyOf(cfg.Approvals, cfg.Product),
 		// What work admitted here has to name. It is read from the repository
 		// rather than from the conversation, so a goal retired since the
 		// conversation opened stops being one work can be admitted under.

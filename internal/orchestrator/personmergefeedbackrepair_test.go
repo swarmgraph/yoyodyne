@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,8 +12,11 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // These drive the development manager's repair, from feedback, of an item whose
@@ -88,6 +92,7 @@ func TestACommentOnAPullRequestAPersonIsToMergeReachesTheListNamingTheDecision(t
 	if len(f.reports.reported) != 1 {
 		t.Fatalf("reports = %#v, want one", f.reports.reported)
 	}
+	crossing.Crossed(t, handoffs.CommentMade, landingGives, reportedTo(f.reports.reported[0].For))
 	message := f.reports.reported[0].Message
 	for _, want := range []string{"repair-from-feedback", "comment-41", "pull_request 1", "updates this same pull request"} {
 		if !strings.Contains(message, want) {
@@ -103,10 +108,15 @@ func TestRepairFromFeedbackOnAPullRequestAPersonIsToMergeUpdatesThatPullRequest(
 	number := f.run.PullRequest.Number
 	oldHead := f.run.PullRequest.HeadCommit
 
-	decided, err := f.repairer.Decide(ctx, f.request("comment-41"))
-	if err != nil {
-		t.Fatalf("Decide() error = %v", err)
+	// Recorded as the development manager records it, from their conversation.
+	action, _ := decideAs(t, decidesIn(t, string(handoffs.Triage)), fmt.Sprintf("It is a fair point.\n```yoyodyne-tracker\n{\"actions\":[{\"action\":\"triage\",\"id\":%q,\"pull_request\":%d,\"feedback\":\"comment-41\",\"decision\":\"repair-from-feedback\",\"reason\":\"the comment is a fair point about this change\"}]}\n```\n", f.run.WorkItemID, number),
+		func(options *chat.Options) {
+			options.FeedbackRepairs, options.Tracker = decidesFeedback{f.repairer}, conversationItem{item: f.tracker}
+		})
+	if !action.Applied {
+		t.Fatalf("the decision was not recorded: %#v", action)
 	}
+	decided := f.load(t)
 	if decided.RunID != f.run.RunID || len(f.budget.spent) != 1 || f.budget.spent[0] != f.run.WorkItemID+"@"+f.run.RunID {
 		t.Fatalf("decided = %#v, spent = %v; want the decision on the run that published and one attempt spent", decided, f.budget.spent)
 	}
@@ -118,10 +128,12 @@ func TestRepairFromFeedbackOnAPullRequestAPersonIsToMergeUpdatesThatPullRequest(
 	}
 
 	f.repairing.Store(true)
+	made := len(f.provider.RequestsMade())
 	carried, err := f.repairer.CarryOut(ctx)
 	if err != nil || len(carried) != 1 || !carried[0].Started || carried[0].Failure != "" {
 		t.Fatalf("CarryOut() = %#v, %v; want one new run started", carried, err)
 	}
+	crossing.Crossed(t, handoffs.FeedbackRepairDecided, decisionGives(action.Action.Decision), asked(f.provider.RequestsMade()[made]))
 	// Both notes say the change is only on the pull request, name no landing
 	// commit, and say where the repair starts.
 	branch := f.run.PullRequest.Branch
@@ -138,7 +150,7 @@ func TestRepairFromFeedbackOnAPullRequestAPersonIsToMergeUpdatesThatPullRequest(
 		}
 	}
 	selection := (*f.starts)[0].selection
-	if selection.By != runstate.SelectedByDevelopmentManager || !strings.Contains(selection.Reason, "comment-41") || !strings.Contains(selection.Reason, "conversation chat-dm") {
+	if selection.By != runstate.SelectedByDevelopmentManager || !strings.Contains(selection.Reason, "comment-41") || !strings.Contains(selection.Reason, "conversation chat-") {
 		t.Fatalf("selection = %#v, want the decision and the entry it answers named", selection)
 	}
 	if selection.Lift == nil || selection.Lift.RunID != f.run.RunID || selection.Lift.Branch != f.run.Branch || selection.Lift.FallBackToTarget {

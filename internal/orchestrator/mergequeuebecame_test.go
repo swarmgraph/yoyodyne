@@ -18,6 +18,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // unsavedGiving is the queue's records with a process that stops, while stop is
@@ -332,6 +334,16 @@ func TestStatusNamesWhoHasEachChangeTheQueueSentBackAndAStopChangesNothing(t *te
 			handback := sent.landing(t).Handback
 			if handback.Became == nil || *handback.Became != test.want || handback.GivenAt() == nil {
 				t.Fatalf("became = %#v, given %v; want %#v", handback.Became, handback.GivenAt(), test.want)
+			}
+			// Who status says was given the change.
+			took := crossing.NamedIn(sent.status(t), "given to the ")
+			switch handback.Became.Answer {
+			case runstate.HandbackToDevelopmentManager:
+				crossing.Crossed(t, handoffs.QueueSendsToManager, landingGives, took)
+			case runstate.HandbackToDeveloper:
+				crossing.Crossed(t, handoffs.QueueSendsToDeveloper, landingGives, took)
+			case runstate.HandbackToDocumentOwner:
+				crossing.Crossed(t, handoffs.QueueSendsToOwner, landingGives, took, handback.Became.Owner)
 			}
 			if after := sent.given(); after != given {
 				t.Fatalf("the next pass gave the work again:\n%s\nafter\n%s", after, given)

@@ -212,7 +212,7 @@ func configuredUpstream(p *Pipeline) string {
 	if p == nil {
 		return ""
 	}
-	return p.Config.Execution.UpstreamBranch
+	return p.Config.Execution.TeamBranch()
 }
 
 // teamBranchRun is one call's working state.

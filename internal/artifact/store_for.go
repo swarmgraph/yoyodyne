@@ -51,3 +51,9 @@ func StoreFor(repositoryRoot string, product config.Product) Store {
 		},
 	}
 }
+
+// PolicyOf is what a project's configuration requires the operator's approval
+// of.
+func PolicyOf(approvals config.Approvals, product config.Product) Policy {
+	return Policy{Brief: approvals.Brief, Goals: approvals.Goals, Designs: approvals.Designs, SpecificationsHome: product.Specifications}
+}

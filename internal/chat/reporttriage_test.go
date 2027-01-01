@@ -25,6 +25,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 func TestAProductPassHandlingRequiresAPermittedPersonOnlyRemedy(t *testing.T) {
@@ -474,6 +476,7 @@ func TestHandlingAReportAsNeedingTheOperatorIsRecordedAsAFinding(t *testing.T) {
 		reports.handled[0].Reason != "add the PreToolUse hook to .claude/settings.json; the harness may not write that file" {
 		t.Fatalf("handlings = %#v, want one recorded as needing the operator", reports.handled)
 	}
+	crossing.Crossed(t, handoffs.ReportNeedsPerson, actionGives(t, reply, domain.RoleProductManager), waitsWith(t, readmodel.Sources{Reports: reports}, readmodel.AttentionOperatorAction))
 
 	// A handled report is not offered again, so the next turn lists the finding
 	// still standing with its identifier: that is what lets the role record the

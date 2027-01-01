@@ -8,10 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // conflictForge is a forge that also says whether a pull request conflicts with
@@ -65,6 +68,19 @@ func (f *ciFixture) developerPrompts() []string {
 		}
 	}
 	return prompts
+}
+
+// lastRequest is the last request made of any role.
+func (f *ciFixture) lastRequest() backend.RunRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var last backend.RunRequest
+	for _, provider := range f.providers {
+		if made := provider.RequestsMade(); len(made) > 0 {
+			last = made[len(made)-1]
+		}
+	}
+	return last
 }
 
 // lastDeveloperSession is the session the developer was last asked to resume.
@@ -254,6 +270,7 @@ func TestAConflictInTheWaitGoesToTheDeveloperThreeTimesAndThenStops(t *testing.T
 	if f.developed != 2 || !strings.Contains(last, "waiting for its required checks on GitHub") || !strings.Contains(last, "feature.txt") || !strings.Contains(last, "The development manager's decision") || strings.Contains(last, "was approved") {
 		t.Fatalf("developed %d times, last prompt:\n%s", f.developed, last)
 	}
+	crossing.Crossed(t, handoffs.LandingConflict, landingGives, asked(f.lastRequest()))
 	// No review approved this change, so it goes on in the session that wrote it,
 	// which is recorded as having resolved the conflict too.
 	if session := f.lastDeveloperSession(); session != "developer-session" {

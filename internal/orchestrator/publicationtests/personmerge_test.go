@@ -15,9 +15,12 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // personMergeFixture is a run under a merge setting that leaves the merge to a
@@ -215,6 +218,8 @@ func TestAPullRequestClosedUnmergedGoesBackToTheLeadProductManagerWithTheWorkKep
 	if parking := fixture.tracker.Item.Parking; !parking.Parked() || !strings.Contains(parking.Reason(), "octo-reviewer") {
 		t.Fatalf("parking = %q, want the item parked naming who closed the request", parking)
 	}
+	waits := ownership.Resolve(ownership.KindHeldWork, ownership.Record{Parked: fixture.tracker.Item.Parking.Parked()})
+	crossing.Crossed(t, handoffs.PullRequestClosed, handoffs.By(handoffs.Landing), handoffs.Of(waits.Owner))
 	after := testharness.LoadRun(t, fixture.store, run.RunID)
 	if after.WaitingForPersonMerge() || after.PersonMerge == nil || !after.PersonMerge.Returned() || after.PersonMerge.ClosedBy != "octo-reviewer" {
 		t.Fatalf("wait = %#v, want it ended on the closing, naming who closed it", after.PersonMerge)

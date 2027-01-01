@@ -14,6 +14,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // multiTracker holds several work items and records what is done to each. The
@@ -468,6 +470,7 @@ func TestSettleTeamPullRequestsGivesBackTheItemsOfAClosedRequest(t *testing.T) {
 		if item.Status != "open" || f.tracker.reopens[id] != 1 {
 			t.Errorf("%s: status %q, reopened %d times; want open once", id, item.Status, f.tracker.reopens[id])
 		}
+		crossing.Crossed(t, handoffs.TeamPullRequestClosed, landingGives, heldWith(*item))
 		if reason := item.Parking.Reason(); !strings.Contains(reason, "Pull request #5 into release was closed without merging by "+who) || len(reason) > domain.MaxWorkItemParkingBytes {
 			t.Errorf("%s: parking = %q", id, reason)
 		}

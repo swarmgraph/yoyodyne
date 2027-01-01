@@ -161,7 +161,7 @@ func (r *Recorded) applyQuestion(line Line) {
 // AskedOfPerson reports a question put to the operator, under a query whose
 // questions setting reserves them for him.
 func (r Recorded) AskedOfPerson() bool {
-	return r.Asked != nil && r.Asked.To == config.IntakeQuestionsPerson
+	return r.Asked != nil && r.Asked.To.ForPerson()
 }
 
 // Asks reports a message whose reading decided to ask.
@@ -351,8 +351,8 @@ func (p *readerPass) askQuestions() error {
 // whether it was put.
 func (p *readerPass) ask(message Recorded) (bool, error) {
 	asked := Asked{To: p.query.Questions}
-	switch p.query.Questions {
-	case config.IntakeQuestionsPerson:
+	switch {
+	case p.query.Questions.ForPerson():
 		answer, ok := ownership.Resolve(ownership.KindIntakeQuestion, ownership.Record{QuestionsToPerson: true}), true
 		step := PersonStep(p.name, message, p.rules)
 		if !answer.Owner.IsOperator() {
@@ -570,7 +570,7 @@ func (r *Reader) Test(ctx context.Context, number, question string) (TestWord, e
 	switch {
 	case question == "":
 		return "", errors.New("a test asks one question answered yes or no")
-	case query.Questions == config.IntakeQuestionsPerson:
+	case query.Questions.ForPerson():
 		return "", fmt.Errorf("query %s reserves its questions for the operator (questions: person), so its messages are not tested here", message.Query)
 	case !message.QuestionOpen():
 		return "", fmt.Errorf("message %s has no open question: only a message whose question is still open is tested", message.Number)
@@ -612,7 +612,7 @@ func (r *Reader) Answer(ctx context.Context, number string, decision Decision, r
 	switch {
 	case by != AnsweredByProductManager && by != AnsweredByOperator:
 		return Answer{}, fmt.Errorf("an answer is given by the Lead Product Manager or the operator, not %q", by)
-	case by == AnsweredByProductManager && query.Questions == config.IntakeQuestionsPerson:
+	case by == AnsweredByProductManager && query.Questions.ForPerson():
 		return Answer{}, fmt.Errorf("query %s reserves its questions for the operator (questions: person), so only he answers them", message.Query)
 	case message.Answer != nil:
 		return Answer{}, fmt.Errorf("message %s was already answered %s", message.Number, message.Answer.Decision)

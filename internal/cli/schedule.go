@@ -1102,7 +1102,7 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 	// With execution.upstream_branch set, an item that depends on work waiting
 	// for the team's merge on the branch this pull lands on is offered
 	// (orchestrator.Pull.TeamMerges).
-	if strings.TrimSpace(parts.config.Execution.UpstreamBranch) != "" {
+	if parts.config.Execution.NamesTeamBranch() {
 		pull.TeamMerges = parts.store
 		pull.TargetBranch = parts.worktrees.CurrentBranch
 	}

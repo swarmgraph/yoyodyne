@@ -15,6 +15,8 @@ import (
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 func designHoldSession(role domain.AgentRole, lane string) *Session {
@@ -126,6 +128,7 @@ func TestTheLeadProductManagerPutsTheLabelOnWithTheQuestion(t *testing.T) {
 		!strings.Contains(change.AppendNotes, "should a replacement survive a crash mid-write") {
 		t.Fatalf("change = %#v, want the label, who set it, and the question recorded", change)
 	}
+	crossing.Crossed(t, handoffs.ItemNeedsDesign, actionGives(t, reply, domain.RoleProductManager), labelledFor(change.AddLabels))
 }
 
 // Every role that may set the label is told what it does and that the harness

@@ -21,6 +21,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/landing"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 const designQuestion = "should a replacement that is interrupted mid-write leave the old file or nothing at all?"
@@ -69,6 +71,7 @@ func TestADevelopersRaiseReturnsItsItemLabelledNeedsDesign(t *testing.T) {
 	if tracker.Item.Status != "open" || !domain.NeedsDesign(tracker.Item.Labels) {
 		t.Fatalf("item = %#v, want it open and labelled %s", tracker.Item, domain.NeedsDesignLabel)
 	}
+	crossing.Crossed(t, handoffs.RunNeedsDesign, handoffs.By(asked(provider.RequestsMade()[0])), heldWith(tracker.Item))
 	if tracker.Item.Parking.Parked() {
 		t.Errorf("the item was parked %q; the label is what holds it", tracker.Item.Parking)
 	}

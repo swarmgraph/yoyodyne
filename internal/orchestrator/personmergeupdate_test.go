@@ -15,6 +15,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/review"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // These drive bringing a pull request a person is to merge up to date when
@@ -279,14 +281,17 @@ func TestConflictsBringingAWaitingPullRequestUpToDateAreRoundsUnderTheirOwnLimit
 		}
 		requests := fixture.provider.RequestsMade()
 		var prompt string
+		var took handoffs.Party
 		for _, request := range requests {
 			if request.Role == domain.RoleDeveloper {
 				prompt = request.Prompt
+				took = asked(request)
 			}
 		}
 		if !strings.Contains(prompt, "- feature.txt") || !strings.Contains(prompt, fmt.Sprintf("conflict round %d of %d", round, runstate.MaxUpToDateConflicts)) {
 			t.Fatalf("round %d: the developer was not handed the conflicting path and the round:\n%s", round, prompt)
 		}
+		crossing.Crossed(t, handoffs.UpdateConflict, landingGives, took)
 		if !after.WaitingForPersonMerge() {
 			t.Fatalf("round %d: run = %s/%s, want the settled change pushed and waiting again", round, after.Status, after.Phase)
 		}
@@ -345,6 +350,7 @@ func TestAWaitingPullRequestThatCannotBeBroughtUpToDateGoesToTheDevelopmentManag
 	if !after.WaitingForPersonMerge() || !strings.Contains(after.PersonMerge.UpdateRefused, "no developer session") {
 		t.Fatalf("wait = %#v, want it still waiting with the reason recorded", after.PersonMerge)
 	}
+	crossing.Crossed(t, handoffs.UpdateRefused, landingGives, publishedWith(after))
 	const told = "cannot bring this item's waiting pull request up to date"
 	if strings.Count(fixture.tracker.Notes, told) != 1 || !strings.Contains(fixture.tracker.Notes, "development manager decides") {
 		t.Fatalf("item notes:\n%s\nwant one note naming the development manager", fixture.tracker.Notes)

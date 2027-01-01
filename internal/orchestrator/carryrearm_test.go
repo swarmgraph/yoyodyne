@@ -10,6 +10,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // A re-arm the development manager records about a merge the forge dropped is
@@ -35,6 +37,7 @@ func TestTheWatchRearmsADroppedMergeItsDecisionNames(t *testing.T) {
 	if len(harness.forge.Requested) != 1 || harness.forge.Requested[0] != want {
 		t.Fatalf("merge requests = %#v, want the dropped request repeated as %#v", harness.forge.Requested, want)
 	}
+	crossing.Crossed(t, handoffs.MergeAskedAgain, decisionGives(carried[0].Decision), askedOfForge(harness.forge.Requested))
 	if len(harness.leases.promoted) != 1 || harness.leases.promoted[0] != "main" {
 		t.Fatalf("promotion leases = %#v, want the re-arm made under main's", harness.leases.promoted)
 	}

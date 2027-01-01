@@ -16,6 +16,8 @@ import (
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 const testLane = "reliability"
@@ -64,6 +66,7 @@ func TestALaneCreationCarriesTheLaneLabelInTheWriteThatAdmitsIt(t *testing.T) {
 	if len(tracker.created) != 2 {
 		t.Fatalf("created = %#v, want two admissions", tracker.created)
 	}
+	crossing.Crossed(t, handoffs.LaneWorkToBuild, actionGives(t, reply, domain.RoleProgramManager), crossing.ItemGoesTo(tracker.created[0].Executor))
 	if got := strings.Join(tracker.created[0].Labels, " "); got != testLane {
 		t.Errorf("first creation labels = %q, want the lane label applied though the reply named none", got)
 	}
@@ -315,6 +318,7 @@ func TestUnderPerItemApprovalALaneCreationIsPutToTheOperator(t *testing.T) {
 	if pending := session.Proposals(); len(pending) != 1 || pending[0].ID != "1.1" {
 		t.Fatalf("pending = %#v, want the proposal awaiting a decision", pending)
 	}
+	crossing.Crossed(t, handoffs.LaneWorkToApprove, actionGives(t, reply, domain.RoleProgramManager), handoffs.Of(putTo(t, session, "1.1")))
 
 	created, err := session.Approve(context.Background(), "1.1")
 	if err != nil {

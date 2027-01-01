@@ -17,6 +17,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // pageDesignBody is a design shaped as the dashboard page design was: a
@@ -146,6 +148,7 @@ func TestALandedDesignNamingPiecesWakesTheLeadProductManagerWhileEpicModeIsOn(t 
 	if err != nil || len(recorded) != 1 || recorded[0].DesignPiecesWoken == nil {
 		t.Fatalf("runs = %+v (%v), want the run marked as put to her", recorded, err)
 	}
+	crossing.Crossed(t, handoffs.DesignNamesPieces, handoffs.By(handoffs.Role(recorded[0].Document.Owner)), handoffs.Role(swept.Fired[0].Role))
 	again, err := f.trigger(work, decide).Fire(context.Background())
 	if err != nil || len(again.Fired) != 0 {
 		t.Fatalf("second Fire() = %+v (%v), want nothing fired for a landing already put to her", again, err)

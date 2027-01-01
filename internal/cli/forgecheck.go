@@ -134,7 +134,7 @@ func checkForge(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	branchDone := make(chan struct{})
 	go func() {
 		defer close(branchDone)
-		if parts.config.Execution.UpstreamBranch == "" {
+		if !parts.config.Execution.NamesTeamBranch() {
 			// No update can be due, so none is left shown as refused.
 			sayNotKept(maystart.KeepUpdateOf(parts.stateRoot, parts.config.Product.ID, ""))
 			return
@@ -154,7 +154,7 @@ func checkForge(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	var teamRepairErr error
 	go func() {
 		defer close(teamRepairDone)
-		if parts.config.Execution.UpstreamBranch == "" {
+		if !parts.config.Execution.NamesTeamBranch() {
 			return
 		}
 		output.TeamFeedbackRepairs, teamRepairErr = feedbackRepairerFrom(parts).CarryOut(ctx)
