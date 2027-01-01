@@ -258,6 +258,9 @@ func (s Standing) renderRunning() string {
 			if run.Environments != "" {
 				fmt.Fprintf(&rendered, "    %s\n", run.Environments)
 			}
+			if run.ProcessStop != "" {
+				fmt.Fprintf(&rendered, "    %s\n", run.ProcessStop)
+			}
 		}
 		rendered.WriteString(remainder(further, "developer run"))
 	}
@@ -633,6 +636,9 @@ func (s Standing) renderPaused() string {
 		}
 		if run.Environments != "" {
 			fmt.Fprintf(&rendered, "    %s\n", run.Environments)
+		}
+		if run.ProcessStop != "" {
+			fmt.Fprintf(&rendered, "    %s\n", run.ProcessStop)
 		}
 	}
 	rendered.WriteString(remainder(further, "run"))

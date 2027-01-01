@@ -27,5 +27,15 @@ func (r RunRequest) WatchSession(programs []string, endOnStop bool, record func(
 			r.Watch.Crowded(crowding)
 		}
 	}
+	watch.Told = func(number int, again bool) *execution.ProcessStop {
+		if r.Watch.Told == nil {
+			return nil
+		}
+		stop := r.Watch.Told(number, again)
+		if stop != nil {
+			_ = record(stop.Describe())
+		}
+		return stop
+	}
 	return &watch
 }

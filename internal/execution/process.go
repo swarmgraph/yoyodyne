@@ -623,6 +623,11 @@ drain:
 			if observer != nil {
 				observer(output)
 			}
+			if stop := command.Watch.takeEnding(); stop != nil && repliedAt.IsZero() {
+				result.Stops = append(result.Stops, *stop)
+				result.EndedForProcesses = true
+				stopProcess()
+			}
 			switch {
 			case !repliedAt.IsZero():
 				linesAfterReply++

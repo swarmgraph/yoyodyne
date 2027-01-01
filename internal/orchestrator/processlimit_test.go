@@ -2,11 +2,13 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -229,5 +231,195 @@ func TestWhatAStopCouldNotEndIsNamedOnTheRun(t *testing.T) {
 	left := run.withUnstopped([]execution.LeftProcess{{PID: 7, Command: "git", Why: "found again"}})
 	if len(left) != 2 || left[0].Why != "found again" || left[1].PID != 8 || run.unstopped != nil {
 		t.Fatalf("left = %+v, still held %+v", left, run.unstopped)
+	}
+}
+
+// wentOn is a stop of a command in a developer's session that went on.
+func wentOn() execution.ProcessStop {
+	return execution.ProcessStop{
+		At: time.Now().UTC(), Whose: string(domain.RoleDeveloper), Command: "make test", Held: 1412, RunHeld: 1430, Limit: 1333, UserTotal: 9000,
+		Programs: []execution.ProgramCount{{Name: "git", Count: 1377}},
+	}
+}
+
+// stoppingSession is a developer whose first session has a command stopped, and
+// then does whatever then does before it ends.
+type stoppingSession struct {
+	backend.Backend
+	asked int
+	then  func(request backend.RunRequest, result *backend.RunResult)
+}
+
+func (s *stoppingSession) Run(ctx context.Context, request backend.RunRequest) (backend.RunResult, error) {
+	result, err := s.Backend.Run(ctx, request)
+	if err != nil || request.Role != domain.RoleDeveloper {
+		return result, err
+	}
+	s.asked++
+	if s.asked == 1 {
+		request.Watch.Stopped(wentOn())
+		if s.then != nil {
+			s.then(request, &result)
+		}
+	}
+	return result, nil
+}
+
+// The check reads the stop from the record the watch names, and the harness's
+// mark, made when it sees the refusal, lets the next command run.
+func TestADeveloperWhoseSessionWentOnIsToldAtTheirNextCommand(t *testing.T) {
+	t.Parallel()
+
+	tracker := newOutcomeTracker()
+	provider := orchestratortest.RoleBackend(writeFeature, approveVerdict)
+	session := &stoppingSession{Backend: provider}
+	session.then = func(request backend.RunRequest, _ *backend.RunResult) {
+		stop, err := runstate.UntoldStopIn(request.Watch.Record)
+		if err != nil || stop == nil || stop.Number != 1 || !strings.Contains(stop.Refusal(), stoppedWords) {
+			t.Errorf("the check before the next command reads %+v, %v, want the stop", stop, err)
+		}
+		if ending := request.Watch.Told(1, false); ending != nil {
+			t.Errorf("the session was ended with %+v", ending)
+		}
+		if stop, err := runstate.UntoldStopIn(request.Watch.Record); err != nil || stop != nil {
+			t.Errorf("the check before the command after it reads %+v, %v, want nothing", stop, err)
+		}
+		// The mark was saved, so a refusal that crossed it ends nothing.
+		if ending := request.Watch.Told(1, true); ending != nil {
+			t.Errorf("the session was ended with %+v though it is recorded as told", ending)
+		}
+	}
+	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, session, []string{"exit 0"})
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil || outcome.RepairAttempts != 0 {
+		t.Fatalf("Run() = %#v, %v, want the change landed with no repair", outcome, err)
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil || len(state.ProcessStops) != 1 || state.ProcessStops[0].ToTell || state.ProcessStops[0].ToldAt == nil {
+		t.Fatalf("stops = %+v, %v, want the one, with when the developer was told", state.ProcessStops, err)
+	}
+}
+
+// unmarkable is a store that cannot save that a developer was told.
+type unmarkable struct{ *runstate.Store }
+
+func (s unmarkable) Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error) {
+	if _, marks := update.(runstate.ProcessStopsTold); marks {
+		return runstate.State{}, errors.New("the disk is full")
+	}
+	return s.Store.Update(ctx, runID, update)
+}
+
+func TestASessionWhoseMarkCannotBeSavedIsEndedAndHandedBack(t *testing.T) {
+	t.Parallel()
+
+	tracker := newOutcomeTracker()
+	provider := orchestratortest.RoleBackend(writeFeature, approveVerdict)
+	session := &stoppingSession{Backend: provider}
+	session.then = func(request backend.RunRequest, result *backend.RunResult) {
+		if ending := request.Watch.Told(1, false); ending != nil {
+			t.Errorf("the session was ended at its first refusal with %+v", ending)
+		}
+		ending := request.Watch.Told(1, true)
+		if ending == nil {
+			t.Fatal("the session goes on being refused")
+		}
+		result.IsError, result.FinalText = true, ""
+		result.Process.Status, result.Process.EndedForProcesses, result.Process.Stops = execution.ProcessFailed, true, []execution.ProcessStop{*ending}
+	}
+	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, session, []string{"exit 0"})
+	pipeline.Store = unmarkable{store}
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil || outcome.RepairAttempts != 1 || outcome.TransientRelaunches != 0 {
+		t.Fatalf("Run() = %#v, %v, want one repair and then the change landed", outcome, err)
+	}
+	requests := provider.RequestsForRole(domain.RoleDeveloper)
+	if len(requests) != 2 || strings.Count(requests[1].Prompt, stoppedWords) != 1 || !strings.Contains(requests[1].Prompt, "could not record that it had") {
+		t.Fatalf("%d sessions, want the ended one and a repair that says why once", len(requests))
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil || len(state.ProcessStops) != 1 || state.ProcessStops[0].Ended != execution.EndedToldUnsaved || !state.ProcessStops[0].HandedBack {
+		t.Fatalf("stops = %+v, %v, want the one, handed back", state.ProcessStops, err)
+	}
+}
+
+// A session that ended before it was told has the words at the top of the run's
+// next prompt, and only that one. An attempt the provider refused did not reach
+// the developer, so it does not count.
+func TestAStopASessionWasNotToldOfOpensTheNextPromptOnce(t *testing.T) {
+	t.Parallel()
+
+	tracker := newOutcomeTracker()
+	provider := orchestratortest.RoleBackend(writeFeature, repairVerdict, repairVerdict, approveVerdict)
+	session := &stoppingSession{Backend: provider}
+	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, session, []string{"exit 0"})
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil || outcome.Status != runstate.StatusSucceeded {
+		t.Fatalf("Run() = %#v, %v", outcome, err)
+	}
+	requests := provider.RequestsForRole(domain.RoleDeveloper)
+	if len(requests) != 3 {
+		t.Fatalf("the developer was invoked %d times, want 3", len(requests))
+	}
+	if !strings.HasPrefix(requests[1].Prompt, "# What the harness stopped in your last session") || strings.Count(requests[1].Prompt, stoppedWords) != 1 {
+		t.Fatalf("the next prompt does not open with the words:\n%.400s", requests[1].Prompt)
+	}
+	if strings.Contains(requests[0].Prompt+requests[2].Prompt, stoppedWords) {
+		t.Fatal("the words are in another prompt too")
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil || len(state.UntoldStops()) != 0 || state.ProcessStops[0].ToldAt == nil {
+		t.Fatalf("stops = %+v, %v, want it told", state.ProcessStops, err)
+	}
+}
+
+// A prompt the developer never answered, because the attempt failed first, may
+// not have reached them, so the next one says it again.
+func TestAStopIsStillToBeToldAfterAPromptThatReachedNobody(t *testing.T) {
+	t.Parallel()
+
+	run := &activeRun{state: runstate.State{RunID: "run-x", ProcessStops: runstate.WithProcessStop(nil, wentOn())}}
+	run.pipeline = Pipeline{Store: unmarkable{}}
+	prompt, told := run.openWithUntoldStops("the work")
+	if !strings.HasSuffix(prompt, "\n\nthe work") || len(told) != 1 || len(run.state.UntoldStops()) != 0 {
+		t.Fatalf("prompt = %q, told = %v, stops = %+v", prompt, told, run.state.ProcessStops)
+	}
+	run.markStops(told, time.Time{})
+	if again, _ := run.openWithUntoldStops("the work"); again != prompt {
+		t.Fatalf("the next prompt is %q, want the words again", again)
+	}
+}
+
+// The harness restarts between the stop and the developer's next command: the
+// stop is in the record the next process loads, and it tells the developer.
+func TestAStopIsStillToldAfterTheHarnessRestarts(t *testing.T) {
+	t.Parallel()
+
+	repository, worktreeRoot, store := restartableFixture(t)
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+	first := orchestratortest.RoleBackend(writeFeature, approveVerdict)
+	ctx, restart := context.WithCancelCause(context.Background())
+	defer restart(nil)
+	session := &stoppingSession{Backend: first, then: func(_ backend.RunRequest, result *backend.RunResult) {
+		restart(RedeployDrain{At: time.Now(), Bound: 15 * time.Minute, SessionID: "watch-before"})
+		result.IsError, result.FinalText, result.Process.Status = true, "", execution.ProcessCancelled
+	}}
+	paused, err := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, session, []string{"exit 0"}), session).Run(ctx, tracker.Item.ID)
+	if err != nil || !paused.Paused {
+		t.Fatalf("Run() = %#v, %v, want it stopped for the restart", paused, err)
+	}
+	stored, err := store.Load(paused.RunID)
+	if err != nil || len(stored.UntoldStops()) != 1 {
+		t.Fatalf("stops after the restart = %+v, %v, want one still to be told", stored.ProcessStops, err)
+	}
+
+	second := orchestratortest.RoleBackend(writeFeature, approveVerdict)
+	outcome, err := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, second, []string{"exit 0"}), second).Run(context.Background(), tracker.Item.ID)
+	if err != nil || outcome.RunID != paused.RunID {
+		t.Fatalf("resumed Run() = %#v, %v", outcome, err)
+	}
+	requests := second.RequestsForRole(domain.RoleDeveloper)
+	if len(requests) == 0 || strings.Count(requests[0].Prompt, stoppedWords) != 1 {
+		t.Fatalf("%d sessions after the restart, want the first told of the stop", len(requests))
 	}
 }

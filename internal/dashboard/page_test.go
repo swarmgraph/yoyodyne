@@ -1310,6 +1310,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"card-moves-on": {
 			`<p class="card-run-flight">in flight — running the checks, 22 minutes elapsed, $5.80 so far, in developer slot 1, which prefers the reliability label</p>`,
 			"<li>claude-code · claude-opus-5 · account default</li>", "<li>newest result: the checks passed, 14:14 UTC</li>",
+			// The last command stopped for holding too many processes, once.
+			"<li>the harness stopped make test, started by the developer's session, at 2026-09-19 07:09 PDT: it held 1,412 processes and one run may hold 1,333; the developer has not been told yet</li>",
 		},
 		"card-waits": {"<li>not being worked on: waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT</li>"},
 		// What waits on a role about the item itself is whole on its card.
@@ -1327,6 +1329,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<h2 id="card-heading" class="popup-title">Triage names the phase a run stopped in</h2>`,
 			`<p class="card-run-preserved">preserved: stopped, in review — work preserved</p>`,
 			"reason: review: the reviewer asked for repair 3 times",
+			"<li>the harness stopped the check make race at 2026-09-19 06:12 PDT: it held 1,500 processes and one run may hold 1,333</li>",
 			// The fields the item's record does not hold are named together in
 			// the card's one last line rather than a row each.
 			"<dt>Not recorded</dt>\n              <dd>Held by, Relevant goals — goals the change must not break, Parent</dd>",

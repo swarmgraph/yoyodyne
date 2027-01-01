@@ -112,6 +112,15 @@ type streamParser struct {
 	// lineMasked says the line being parsed was changed by the harness's secret
 	// masking before it arrived (execution.Output.Masked).
 	lineMasked bool
+	// toldOfStop is called with the number of a stop over the process limit when
+	// a shell command's result shows the session was told of it
+	// (execution.ProcessWatch.SessionTold). commandLines is the line each shell
+	// command still going was sent on, and toldLines the line each stop was first
+	// told on, which together say whether a command refused for a stop was sent
+	// after the session had already been told of it.
+	toldOfStop   func(number int, again bool)
+	commandLines map[string]int
+	toldLines    map[int]int
 	// messageUsage is what each assistant message reported using, read only
 	// when the invocation never reaches its terminal. See partialusage.go.
 	messageUsage messageUsage
@@ -704,6 +713,7 @@ func (p *streamParser) parseMessage(messageType string, raw json.RawMessage, par
 				"input_bytes": len(block.Input),
 			}
 			p.tools.Start(block.ID, block.Name, toolKind(block.Name), parent)
+			p.commandSent(block)
 			// A call to a tool named after one of the harness's blocks is the
 			// role's reply sent down the wrong channel, so what it was handed is
 			// kept for the harness to hand back (backend.ToolCall.Content).
@@ -731,6 +741,7 @@ func (p *streamParser) parseMessage(messageType string, raw json.RawMessage, par
 			}
 		case "tool_result":
 			p.tools.Finish(block.ToolUseID, toolOutcome(block))
+			p.commandAnswered(block)
 			payload := map[string]any{
 				"tool_use_id":   block.ToolUseID,
 				"is_error":      block.IsError,
@@ -881,6 +892,46 @@ func carriesNoToolCalls(eventType string) bool {
 		return true
 	}
 	return strings.HasPrefix(eventType, "control_")
+}
+
+// commandSent notes where in the stream a shell command was sent.
+func (p *streamParser) commandSent(block contentBlock) {
+	if block.Name != guardMatcher || p.toldOfStop == nil {
+		return
+	}
+	if p.commandLines == nil {
+		p.commandLines = map[string]int{}
+	}
+	p.commandLines[block.ID] = p.lines
+}
+
+// commandAnswered reads a shell command's result for the words of a stop the
+// harness's check refused it with. Commands sent together may each be refused
+// for one stop; only one sent after an earlier refusal was answered is told of
+// the stop again.
+func (p *streamParser) commandAnswered(block contentBlock) {
+	sent, shell := p.commandLines[block.ToolUseID]
+	if !shell {
+		return
+	}
+	delete(p.commandLines, block.ToolUseID)
+	if !block.IsError {
+		return
+	}
+	number, refused := execution.RefusedForStop(contentText(block.Content))
+	if !refused {
+		return
+	}
+	first, told := p.toldLines[number]
+	if !told {
+		if p.toldLines == nil {
+			p.toldLines = map[int]int{}
+		}
+		p.toldLines[number] = p.lines
+	} else if sent <= first {
+		return
+	}
+	p.toldOfStop(number, told)
 }
 
 // toolOutcome is what a tool_result says became of its call. A refusal is told

@@ -63,6 +63,7 @@ var runRecordPathSites = map[string]string{
 	"(*Store).whatIsLeft":      "reads a record that would not load for its work item and status alone, so the run index can say whether it may be a run in flight; it writes nothing",
 	"(*Store).unreadableStale": "looks at the size and time of a record the run index holds as unreadable, to decide whether to read it again; it writes nothing",
 	"(*Store).unreadableAt":    "names the file of a record a listing could not read, so a surface can say where it is; it reads and writes nothing",
+	"(*Store).RecordPath":      "names a run record's file for the harness's check before a developer's shell command, which opens it for reading alone (UntoldStopIn)",
 	"(*RecordMemo).read":       "stamps a record's file to tell whether what an earlier reading decoded of it is still the file on disk, and otherwise reads it through load; it writes nothing",
 	"(*RecordMemo).keepPrice":  "names a run record's file so a kept price can be checked against the stamp the memo took before reading it; it reads and writes nothing",
 }

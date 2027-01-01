@@ -2,6 +2,7 @@ package claudecode
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -65,5 +66,78 @@ func TestASessionIsWatchedAndOneEndedForItsProcessesSaysSo(t *testing.T) {
 		if !result.IsError || !strings.Contains(result.DescribeFailure(), words) || result.TransientFailure != nil || result.ProviderOutage != nil {
 			t.Fatalf("%s: result = %+v, want a failure that says why and nothing of the provider", role, result)
 		}
+	}
+}
+
+// toldRunner hands a session's lines to the adapter as the process runner does.
+type toldRunner struct {
+	command execution.Command
+	lines   []string
+}
+
+func (r *toldRunner) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	r.command = command
+	for _, line := range r.lines {
+		observer(execution.Output{Stream: execution.StreamStdout, Text: line})
+	}
+	return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
+}
+
+func sentLine(id, tool string) string {
+	return `{"type":"assistant","message":{"id":"m-` + id + `","content":[{"type":"tool_use","id":"` + id + `","name":"` + tool + `","input":{"command":"ls"}}]}}`
+}
+
+// refusedLine is a refused command's result as Claude Code 2.1 writes it: the
+// hook's reason after its own opening words, marked as an error.
+func refusedLine(id string, stop execution.ProcessStop) string {
+	content, _ := json.Marshal("PreToolUse:Bash hook error: " + stop.Refusal())
+	return `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"` + id + `","is_error":true,"content":` + string(content) + `}]}}`
+}
+
+func TestARefusedCommandTellsTheHarnessTheDeveloperWasTold(t *testing.T) {
+	t.Parallel()
+
+	first := execution.ProcessStop{Number: 1, Whose: "developer", Command: "make test", Held: 1412, Limit: 1333}
+	second := first
+	second.Number = 2
+	type call struct {
+		number int
+		again  bool
+	}
+	printed, _ := json.Marshal(first.Refusal())
+	for name, test := range map[string]struct {
+		lines []string
+		want  []call
+	}{
+		"one refused":                   {[]string{sentLine("a", "Bash"), refusedLine("a", first)}, []call{{1, false}}},
+		"two sent together":             {[]string{sentLine("a", "Bash"), sentLine("b", "Bash"), refusedLine("a", first), refusedLine("b", first)}, []call{{1, false}}},
+		"another sent after the answer": {[]string{sentLine("a", "Bash"), refusedLine("a", first), sentLine("b", "Bash"), refusedLine("b", first)}, []call{{1, false}, {1, true}}},
+		"a later stop":                  {[]string{sentLine("a", "Bash"), refusedLine("a", first), sentLine("b", "Bash"), refusedLine("b", second)}, []call{{1, false}, {2, false}}},
+		"another tool's result":         {[]string{sentLine("a", "Read"), refusedLine("a", first)}, nil},
+		"a command that ran and printed the words": {[]string{sentLine("a", "Bash"),
+			`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":false,"content":` + string(printed) + `}]}}`}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var calls []call
+			runner := &toldRunner{lines: append(append([]string{toolStreamInit}, test.lines...), toolStreamResult)}
+			if _, err := (Backend{StateRoot: testState, Runner: runner, Clock: fixedClock{}}).Run(context.Background(), backendapi.RunRequest{
+				RunID: testRunID, Role: domain.RoleDeveloper, WorkingDirectory: t.TempDir(), ScratchDirectory: testScratch, Prompt: "work",
+				Watch: &execution.ProcessWatch{Record: "/state of/run.json", Told: func(number int, again bool) *execution.ProcessStop {
+					calls = append(calls, call{number, again})
+					return nil
+				}},
+			}); err != nil {
+				t.Fatalf("Run() error = %v", err)
+			}
+			if !slices.Equal(calls, test.want) {
+				t.Fatalf("told = %v, want %v", calls, test.want)
+			}
+			settings, _ := optionValue(runner.command.Args, "--settings")
+			if !strings.Contains(settings, execution.RunRecordVariable+"='/state of/run.json' ") {
+				t.Fatalf("the check before a command is not given the run's record: %s", settings)
+			}
+		})
 	}
 }

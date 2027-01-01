@@ -1804,6 +1804,9 @@ func printRunHistory(writer io.Writer, history runstate.RunHistory, workItemID s
 			printQueueReview(writer, run.FailingCheck.QueueReview)
 			reviewed = true
 		}
+		if workItemID != "" && run.ProcessStop != "" {
+			fmt.Fprintf(writer, "  %s\n", run.ProcessStop)
+		}
 		printRunQueue(writer, run)
 		printRunRouting(writer, run)
 		printRunArtifacts(writer, run)

@@ -3,6 +3,8 @@ package execution
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +33,9 @@ const (
 	EndedThirdTime StopEnding = "third_time"
 	// EndedNotTold is a session that cannot be told of a stop while it goes on.
 	EndedNotTold StopEnding = "cannot_be_told"
+	// EndedToldUnsaved is a session that was told of a stop and then refused a
+	// command for it again, because that it was told could not be saved.
+	EndedToldUnsaved StopEnding = "told_not_saved"
 )
 
 // ProgramCount is how many of a stopped command's processes ran one program.
@@ -71,6 +76,11 @@ type ProcessStop struct {
 	// HandedBack says a stop that ended a developer's session has been handed
 	// to the developer. The run's record keeps it.
 	HandedBack bool `json:"handed_back,omitempty"`
+	// ToTell says the developer whose session it was has still to be told of it,
+	// and ToldAt when they were. The run's record keeps both. An entry with
+	// neither was written before they were kept, and is taken as told.
+	ToTell bool       `json:"to_tell,omitempty"`
+	ToldAt *time.Time `json:"told_at,omitempty"`
 }
 
 // EndedTheSession reports a session the stop cut short, whose work therefore
@@ -133,6 +143,8 @@ func (s ProcessStop) Describe() string {
 		said.WriteString(" This was the third time in one session, so the harness ended the session.")
 	case EndedNotTold:
 		said.WriteString(" The harness ended the session to say so.")
+	case EndedToldUnsaved:
+		said.WriteString(" The harness told the session so and could not record that it had, so it ended the session instead of refusing its commands again and again.")
 	}
 	if len(s.Left) > 0 {
 		names := make([]string, 0, len(s.Left))
@@ -140,6 +152,62 @@ func (s ProcessStop) Describe() string {
 			names = append(names, fmt.Sprintf("process %d, %s; %s", process.PID, process.Command, process.Why))
 		}
 		said.WriteString(" Still running: " + strings.Join(names, ". ") + ".")
+	}
+	return said.String()
+}
+
+// Refusal is what a developer's session is told in place of its next shell
+// command's output: what was stopped, which stop it was, and that the command
+// did not run. RefusedForStop reads the number back.
+func (s ProcessStop) Refusal() string {
+	return fmt.Sprintf("%s This is stop %d of this run. %s", s.Describe(), s.Number, notRunLine)
+}
+
+const notRunLine = "This command was not run. Run it again if you still need it."
+
+var refusedForStop = regexp.MustCompile(`This is stop (\d+) of this run\. ` + regexp.QuoteMeta(notRunLine))
+
+// RefusedForStop is the number of the stop a refused command's result carries
+// the words of (Refusal), and false for any other result.
+func RefusedForStop(result string) (int, bool) {
+	found := refusedForStop.FindStringSubmatch(result)
+	if found == nil {
+		return 0, false
+	}
+	number, err := strconv.Atoi(found[1])
+	return number, err == nil
+}
+
+// Line is the stop in one line, as status and the run's card say it. when says
+// a time as the surface does.
+func (s ProcessStop) Line(when func(time.Time) string) string {
+	var said strings.Builder
+	whose := "the " + s.Whose + "'s session"
+	switch {
+	case s.Command == "":
+		fmt.Fprintf(&said, "the harness ended %s at %s: its run", whose, when(s.At))
+	case s.Whose == StoppedCheck:
+		fmt.Fprintf(&said, "the harness stopped the check %s at %s: it", s.Command, when(s.At))
+	default:
+		fmt.Fprintf(&said, "the harness stopped %s, started by %s, at %s: it", s.Command, whose, when(s.At))
+	}
+	held := s.Held
+	if s.Command == "" {
+		held = s.RunHeld
+	}
+	if held > s.Limit {
+		fmt.Fprintf(&said, " held %s processes and one run may hold %s", thousands(held), thousands(s.Limit))
+	} else {
+		fmt.Fprintf(&said, " held %s of the run's %s processes, and one run may hold %s", thousands(held), thousands(s.RunHeld), thousands(s.Limit))
+	}
+	if s.Command != "" && s.EndedTheSession() {
+		said.WriteString("; the session was ended too")
+	}
+	switch {
+	case s.ToTell:
+		said.WriteString("; the developer has not been told yet")
+	case s.ToldAt != nil:
+		said.WriteString("; the developer was told at " + when(*s.ToldAt))
 	}
 	return said.String()
 }

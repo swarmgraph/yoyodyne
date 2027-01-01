@@ -1,8 +1,12 @@
 package runstate
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +18,33 @@ import (
 // processes than one run may (internal/execution, runwatch.go) is an entry on
 // the run (State.ProcessStops), and what the developer is told of it is made
 // from the entry.
+
+// RecordPath is the file one run's record is kept in, for the harness's check
+// before a developer's shell command, which only reads it (UntoldStopIn).
+func (s *Store) RecordPath(runID string) (string, error) { return s.statePath(runID) }
+
+// UntoldStopIn is the oldest stop a run's record file holds that the developer
+// has still to be told of, and nil where there is none. It reads the stops and
+// nothing else of the record, so a record a newer build wrote is read too.
+func UntoldStopIn(path string) (*execution.ProcessStop, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open run state: %w", err)
+	}
+	defer file.Close()
+	var record struct {
+		ProcessStops []execution.ProcessStop `json:"process_stops"`
+	}
+	if err := json.NewDecoder(io.LimitReader(file, maxEncodedStateBytes)).Decode(&record); err != nil {
+		return nil, fmt.Errorf("decode the stops in run state: %w", err)
+	}
+	for index := range record.ProcessStops {
+		if record.ProcessStops[index].ToTell {
+			return &record.ProcessStops[index], nil
+		}
+	}
+	return nil, nil
+}
 
 // MaxProcessStops is how many stops a run's record keeps.
 const MaxProcessStops = 10
@@ -30,22 +61,75 @@ func (u ProcessStopRecorded) apply(state *State) (bool, error) {
 	return true, nil
 }
 
+// ProcessStopsTold marks the numbered stops as ones the developer was told of
+// at At, and as still to be told where At is zero, which is a prompt that
+// carried their words and never reached the developer.
+type ProcessStopsTold struct {
+	Numbers []int
+	At      time.Time
+}
+
+func (u ProcessStopsTold) apply(state *State) (bool, error) {
+	stops, changed := u.Mark(state.ProcessStops)
+	state.ProcessStops = stops
+	return changed, nil
+}
+
+// Mark is the change made to a list of stops, without changing the list it was
+// given, and whether it changed any.
+func (u ProcessStopsTold) Mark(stops []execution.ProcessStop) ([]execution.ProcessStop, bool) {
+	marked, changed := slices.Clone(stops), false
+	for index := range marked {
+		stop := &marked[index]
+		if !slices.Contains(u.Numbers, stop.Number) || stop.ToTell == u.At.IsZero() {
+			continue
+		}
+		stop.ToTell, stop.ToldAt, changed = u.At.IsZero(), nil, true
+		if !u.At.IsZero() {
+			at := u.At
+			stop.ToldAt = &at
+		}
+	}
+	return marked, changed
+}
+
+// UntoldStops is the stops the developer has still to be told of, the oldest
+// first.
+func (s State) UntoldStops() []execution.ProcessStop {
+	var untold []execution.ProcessStop
+	for _, stop := range s.ProcessStops {
+		if stop.ToTell {
+			untold = append(untold, stop)
+		}
+	}
+	return untold
+}
+
+// LatestProcessStopSays is the run's latest stop in one line, and empty for a
+// run that has had none.
+func (s State) LatestProcessStopSays() string {
+	if len(s.ProcessStops) == 0 {
+		return ""
+	}
+	return s.ProcessStops[len(s.ProcessStops)-1].Line(LocalStamp)
+}
+
 // WithProcessStop is stops with stop added and numbered, without changing the
-// list it was given. Past MaxProcessStops the oldest goes, one that is still
-// owed to the developer last.
+// list it was given. A stop in a developer's session is one the developer has
+// still to be told of. Past MaxProcessStops the oldest the developer knows of
+// goes, then the oldest that did not end their session.
 func WithProcessStop(stops []execution.ProcessStop, stop execution.ProcessStop) []execution.ProcessStop {
 	stop.Number, stop.HandedBack = 1, false
+	stop.ToTell, stop.ToldAt = stop.Whose == string(domain.RoleDeveloper), nil
 	if len(stops) > 0 {
 		stop.Number = stops[len(stops)-1].Number + 1
 	}
 	kept := append(append([]execution.ProcessStop(nil), stops...), stop)
 	for len(kept) > MaxProcessStops {
-		oldest := 0
-		for index, one := range kept[:len(kept)-1] {
-			if !processStopOwed(one) {
-				oldest = index
-				break
-			}
+		older := kept[:len(kept)-1]
+		oldest := slices.IndexFunc(older, func(one execution.ProcessStop) bool { return !one.ToTell && !processStopOwed(one) })
+		if oldest < 0 {
+			oldest = max(slices.IndexFunc(older, func(one execution.ProcessStop) bool { return !processStopOwed(one) }), 0)
 		}
 		kept = append(kept[:oldest], kept[oldest+1:]...)
 	}
