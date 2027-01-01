@@ -4801,7 +4801,7 @@ func (a *activeRun) checkCandidateWhole(ctx context.Context, limit int) (bool, e
 // to merge, so it is checked whole here as it always was. Which queue it would
 // reach is queueChecksThisChangeWhole's question.
 func (a *activeRun) queueChecksCandidateWhole() bool {
-	return a.pipeline.automatic() && a.admitsToMergeQueue()
+	return a.admitsToMergeQueue()
 }
 
 // replayStopEnds is how a repair loop ends on a replay charged past the
@@ -9624,7 +9624,7 @@ func (a *activeRun) complete(ctx context.Context) (Outcome, error) {
 // and left for a person to merge: integration is not automatic, nothing was
 // promoted, and the record holds the request the change was published through.
 func (a *activeRun) awaitsPersonMerge() bool {
-	return !a.pipeline.automatic() && a.outcome.Integration == nil && a.state.Integration == nil &&
+	return a.landing().ByPerson() && a.outcome.Integration == nil && a.state.Integration == nil &&
 		a.state.PullRequest != nil && a.state.PullRequest.Number > 0 && !a.outcome.Escalated()
 }
 
@@ -11958,8 +11958,16 @@ func failureStatus(ctx context.Context, err error) runstate.Status {
 	return statusForContext(ctx)
 }
 
+// landing is how an approved change of this pipeline's runs lands, asked of the
+// one function that says so (config.Config.ChangeLands).
+func (p Pipeline) landing() config.ChangeLanding {
+	return p.Config.ChangeLands(p.intentLanding)
+}
+
+// automatic reports that the harness lands the change, itself or through its
+// merge queue, rather than leaving it for a person to merge.
 func (p Pipeline) automatic() bool {
-	return p.Config.Approvals.Integration == domain.ApprovalAutomatic
+	return !p.landing().ByPerson()
 }
 
 // validateIndependentInvocations refuses to integrate work whose developer and
@@ -12016,32 +12024,11 @@ func (p Pipeline) validate() error {
 }
 
 func (p Pipeline) developer() config.AgentConfig {
-	return p.agentForRole(domain.RoleDeveloper)
+	return p.Config.AgentForRole(domain.RoleDeveloper)
 }
 
 func (p Pipeline) reviewer() config.AgentConfig {
-	return p.agentForRole(domain.RoleReviewer)
-}
-
-func (p Pipeline) agentForRole(role domain.AgentRole) config.AgentConfig {
-	for _, name := range p.agentNames() {
-		agent := p.Config.Agents[name]
-		if agent.Role == role {
-			return agent
-		}
-	}
-	return config.AgentConfig{}
-}
-
-// agentNames lists the configured agents in a fixed order, so the same
-// configuration always resolves a role to the same agent.
-func (p Pipeline) agentNames() []string {
-	names := make([]string, 0, len(p.Config.Agents))
-	for name := range p.Config.Agents {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
+	return p.Config.AgentForRole(domain.RoleReviewer)
 }
 
 // runsOnCompiledAdapter reports a configured backend this build can actually

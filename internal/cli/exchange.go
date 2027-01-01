@@ -214,7 +214,7 @@ func (v exchangeVoice) now() time.Time {
 }
 
 func (v exchangeVoice) Answer(ctx context.Context, question exchange.Question) (exchange.Spoken, error) {
-	name := agentNameForRole(v.config, question.Role)
+	name := v.config.AgentNameForRole(question.Role)
 	if name == "" {
 		return exchange.Spoken{}, fmt.Errorf("no %s agent is configured, so there is nobody to ask", question.Role)
 	}

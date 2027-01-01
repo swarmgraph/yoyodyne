@@ -194,12 +194,7 @@ func (p Pipeline) routingStore() (RoutingStore, bool) {
 // developerName is the configured developer agent's name, which endpoint
 // resolution reads the developer's defaults under.
 func (p Pipeline) developerName() string {
-	for _, name := range p.agentNames() {
-		if p.Config.Agents[name].Role == domain.RoleDeveloper {
-			return name
-		}
-	}
-	return ""
+	return p.Config.AgentNameForRole(domain.RoleDeveloper)
 }
 
 // slotPair is the explicit endpoint pair configured for a slot, resolved now,

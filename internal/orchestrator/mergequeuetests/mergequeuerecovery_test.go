@@ -447,7 +447,7 @@ func TestAReleasedCodeRunWithPassedChecksIsHandedBackAsFailedWithoutThem(t *test
 
 	f, runs, handback := testharness.ReleasedRunHandback(t)
 	f.Tracker.Item.Status = "in_progress"
-	if err := (orchestrator.MergeQueueRunHandback{Store: runs, Tracker: f.Tracker}).HandBack(context.Background(), f.Entry, handback); err != nil {
+	if _, err := (orchestrator.MergeQueueRunHandback{Store: runs, Tracker: f.Tracker}).HandBack(context.Background(), f.Entry, handback); err != nil {
 		t.Fatalf("HandBack() error = %v, want the hand-back saved", err)
 	}
 	saved := f.Run.LatestSaved()

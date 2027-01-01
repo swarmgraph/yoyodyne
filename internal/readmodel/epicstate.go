@@ -22,6 +22,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -1468,7 +1469,7 @@ func (s *epicStandings) otherHolds(id string) []EpicWait {
 	_, heldForHer := s.heldRevisionWait(id)
 	_, written := s.writtenDocumentWait(id)
 	if slices.Contains(item.Labels, domain.NeedsDesignLabel) && !heldForHer && !written {
-		waits = append(waits, s.wait(id, MoverArchitect, "design", "%s", epicHoldSays[backlog.HeldForDesign]))
+		waits = append(waits, s.wait(id, ownership.ResolveNeedsDesign(), "design", "%s", epicHoldSays[backlog.HeldForDesign]))
 	}
 	return waits
 }

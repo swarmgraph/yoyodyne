@@ -46,7 +46,7 @@ type epicChecks struct {
 const epicCheckSource = "harness.epic-check"
 
 func epicChecksFrom(parts components) orchestrator.ScheduleEpicChecks {
-	if parts.branchReviews == nil || agentNameForRole(parts.config, domain.RoleReviewer) == "" {
+	if parts.branchReviews == nil || parts.config.AgentNameForRole(domain.RoleReviewer) == "" {
 		return nil
 	}
 	return epicChecks{parts, parts.runner, nil}
@@ -677,7 +677,7 @@ func (e epicChecks) judge(ctx context.Context, request epiccheck.Request, spent 
 	if err := write(execution.EventReviewStarted, nil); err != nil {
 		return "", fmt.Errorf("record that the check is sent: %w", err)
 	}
-	name := agentNameForRole(cfg, domain.RoleReviewer)
+	name := cfg.AgentNameForRole(domain.RoleReviewer)
 	reviewer := cfg.Agents[name]
 	account, err := cfg.AgentAccountEndpoint(parts.stateRoot, name)
 	if err != nil {

@@ -505,7 +505,8 @@ checkout, the remote's target as fetched is read instead. Where the
 target does not show the change, the hand-back's reason says what was found,
 such as a pull request that reads as merged with nothing of it on the target.
 A hand-back whose work item is already closed leaves the item closed and says
-so in a note, without stopping the run or asking anything.
+so in a note, without stopping the run or asking anything; status says the
+change was given to nobody.
 
 The development manager can release the entry at the head of a queue herself,
 from her conversation, whatever stopped it there: a push the remote refused, a
@@ -614,7 +615,8 @@ entry in the order it is worked, named by its work item's identifier and title,
 with its queue mode, where it stands — waiting, verifying, failed, waiting on the
 target, verified, landing, waiting for GitHub to be ready to merge it, merging,
 merging but held by GitHub, uncertain, landed, handed back, or
-released — and why, and what the queue's last pass found. Only a landing the
+released — and why, and what the queue's last pass found. A change the queue sent
+back names who was given it and when, as the queue recorded it. Only a landing the
 queue confirmed on the target reads as landed: an approval, or a candidate that
 passed its checks and review, never does. A merge asked of GitHub reads as
 merging until GitHub reports the pull request merged and the target holds it, and

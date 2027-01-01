@@ -52,6 +52,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
 )
@@ -85,6 +86,12 @@ type NeedsDesignWakeRecord interface {
 	Load() (runstate.NeedsDesignWakes, bool, error)
 	Record(ctx context.Context, woken, labelled []string, at time.Time) (runstate.NeedsDesignWakes, error)
 	RecordNearHead(ctx context.Context, woken, near []string, at time.Time) (runstate.NeedsDesignWakes, error)
+}
+
+// needsDesignRole is the role the needs-design pass is taken by, which the
+// ownership registry says.
+func needsDesignRole() domain.AgentRole {
+	return domain.AgentRole(ownership.ResolveNeedsDesign())
 }
 
 // needsDesignWakeWired reports a trigger that wakes the architect on the label.
@@ -184,7 +191,7 @@ func (t Trigger) needsDesignWake(ctx context.Context, outage runstate.ProviderOu
 	// claim is what records the wait.
 	// Asked as a path of its own, which epic mode refuses whole: a member of an
 	// open epic held for design wakes her as an event of that epic (epicwakes.go).
-	start := maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect)
+	start := maystart.Pass(maystart.NeedsDesignPass, needsDesignRole())
 	trigger := runstate.PassTriggerSchedule
 	if len(fresh) > 0 && eventsOpen {
 		trigger = runstate.PassTriggerEvents
@@ -257,7 +264,7 @@ func (t Trigger) claimNeedsDesignWake(ctx context.Context, trigger runstate.Pass
 	}
 
 	task := config.RecurringTask{
-		Role:    domain.RoleArchitect,
+		Role:    needsDesignRole(),
 		Every:   config.Duration(NeedsDesignBackstop),
 		Enabled: true,
 	}

@@ -134,7 +134,7 @@ func branchReviewerFrom(parts components, model string) orchestrator.BranchRevie
 	// A branch review is the reviewer's own provider invocation, so it runs on
 	// whatever provider that agent names — a built-in, or one this project
 	// declared, read by the dialect the declaration supplied.
-	reviewer := agentForRole(cfg, domain.RoleReviewer)
+	reviewer := cfg.AgentForRole(domain.RoleReviewer)
 	built := orchestrator.BranchReviewer{
 		Worktrees: parts.worktrees,
 		Reviewer: review.Reviewer{

@@ -169,8 +169,9 @@ func mergeQueueCatchUpNotes(entry runstate.MergeQueueEntry, handback runstate.Me
 }
 
 // catchUp gives a run whose queued head would not merge onto its moved target
-// its next attempt to bring the change up to date, and reports whether it did.
-// false with no error is a hand-back that does not get it, which goes on to
+// its next attempt to bring the change up to date, or puts a change that merges
+// again back in the queue, and answers which. nil with no error is a hand-back
+// that gets neither, which goes on to
 // the stop it always got; why not is returned for that stop to say, and is
 // empty where no catch-up was ever on offer.
 //
@@ -182,10 +183,12 @@ func mergeQueueCatchUpNotes(entry runstate.MergeQueueEntry, handback runstate.Me
 // target (runstate.MergeQueueHandback.BasePassed) is given its run's one
 // attempt of that kind here too (mergequeuecheckcatchup.go), without the wait
 // for the changes ahead, which is about the files a conflict holds.
-func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback, state runstate.State, marker string) (bool, string, error) {
+func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback, state runstate.State, marker string) (*runstate.MergeQueueHandbackBecame, string, error) {
+	developer := &runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackToDeveloper}
+	queued := &runstate.MergeQueueHandbackBecame{Answer: runstate.HandbackBackInQueue}
 	failedCheck := handback.Conflict == nil && handback.BasePassed
 	if h.CatchUp == nil || h.Capacity <= 0 || handback.Conflict == nil && !failedCheck {
-		return false, "", nil
+		return nil, "", nil
 	}
 	refusalOf := func(state runstate.State) string { return catchUpRefusal(state, handback, h.Checkouts != nil) }
 	var notes, check string
@@ -201,84 +204,93 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 	if failedCheck {
 		// A catch-up already made for this hand-back is only finished.
 		returns = nil
-		if made := state.QueueCheckCatchUp; made != nil && made.EntryID == entry.EntryID && state.MakingQueueCheckCatchUp() {
-			return true, "", h.noteCatchUp(ctx, entry, notes)
+		if made := state.QueueCheckCatchUp; made != nil && made.EntryID == entry.EntryID {
+			return developer, "", h.noteCatchUp(ctx, entry, notes)
 		}
 	}
+	// The attempt made for this hand-back stays on the run however far the
+	// attempt has gone since.
+	attempted := !failedCheck && state.Reconciliation != nil && state.Reconciliation.Handback == entry.EntryID
 	if returns != nil {
 		// A run admitted again since this hand-back is past it, whatever became
 		// of the new entry; only its record and its item may still be owed.
 		rejoined, found, err := h.Returns.Rejoined(entry)
 		if err != nil {
-			return false, "", fmt.Errorf("read whether run %s is back in the merge queue: %w", entry.RunID, err)
+			return nil, "", fmt.Errorf("read whether run %s is back in the merge queue: %w", entry.RunID, err)
 		}
 		if found {
-			return true, "", h.recordRejoined(ctx, entry, handback, rejoined, runstate.ConflictWait{}, marker)
+			became := queued
+			if attempted {
+				became = developer
+			}
+			return became, "", h.recordRejoined(ctx, entry, handback, rejoined, runstate.ConflictWait{}, marker)
 		}
 	}
 	// A catch-up already made for this hand-back is only finished: the item is
 	// told, if it was not.
-	if conflict := state.ReplayConflict; conflict != nil && conflict.Reconciliation && strings.Contains(conflict.Detail, marker) && state.CatchingUpWithMergeQueueTarget() {
-		return true, "", h.noteCatchUp(ctx, entry, notes)
+	if attempted {
+		return developer, "", h.noteCatchUp(ctx, entry, notes)
 	}
 	if refusal := refusalOf(state); refusal != "" {
-		return false, refusal, nil
+		return nil, refusal, nil
 	}
 	item, err := h.Tracker.Show(ctx, entry.WorkItemID)
 	if err != nil {
-		return false, "", fmt.Errorf("read %s: %w", entry.WorkItemID, err)
+		return nil, "", fmt.Errorf("read %s: %w", entry.WorkItemID, err)
 	}
 	// An item somebody blocked or closed while the change waited is not one the
 	// harness puts a developer back to work on by itself. One that reads open has
 	// only had its claim released while the change waited, and is claimed again
 	// for the run below (reclaimItemForCatchUp).
 	if item.Status != "in_progress" && item.Status != "open" {
-		return false, fmt.Sprintf("its item is %s rather than in progress", nonEmpty(item.Status, "of no recorded status")), nil
+		return nil, fmt.Sprintf("its item is %s rather than in progress", nonEmpty(item.Status, "of no recorded status")), nil
 	}
 	var wait runstate.ConflictWait
 	if returns != nil {
 		if wait, err = h.waitForAhead(ctx, entry, handback, state); err != nil {
-			return false, "", err
+			return nil, "", err
 		}
 	}
 	// Asked before the run is taken up. The hand-back stays owed, so the attempt
 	// is made at the first pass the decision allows it.
 	if refused := h.MayStart.refuseRun(maystart.BringUpToDate, entry.WorkItemID); refused != nil {
-		return false, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: refused.Error()}
+		return nil, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: refused.Error()}
 	}
 	adopted, lease, err := h.CatchUp.AdoptRun(ctx, entry.RunID)
 	if errors.Is(err, runstate.ErrRunHeld) {
-		return false, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: "another process holds the run"}
+		return nil, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: "another process holds the run"}
 	}
 	if err != nil {
-		return false, "", fmt.Errorf("take run %s to bring its change up to date: %w", entry.RunID, err)
+		return nil, "", fmt.Errorf("take run %s to bring its change up to date: %w", entry.RunID, err)
 	}
 	defer func() { _ = lease.Release() }()
 	// Read again under the lease: what was read before it is only a snapshot.
 	if refusal := refusalOf(adopted); refusal != "" {
-		return false, refusal, nil
+		return nil, refusal, nil
 	}
 	if returns != nil {
-		if rejoined, err := h.rejoin(ctx, entry, handback, adopted, wait, marker); rejoined || err != nil {
-			return rejoined, "", err
+		if rejoined, err := h.rejoin(ctx, entry, handback, adopted, wait, marker); err != nil {
+			return nil, "", err
+		} else if rejoined {
+			return queued, "", nil
 		}
 	}
 	// The main checkout is asked before a cleared checkout is rebuilt, because
 	// rebuilding asks it too and a refusal there would stop the run for what
 	// is only a wait.
 	if checkoutReadyToTakeUp(ctx, h.Checkout, entry.RunID) != nil {
-		return false, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: "the main checkout has uncommitted changes, so the run is not made live and holds no developer slot"}
+		return nil, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: "the main checkout has uncommitted changes, so the run is not made live and holds no developer slot"}
 	}
 	if checkoutGone(adopted) {
 		rebuilt, refusal, err := h.rebuildCheckout(ctx, adopted)
 		if refusal != "" || err != nil {
-			return false, refusal, err
+			return nil, refusal, err
 		}
 		adopted = rebuilt
 	}
 	if item.Status == "open" {
 		if err := h.reclaimItemForCatchUp(ctx, entry); err != nil {
-			return false, "", err
+			return nil, "", err
 		}
 	}
 	var live runstate.State
@@ -293,11 +305,11 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 			if returns != nil && capacity.Slot == 0 {
 				h.askForSlot(ctx, entry, wait)
 			}
-			return false, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: slotWentElsewhere(capacity)}
+			return nil, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: slotWentElsewhere(capacity)}
 		}
-		return false, "", fmt.Errorf("put run %s back to bring its change up to date with %s: %w", entry.RunID, entry.TargetBranch, err)
+		return nil, "", fmt.Errorf("put run %s back to bring its change up to date with %s: %w", entry.RunID, entry.TargetBranch, err)
 	}
-	return true, "", h.noteCatchUp(ctx, entry, notes)
+	return developer, "", h.noteCatchUp(ctx, entry, notes)
 }
 
 // rebuildCheckout puts back the checkout removed from a run waiting on

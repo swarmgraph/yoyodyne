@@ -2546,6 +2546,12 @@ func stopsAfresh(state runstate.State) bool {
 	if stop, stopped := state.CurrentStop(); stopped && stop.Listed {
 		return false
 	}
+	return goesOnTheList(state)
+}
+
+// goesOnTheList is runstate.State.StopGoesOnTheList asked with the record's own
+// reading of whether the change is kept, as the store asks it.
+func goesOnTheList(state runstate.State) bool {
 	return state.StopGoesOnTheList(state.Artifacts().Preserved() || state.PreservedWorkRef != "")
 }
 

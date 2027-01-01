@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -8,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -327,8 +330,8 @@ func TestNamingAnAgentAddressesThatAgentRatherThanItsRole(t *testing.T) {
 	// The sibling that is not named is the one the role alone resolves to, so a
 	// conversation that reached it would be indistinguishable from one that
 	// ignored the name. That is what makes the assertions below discriminating.
-	if agentNameForRole(cfg, domain.RoleArchitect) != "house-architect" {
-		t.Fatalf("the role resolves to %q, so this test proves nothing", agentNameForRole(cfg, domain.RoleArchitect))
+	if cfg.AgentNameForRole(domain.RoleArchitect) != "house-architect" {
+		t.Fatalf("the role resolves to %q, so this test proves nothing", cfg.AgentNameForRole(domain.RoleArchitect))
 	}
 
 	// What the command line resolved travels on to the conversation: the name as
@@ -596,4 +599,39 @@ func TestAgentListNamesAProgramManagersLaneBesideItsName(t *testing.T) {
 		}
 	}
 	t.Fatal("agent list --json did not report the program manager instance")
+}
+
+// A project with two agents for a role has every run, recurring pass and
+// question asked in chat go to the same one: the first by name.
+func TestRunsPassesAndQuestionsChooseTheSameAgent(t *testing.T) {
+	t.Parallel()
+
+	resolved, err := loadConfiguration(writeConfig(t, twoArchitectsConfig+`  another-developer:
+    role: developer
+    backend: claude-code
+    model: haiku
+`))
+	if err != nil {
+		t.Fatalf("loadConfiguration() error = %v", err)
+	}
+	cfg := resolved.Config
+
+	// A run: what its developer is asked for.
+	if name, model := cfg.AgentNameForRole(domain.RoleDeveloper), agentModel(cfg, domain.RoleDeveloper); name != "another-developer" || model != "haiku" {
+		t.Errorf("a run's developer = %q on %q, want another-developer on haiku", name, model)
+	}
+	// A recurring pass that names no agent.
+	if endpoint, found := roleEndpoint(cfg)(domain.RoleArchitect, ""); !found || endpoint.Name != "house-architect" {
+		t.Errorf("a pass's architect = %+v, %v; want house-architect", endpoint, found)
+	}
+	// A question one role asks another.
+	provider := &capturingBackend{result: backend.RunResult{SessionID: "session", FinalText: "An answer."}}
+	voice := exchangeVoice{config: cfg, provider: provider, repository: t.TempDir(), productID: "yoyodyne"}
+	spoken, err := voice.Answer(context.Background(), exchange.Question{
+		ExchangeID: "exchange-" + strings.Repeat("a", 32), Role: domain.RoleArchitect, Asker: domain.RoleProductManager,
+		Round: 1, MaxRounds: 10, Question: "which one are you?",
+	})
+	if err != nil || spoken.Agent != "house-architect" || provider.request.Model != "fable" {
+		t.Errorf("a question's architect = %q on %q, %v; want house-architect on fable", spoken.Agent, provider.request.Model, err)
+	}
 }

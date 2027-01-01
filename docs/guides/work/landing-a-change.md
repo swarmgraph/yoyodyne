@@ -330,10 +330,17 @@ change naming the work item by identifier and title, the queue mode it was
 admitted in, where it stands, and why. The changes waiting to land come first,
 in the order the queue works them; after them come at most the three that most
 recently left the queue, newest first, each saying how it left: landed,
-released, set aside, or handed back. A change handed back to its run or to the
-development manager has left the queue: it is counted with those that left,
-never among those waiting, and its run or the decision on it is where it is
-shown. `yoyo status` puts a `most recently left the queue:` line above them. A
+released, set aside, or handed back. A change the queue sent back has left the
+queue: it is counted with those that left, never among those waiting, and its
+line names who the queue gave it to and when. That is one of six things: the
+developer, to bring it up to date with the target; the development manager, for
+a decision; the role that owns a document that was refused; the queue again,
+where the change merges as it is; the harness, which takes the change up or
+makes it again by itself; or nobody, because its work item was already closed.
+Until the queue has finished giving the change to somebody, the line says it has
+not been given to anybody yet, and why. An entry from before the queue recorded
+this names the development manager where the change was put on her list, and
+otherwise says that who was given it is not recorded. `yoyo status` puts a `most recently left the queue:` line above them. A
 change the queue's worker keeps stopping on stays listed, with its problem,
 however long ago it left. A change reads as
 landed only once the queue confirmed the landing on the target; one that is

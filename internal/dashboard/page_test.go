@@ -1005,7 +1005,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"5. Keep the reviewer's summary on the card (yoyodyne-ifd.232) — waiting, in the harness's own queue",
 			// A change handed back has left the queue: it is counted with the
 			// ones that landed and listed after the ones waiting, never among them.
-			"6. Say the merge queue's figures for the day (yoyodyne-ifd.226) — handed back, in the harness's own queue — sent back to its run for repair",
+			"6. Say the merge queue's figures for the day (yoyodyne-ifd.226) — handed back, in the harness's own queue — sent back; given to the development manager at 2026-10-09 03:00 PDT",
 			"2. Name the stale program managers on the channel (yoyodyne-ifd.222) — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target",
 		},
 		// A queued change the read model marked as a problem, under the owner it

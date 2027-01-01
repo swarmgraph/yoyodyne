@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -892,8 +891,8 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 	// provider of its own gets that provider's dialect and executable, so its
 	// rules read the stream its invocation actually produces. A built-in
 	// declares neither and runs exactly as it always has.
-	developerProvider := providerBackend(cfg, parts.stateRoot, agentForRole(cfg, domain.RoleDeveloper).Backend, processRunner)
-	reviewerProvider := providerBackend(cfg, parts.stateRoot, agentForRole(cfg, domain.RoleReviewer).Backend, processRunner)
+	developerProvider := providerBackend(cfg, parts.stateRoot, cfg.AgentForRole(domain.RoleDeveloper).Backend, processRunner)
+	reviewerProvider := providerBackend(cfg, parts.stateRoot, cfg.AgentForRole(domain.RoleReviewer).Backend, processRunner)
 	// The publisher is the harness's own forge access, wired here so that no
 	// agent is ever asked to invoke it and nothing about it reaches a prompt or
 	// a context bundle. It is only consulted when the project opted in to
@@ -999,12 +998,12 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 		Reviewer: review.Reviewer{
 			Backend:       reviewerProvider,
 			Model:         agentModel(cfg, domain.RoleReviewer),
-			Effort:        cfg.InvocationEffort(agentForRole(cfg, domain.RoleReviewer), agentModel(cfg, domain.RoleReviewer)),
-			Persona:       agentForRole(cfg, domain.RoleReviewer).Persona.Text,
-			PersonaOrigin: personaOrigin(agentForRole(cfg, domain.RoleReviewer).Persona),
-			Tools:         toolcatalog.HeldBy(agentForRole(cfg, domain.RoleReviewer)),
+			Effort:        cfg.InvocationEffort(cfg.AgentForRole(domain.RoleReviewer), agentModel(cfg, domain.RoleReviewer)),
+			Persona:       cfg.AgentForRole(domain.RoleReviewer).Persona.Text,
+			PersonaOrigin: personaOrigin(cfg.AgentForRole(domain.RoleReviewer).Persona),
+			Tools:         toolcatalog.HeldBy(cfg.AgentForRole(domain.RoleReviewer)),
 			// The reviewer's own time_limits.review, or the harness's figure.
-			Timeout: agentForRole(cfg, domain.RoleReviewer).TimeLimits.ReviewLimit(),
+			Timeout: cfg.AgentForRole(domain.RoleReviewer).TimeLimits.ReviewLimit(),
 			// The reviewer's invocation is its own spend and lands in the same log
 			// the developer's does, charged to the review rather than to the change.
 			Spend:       parts.spend,
@@ -1422,33 +1421,7 @@ func supervisionHolder() string {
 // validation already requires one for every agent, so an empty result means the
 // role is not configured at all and the pipeline refuses the run.
 func agentModel(cfg config.Config, role domain.AgentRole) string {
-	return agentForRole(cfg, role).Model
-}
-
-// agentForRole returns the effective agent that fills a role, chosen by name so
-// the same configuration always wires the same agent.
-func agentForRole(cfg config.Config, role domain.AgentRole) config.AgentConfig {
-	if name := agentNameForRole(cfg, role); name != "" {
-		return cfg.Agents[name]
-	}
-	return config.AgentConfig{}
-}
-
-// agentNameForRole names that agent, which is what a record attributed to it
-// says: a project may configure more than one agent for a role, and the role
-// alone would not say which of them acted.
-func agentNameForRole(cfg config.Config, role domain.AgentRole) string {
-	names := make([]string, 0, len(cfg.Agents))
-	for name := range cfg.Agents {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if cfg.Agents[name].Role == role {
-			return name
-		}
-	}
-	return ""
+	return cfg.AgentForRole(role).Model
 }
 
 func resolvePath(base, path string) (string, error) {
@@ -2116,7 +2089,7 @@ func reviewerForEndpoint(parts components) orchestrator.ReviewerForEndpoint {
 		if version := strings.TrimSpace(endpoint.ModelVersion); version != "" {
 			model = version
 		}
-		reviewer := agentForRole(cfg, domain.RoleReviewer)
+		reviewer := cfg.AgentForRole(domain.RoleReviewer)
 		return review.Reviewer{
 			Backend:       providerBackend(cfg, parts.stateRoot, endpoint.Provider, parts.runner),
 			Model:         model,

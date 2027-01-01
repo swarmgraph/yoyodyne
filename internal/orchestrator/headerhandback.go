@@ -68,7 +68,7 @@ func (h HeaderHandbacks) Read(ctx context.Context, runID string) (runstate.State
 		}
 		handback.Continuation, handback.Mover = runstate.MergeQueueContinueRepair, ownership.MoverHarness
 		repair := MergeQueueRunHandback{Store: h.Runs, Tracker: HarnessRunItems{Runs: h.Runs}}
-		if err := repair.HandBack(ctx, entry, handback); err != nil {
+		if _, err := repair.HandBack(ctx, entry, handback); err != nil {
 			return state, fmt.Errorf("write the merge queue's hand-back onto run %s: %w", runID, err)
 		}
 		return h.Runs.Load(runID)

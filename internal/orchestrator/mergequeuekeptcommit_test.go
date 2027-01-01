@@ -92,7 +92,7 @@ func handBackKept(t *testing.T, mover ownership.Mover) (*resumeHarness, runstate
 	docketer.Clock = docketClock{}
 	handback := stuckRelease(waiting, mover)
 	given := MergeQueueRunHandback{Store: harness.runs, Tracker: harness.tracker, Docket: docketer, Now: func() time.Time { return docketedNow }}
-	if err := given.HandBack(context.Background(), keptEntry(waiting), handback); err != nil {
+	if _, err := given.HandBack(context.Background(), keptEntry(waiting), handback); err != nil {
 		t.Fatalf("HandBack() error = %v", err)
 	}
 	harness.recorded = harness.reload(t)
@@ -131,7 +131,7 @@ func TestAWithdrawnApprovedChangeIsResumedFromItsKeptCommitAndNeverPulledFresh(t
 	// Handing the same release back again writes nothing more.
 	calls := len(harness.tracker.Calls)
 	again := MergeQueueRunHandback{Store: harness.runs, Tracker: harness.tracker, Now: func() time.Time { return docketedNow }}
-	if err := again.HandBack(context.Background(), keptEntry(waiting), handback); err != nil {
+	if _, err := again.HandBack(context.Background(), keptEntry(waiting), handback); err != nil {
 		t.Fatalf("HandBack() again error = %v", err)
 	}
 	if len(harness.tracker.Calls) != calls || harness.reload(t).UpdatedAt != stopped.UpdatedAt {
