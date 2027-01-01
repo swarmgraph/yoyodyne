@@ -49,7 +49,7 @@ func epicCommentsFrom(parts components) orchestrator.EpicComments {
 type epicComments struct{ joins epicJoins }
 
 func (e epicComments) JudgeComment(ctx context.Context, comment epicjoin.Comment) (epicjoin.Verdict, error) {
-	joiner, err := e.joins.joiner(nil)
+	joiner, err := e.joins.joiner()
 	if err != nil {
 		return epicjoin.Later, err
 	}
@@ -61,7 +61,7 @@ func (e epicJoins) Owed(ctx context.Context) (bool, error) {
 	if paused, err := e.paused(); err != nil || paused {
 		return false, err
 	}
-	joiner, err := e.joiner(nil)
+	joiner, err := e.joiner()
 	if err != nil {
 		return false, err
 	}
@@ -73,16 +73,15 @@ func (e epicJoins) paused() (bool, error) {
 	return held, err
 }
 
-func (e epicJoins) Judge(ctx context.Context) (cost float64, err error) {
-	joiner, err := e.joiner(func(line runstate.Spend) { cost += line.AmountUSD })
+func (e epicJoins) Round(ctx context.Context) error {
+	joiner, err := e.joiner()
 	if err != nil {
-		return 0, err
+		return err
 	}
-	err = joiner.Round(ctx)
-	return cost, err
+	return joiner.Round(ctx)
 }
 
-func (e epicJoins) joiner(spent func(runstate.Spend)) (epicjoin.Joiner, error) {
+func (e epicJoins) joiner() (epicjoin.Joiner, error) {
 	store, err := e.parts.epicProgress()
 	if err != nil {
 		return epicjoin.Joiner{}, err
@@ -114,13 +113,7 @@ func (e epicJoins) joiner(spent func(runstate.Spend)) (epicjoin.Joiner, error) {
 			return beads.ReadExport(e.parts.repository, nil)
 		},
 		Judge: func(ctx context.Context, request epicjoin.Request) (backend.RunResult, error) {
-			return e.judge(ctx, request, spent)
-		},
-		// A build piece's judgment is given its document as the commit its
-		// admission recorded holds it, in the repository documents are kept in.
-		Document: func(ctx context.Context, commit, path string) (string, error) {
-			file, err := conversationDocumentLandings(e.parts).AtCommit(ctx, commit, path)
-			return string(file.Content), err
+			return e.judge(ctx, request)
 		},
 		MayStart: e.parts.wouldStart(),
 		Paused:   e.paused,
@@ -128,9 +121,9 @@ func (e epicJoins) joiner(spent func(runstate.Spend)) (epicjoin.Joiner, error) {
 	}, nil
 }
 
-// judge makes one judgment, with no session to resume and nothing it may write. It
+// judge makes one judgment of a review comment, with no session to resume and nothing it may write. It
 // asks the budget's permission of the request, as a turn of a conversation does.
-func (e epicJoins) judge(ctx context.Context, request epicjoin.Request, spent func(runstate.Spend)) (backend.RunResult, error) {
+func (e epicJoins) judge(ctx context.Context, request epicjoin.Request) (backend.RunResult, error) {
 	if !request.Permission.Granted() {
 		return backend.RunResult{}, errors.New("nothing permitted this call")
 	}
@@ -145,7 +138,6 @@ func (e epicJoins) judge(ctx context.Context, request epicjoin.Request, spent fu
 		Provider: providerBackendIn(cfg, parts.stateRoot, reviewer.Backend, e.runner, account.Directory),
 		Log:      parts.spend,
 		ToolUse:  parts.toolUse(),
-		Recorded: spent,
 		Attribution: spend.Attribution{
 			ProductID:      cfg.Product.ID,
 			Agent:          name,
@@ -181,7 +173,7 @@ func (e epicJoins) judge(ctx context.Context, request epicjoin.Request, spent fu
 			SchemaVersion: runstate.UsageLimitSchemaVersion,
 			ProductID:     cfg.Product.ID,
 			At:            time.Now().UTC(),
-			Waiting:       "a judgment against a named epic, of a piece that may join it or of a review comment, " + request.ID,
+			Waiting:       "a judgment of a review comment against a named epic, " + request.ID,
 			Kind:          limit.Kind,
 			AccountAlias:  account.Alias,
 			Model:         strings.TrimSpace(reviewer.Model),

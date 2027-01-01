@@ -28,7 +28,7 @@ Part of: overview > epic-mode
 
 ## What the part does
 
-This part is two of the folders behind epic mode: what starts a role's pass while epic mode is on, and what each named epic has cost against its budget. It sits under [the epic mode part](epic-mode.md), which holds the record of named epics, the one decision on whether something may start, what is remembered of each naming, and the joining judgment. It was split out of that part when the part reached its size limit. The rules it carries out are stated in [the epic mode design](../designs/epic-mode-design.md).
+This part is two of the folders behind epic mode: what starts a role's pass while epic mode is on, and what each named epic has cost against its budget. It sits under [the epic mode part](epic-mode.md), which holds the record of named epics, the one decision on whether something may start, what is remembered of each naming, and what is done about each piece made to join one. It was split out of that part when the part reached its size limit. The rules it carries out are stated in [the epic mode design](../designs/epic-mode-design.md).
 
 It is two folders:
 

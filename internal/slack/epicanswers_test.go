@@ -2,7 +2,10 @@ package slack
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/notify"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -180,9 +184,16 @@ func TestAQuestionAboutOnePieceSaysTheLeadProductManagerDecidesItNow(t *testing.
 	must(store.Judged(naming, "yoyodyne-ep.1.1", outside))
 	_, err = store.Questioned(naming, "yoyodyne-ep.1.1", "review-2", scope)
 	must(err)
-	must(store.ScopeAnswered(naming, "yoyodyne-ep.1.1", scope, "needed", moment, ownership.OperatorOwnHold))
-	_, err = store.OperatorAsked(naming, "yoyodyne-ep.1.1", epicprogress.OperatorQuestion{Report: asked, At: moment})
+	// Only an earlier build wrote her answer and the question it put to him.
+	path := filepath.Join(home.ProductDirectory(root, "yoyodyne"), "epic-progress.json")
+	encoded, err := os.ReadFile(path)
 	must(err)
+	var progress epicprogress.Progress
+	must(json.Unmarshal(encoded, &progress))
+	progress.Entries[0].Pieces[1].Answered = &epicprogress.ScopeAnswer{At: moment, Operator: ownership.OperatorOwnHold, Says: "needed", Asked: &epicprogress.OperatorQuestion{Report: asked, At: moment}}
+	encoded, err = json.Marshal(progress)
+	must(err)
+	must(os.WriteFile(path, encoded, 0o600))
 	epics := &epicsOnDisk{EpicRecords: readmodel.NewEpicRecords(root, "yoyodyne")}
 	harness.feed.Epics = epics
 	harness.fileQuestion(t, finding, report.FindingOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-found", moment)

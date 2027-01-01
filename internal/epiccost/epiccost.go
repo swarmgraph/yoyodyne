@@ -9,8 +9,8 @@
 // run reserved for two namings, a document answering two epics, is shared
 // equally between them, so no figure is counted twice.
 //
-// A joining judgment and a check of the whole epic are paid calls reserved for the
-// epic, each priced from the provider reported cost of the calls recorded under
+// A judgment of a review comment, one of a piece that an earlier build made, and a
+// check of the whole epic are paid calls reserved for the epic, each priced from the provider reported cost of the calls recorded under
 // its identifier. A run of the project's declared checks for a check of the whole
 // epic is charged to the epic too, and is counted, because it calls no provider.
 //
@@ -101,8 +101,8 @@ type Spend struct {
 	// UnknownRuns is how many of them could not be priced from all their evidence.
 	// One priced from part of it adds that part to KnownUSD and is counted here too.
 	UnknownRuns int `json:"unknown_runs,omitempty"`
-	// Calls is how many other paid calls, joining judgments and checks of the
-	// whole epic, were reserved for it, and UnpricedCalls how many of them could
+	// Calls is how many other paid calls, judgments and checks of the whole
+	// epic, were reserved for it, and UnpricedCalls how many of them could
 	// not be priced in whole. One priced in part adds that part to KnownUSD.
 	Calls         int `json:"calls,omitempty"`
 	UnpricedCalls int `json:"unpriced_calls,omitempty"`

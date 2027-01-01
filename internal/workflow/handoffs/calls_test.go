@@ -93,7 +93,7 @@ var deliveries = map[string]crossing.Member{
 	"internal/chat/triage.go unreportedEscalations report for a role worked out there":                        crossing.Nothing("an error saying an escalation came with no report, which files nothing"),
 	"internal/epicprogress/store.go Store.Point report for a role worked out there":                           crossing.Nothing(reservedFor),
 	"internal/epicprogress/store.go Store.ReserveRunOf report for a role worked out there":                    crossing.Nothing(reservedFor),
-	"internal/epicprogress/store.go Store.call report for a role worked out there":                            crossing.Nothing(reservedFor),
+	"internal/epicprogress/store.go Store.CallWhileOpen report for a role worked out there":                   crossing.Nothing(reservedFor),
 	// Telling a document's owner.
 	"internal/orchestrator/documentpublication.go Pipeline.PublishDocument documentDelivery":  crossing.By(handoffs.DocumentToRevise, handoffs.DocumentConflict, handoffs.QueueSendsToOwner),
 	"internal/orchestrator/documentpublication.go Pipeline.DocumentStanding documentDelivery": crossing.By(handoffs.DocumentToRevise, handoffs.DocumentConflict, handoffs.QueueSendsToOwner),

@@ -61,8 +61,8 @@ const (
 	Later
 )
 
-// CommentProgress is what a comment's judgment writes, beside the calls a piece's
-// judgment makes. It is satisfied by the store of internal/epicprogress.
+// CommentProgress is what a comment's judgment writes. It is satisfied by the store
+// of internal/epicprogress.
 type CommentProgress interface {
 	CommentRead(naming epicprogress.Naming, comment epicprogress.Comment) (epicprogress.Comment, error)
 	CommentJudged(naming epicprogress.Naming, id string, outcome epicprogress.Outcome) error

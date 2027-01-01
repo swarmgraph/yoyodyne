@@ -119,7 +119,6 @@ const (
 	goalReview
 	messageReading
 	teamBranchUpdate
-	joiningJudgment
 	wholeEpicCheck
 	commentJudgment
 	documentCheck
@@ -186,12 +185,6 @@ func MessageReading() Start { return Start{path: MessagesForWork, what: messageR
 // UpdateFromTeam is bringing the target branch up to date with the team's branch.
 func UpdateFromTeam(target string) Start {
 	return Start{path: TeamBranchUpdate, what: teamBranchUpdate, target: target}
-}
-
-// JudgmentOfAPiece is judging whether a piece joins one naming of an epic, which the
-// harness starts for no piece: a role decides it. Nothing is kept of a refusal.
-func JudgmentOfAPiece(naming epicprogress.Naming) Start {
-	return Start{path: JoiningJudgment, what: joiningJudgment, naming: naming}
 }
 
 // CheckOfTheEpic is the check of one naming of an epic as a whole. Nothing is
@@ -426,7 +419,7 @@ func decide(view epicprogress.View, start Start) Decision {
 			return Decision{Answer: May}
 		}
 		return noEpic(view)
-	case joiningJudgment, wholeEpicCheck, commentJudgment:
+	case wholeEpicCheck, commentJudgment:
 		return decideJudgment(view, start.naming)
 	default:
 		return couldNotTell("nothing says what is about to start")
@@ -457,8 +450,6 @@ func (s Start) problem() string {
 		fits = starts == startsMessageReading
 	case teamBranchUpdate:
 		fits = starts == startsTeamBranchUpdate
-	case joiningJudgment:
-		fits = starts == startsJoiningJudgment
 	case wholeEpicCheck:
 		fits = starts == startsWholeEpicCheck
 	case commentJudgment:
@@ -473,9 +464,6 @@ func (s Start) problem() string {
 	}
 	if s.what == teamBranchUpdate && s.target == "" {
 		return "nothing says which branch is about to be brought up to date"
-	}
-	if s.what == joiningJudgment && (!beads.ValidIssueID(s.naming.WorkItemID) || s.naming.NamedAt.IsZero()) {
-		return "nothing says which naming of an epic the piece would join"
 	}
 	if s.what == wholeEpicCheck && (!beads.ValidIssueID(s.naming.WorkItemID) || s.naming.NamedAt.IsZero()) {
 		return "nothing says which naming of an epic is to be checked"
