@@ -160,7 +160,7 @@ func worksInRun(agent config.AgentConfig) bool {
 
 func (r pictureReading) boxes() []PictureBox {
 	boxes := []PictureBox{{ID: operatorBox, Kind: PictureOperator, Title: "The operator", Called: "the operator"}}
-	if r.config.Intake.Declared() {
+	if r.config.Intake.Declared() || r.unread.Setting("intake.queries") {
 		boxes = append(boxes, r.reader())
 	}
 	for _, name := range r.agents {
@@ -198,6 +198,9 @@ func (r pictureReading) agent(name string) PictureBox {
 		if agent.Role == domain.RoleProgramManager {
 			box.Kind = PictureProgramManager
 		}
+		if agent.Role == "" {
+			box.Title = "Agent whose role could not be read"
+		}
 		return box
 	}
 	box := PictureBox{ID: agentBox(name), Kind: PictureAgent, Title: startUpper(agent.Role.Title()), Called: r.called(name), Name: name,
@@ -227,6 +230,9 @@ func (r pictureReading) agent(name string) PictureBox {
 // where the role alone would not say which agent is meant.
 func (r pictureReading) called(name string) string {
 	role := r.config.Agents[name].Role
+	if role == "" {
+		return "the agent " + name
+	}
 	said := "the " + role.Title()
 	for other, agent := range r.config.Agents {
 		if role == domain.RoleProgramManager || agent.Role == role && other != name {

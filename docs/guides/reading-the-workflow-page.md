@@ -88,6 +88,6 @@ yoyo workflow draw --format svg --narrow > column.svg  # the picture in one colu
 
 ## When something cannot be read
 
-Where one agent's settings are wrong, its box says that something set for it could not be read, and the rest of the picture is drawn. The same goes for the settings for how a change lands and for outside messages. Arrows to and from that box may be missing. `yoyo config validate` says what is wrong.
+Where anything in one agent's entry is wrong, such as a number written as a word, an interval that is not one, a persona with only a version, or a misspelled key, its box says that something set for it could not be read, and the rest of the picture is drawn. The same goes for the settings for how a change lands (`approvals.integration`, `approvals.publishing`, `execution.merge_queue` and `execution.upstream_branch`) and for outside messages (`intake`). Arrows to and from that box may be missing. `yoyo config validate` says what is wrong.
 
-Where the file is wrong in another way, such as a key nobody knows, nothing is drawn. The page gives the reason and asks again every ten seconds, and the command prints the reason and exits with an error.
+Where the file is wrong anywhere else, or is not YAML at all, nothing is drawn. The page gives the reason and asks again every ten seconds, and the command prints the reason and exits with an error.

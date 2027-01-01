@@ -164,11 +164,21 @@ test("one agent that cannot be read says so in its own box, and the rest is whol
   expect(await unread()).toBe(1);
   await expect(box(page, reviewer)).toContainText("opus");
   await expect(label(page, reviewer, "landing")).toHaveCount(1);
+  // A value of the wrong kind, and half an entry, are said the same way.
+  for (const entry of ["{instances: many}", "{persona: {version: mine}}"]) {
+    await workflow.change(shipped + `agents:\n  developer: ${entry}\n`);
+    await ready(page);
+    expect(squeeze(await box(page, developer).textContent()), entry).toContain("couldnotberead");
+    expect(await unread(), entry).toBe(1);
+    await expect(box(page, reviewer)).toContainText("opus");
+  }
   // The same for a setting, in the box it belongs to.
-  await workflow.change(shipped + "approvals: {integration: sometimes}\n");
-  await ready(page);
-  expect(squeeze(await box(page, "landing").textContent())).toContain(squeeze("could not be read"));
-  expect(await unread()).toBe(1);
+  for (const setting of ["approvals: {integration: sometimes}\n", "execution: {merge_queue: maybe}\n"]) {
+    await workflow.change(shipped + setting);
+    await ready(page);
+    expect(squeeze(await box(page, "landing").textContent()), setting).toContain("couldnotberead");
+    expect(await unread(), setting).toBe(1);
+  }
   await expect(box(page, developer)).toContainText("opus");
   // A file with nothing to read says why instead of drawing part of it.
   await workflow.change("version: [\n");

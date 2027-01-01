@@ -1,10 +1,15 @@
 package config
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 // Unread is what of a configuration could not be read where the rest could:
@@ -19,18 +24,23 @@ func (u Unread) Setting(keys ...string) bool {
 	return slices.ContainsFunc(keys, func(key string) bool { return slices.Contains(u.Settings, key) })
 }
 
+var landingKeys = []string{"approvals.integration", "approvals.publishing", "execution.merge_queue", "execution.upstream_branch"}
+
 // drawnSettings are the settings the picture of the workflow has a box for, in
-// the groups that are marked together, and how each is left out.
+// the groups that are marked together: the places in the file tried by
+// themselves where it does not read whole, and how each group is left out of a
+// configuration that does.
 var drawnSettings = []struct {
 	keys    []string
+	decoded []string
 	without func(*Config)
 }{
-	{[]string{"approvals.integration", "approvals.publishing", "execution.merge_queue", "execution.upstream_branch"}, func(c *Config) {
+	{landingKeys, landingKeys, func(c *Config) {
 		usual := newResolution().config
 		c.Approvals.Integration, c.Approvals.Publishing = "human", "human"
 		c.Execution.MergeQueue, c.Execution.UpstreamBranch = usual.Execution.MergeQueue, usual.Execution.UpstreamBranch
 	}},
-	{[]string{"intake.queries"}, func(c *Config) { c.Intake = Intake{} }},
+	{[]string{"intake.queries"}, []string{"intake"}, func(c *Config) { c.Intake = Intake{} }},
 }
 
 // LoadForDrawing reads a configuration to be drawn and for nothing else. One
@@ -46,48 +56,61 @@ func LoadForDrawing(path string, activations RoleActivationReader) (Config, Unre
 	if refused == nil {
 		return resolved.Config, Unread{}, nil
 	}
-	resolved, err := loadRefused(path, activations)
+	resolved, left, err := loadRefused(path, activations)
 	if err != nil {
 		return Config{}, Unread{}, refused
 	}
 	unread, whole := whoseProblems(resolved.Config)
-	if !whole {
+	unread.Agents, unread.Settings = union(left.Agents, unread.Agents), union(left.Settings, unread.Settings)
+	// With nothing named, something else refused the configuration.
+	if !whole || len(unread.Agents)+len(unread.Settings) == 0 {
 		return Config{}, Unread{}, refused
 	}
 	return resolved.Config, unread, nil
 }
 
+func union(one, other []string) []string {
+	both := append(slices.Clone(one), other...)
+	slices.Sort(both)
+	return slices.Compact(both)
+}
+
 // loadRefused follows loadResolvedSource and carries on past what is wrong with
-// one agent: a persona that cannot be read is left empty, and a role definition
+// one agent or one setting with a box. What does not decode or resolve is left
+// out and named (partlyRead); a persona that cannot be read is left empty, and a role definition
 // that cannot be used is left as the name the agent gives. Validation then
-// finds the agent at fault for each.
-func loadRefused(path string, activations RoleActivationReader) (Resolved, error) {
+// finds the agent at fault for each of those.
+func loadRefused(path string, activations RoleActivationReader) (Resolved, Unread, error) {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
-		return Resolved{}, err
+		return Resolved{}, Unread{}, err
 	}
-	file, err := os.Open(absolute)
+	source, err := os.ReadFile(absolute)
 	if err != nil {
-		return Resolved{}, err
+		return Resolved{}, Unread{}, err
 	}
-	defer file.Close()
-	document, err := decodeDocumentAt(file, absolute, olderThanRepository(absolute), nil)
+	// Whether this build is older than the file is asked of Git, so it is asked
+	// once. Loading the file has already said which settings that leaves out.
+	older := olderBuild(sync.OnceValues(olderThanRepository(absolute)))
+	resolved, unread, err := partlyRead(source, func(part []byte) (Resolved, error) {
+		document, err := decodeDocumentAt(bytes.NewReader(part), "", older, io.Discard)
+		if err != nil {
+			return Resolved{}, err
+		}
+		return resolveDocument(document, absolute, emptyWhereUnread{personaLoaderFor(absolute)})
+	})
 	if err != nil {
-		return Resolved{}, err
-	}
-	resolved, err := resolveDocument(document, absolute, emptyWhereUnread{personaLoaderFor(absolute)})
-	if err != nil {
-		return Resolved{}, err
+		return Resolved{}, Unread{}, err
 	}
 	resolved.Path = absolute
 	if err := resolved.followBinding(absolute); err != nil {
-		return Resolved{}, err
+		return Resolved{}, Unread{}, err
 	}
 	if err := resolveIntentRepository(&resolved.Config, absolute); err != nil {
-		return Resolved{}, err
+		return Resolved{}, Unread{}, err
 	}
 	if problems := installRepositoryProblems(context.Background(), resolved.Config.Install, installRepository(absolute, resolved.Config.Product)); len(problems) > 0 {
-		return Resolved{}, ValidationError{Problems: problems}
+		return Resolved{}, Unread{}, ValidationError{Problems: problems}
 	}
 	if resolved.RoleDefinitions, err = LoadRoleDefinitions(absolute); err != nil {
 		resolved.RoleDefinitions = nil
@@ -99,7 +122,7 @@ func loadRefused(path string, activations RoleActivationReader) (Resolved, error
 			resolved.Config.Agents[name] = alone.Config.Agents[name]
 		}
 	}
-	return resolved, nil
+	return resolved, unread, nil
 }
 
 // emptyWhereUnread gives a persona that cannot be read as an empty one, which
@@ -116,13 +139,9 @@ func (l emptyWhereUnread) load(kind, path string) (string, string, error) {
 
 // whoseProblems finds which agent or setting each problem with a configuration
 // is about: the one without which the problem is gone. It is false where any
-// problem is about neither, and where there is none, since then something else
-// refused the configuration.
+// problem is about neither.
 func whoseProblems(c Config) (Unread, bool) {
 	left := problemsOf(c)
-	if len(left) == 0 {
-		return Unread{}, false
-	}
 	var unread Unread
 	goneWithout := func(without Config) bool {
 		before, remain := len(left), problemsOf(without)
@@ -144,7 +163,17 @@ func whoseProblems(c Config) (Unread, bool) {
 				without.Agents[other] = agent
 			}
 		}
-		if goneWithout(without) {
+		at := goneWithout(without)
+		// An agent whose role is not one may be the only one meant for a role the
+		// project has to fill, so each role is tried in its place too.
+		if agent := c.Agents[name]; !agent.Role.Valid() {
+			for _, role := range domain.Roles() {
+				agent.Role = role
+				without.Agents[name] = agent
+				at = goneWithout(without) || at
+			}
+		}
+		if at {
 			unread.Agents = append(unread.Agents, name)
 		}
 	}

@@ -1,6 +1,7 @@
 package drawing_test
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -92,12 +93,30 @@ func TestABoxThatCannotBeReadLeavesTheRestWhole(t *testing.T) {
 	d := draw(t, shipped)
 	for id, unread := range map[string]config.Unread{
 		"agent:developer": {Agents: []string{"developer"}},
+		"agent:extra":     {Agents: []string{"extra"}},
+		"reader":          {Settings: []string{"intake.queries"}},
 		"landing":         {Settings: []string{"approvals.integration", "approvals.publishing", "execution.merge_queue", "execution.upstream_branch"}},
 	} {
-		picture := readmodel.ReadWorkflowPicture(d.config, unread, chat.MayGive)
-		for i, box := range picture.Boxes {
-			if said := strings.Contains(strings.Join(box.Says, " "), "could not be read"); said != (box.ID == id) || box.ID != d.picture.Boxes[i].ID {
-				t.Errorf("with %s unread, %s says so: %v", id, box.ID, said)
+		loaded := d.config
+		if id == "agent:extra" {
+			// An agent of which not even the role could be read still has a box.
+			loaded.Agents = maps.Clone(loaded.Agents)
+			loaded.Agents["extra"] = config.AgentConfig{}
+		}
+		picture := readmodel.ReadWorkflowPicture(loaded, unread, chat.MayGive)
+		var whole []string
+		for _, box := range picture.Boxes {
+			said := strings.Contains(strings.Join(box.Says, " "), "could not be read")
+			if said != (box.ID == id) || strings.TrimSpace(box.Title) == "" || strings.HasSuffix(box.Called, " ") {
+				t.Errorf("with %s unread, %s, called %q, says so: %v", id, box.ID, box.Called, said)
+			}
+			if !said {
+				whole = append(whole, box.ID)
+			}
+		}
+		for _, box := range d.picture.Boxes {
+			if box.ID != id && !slices.Contains(whole, box.ID) {
+				t.Errorf("with %s unread, %s is not drawn as before", id, box.ID)
 			}
 		}
 		for surface, says := range map[string]string{"text": drawing.Text(picture), "svg": drawing.SVG(picture), "one column": drawing.NarrowSVG(picture)} {
