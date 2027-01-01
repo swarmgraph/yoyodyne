@@ -17,7 +17,7 @@ import (
 // of one item resolves a conflict in bringing the target branch up to date with
 // the team's branch into her conversation and no other.
 func conversationTeamConflicts(parts components, role domain.AgentRole) chat.TeamConflicts {
-	if role != domain.RoleDevelopmentManager || parts.store == nil || parts.worktrees == nil || strings.TrimSpace(parts.config.Execution.UpstreamBranch) == "" {
+	if role != domain.RoleDevelopmentManager || parts.store == nil || parts.worktrees == nil || !parts.config.Execution.NamesTeamBranch() {
 		return nil
 	}
 	return conversationTeamConflict{parts: parts}

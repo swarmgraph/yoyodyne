@@ -23,11 +23,10 @@ import (
 // differ. A team branch that is the target branch is the ordinary case, where
 // landing is the end.
 func upstreamBranchFor(configured, targetBranch string) string {
-	upstream := strings.TrimSpace(configured)
-	if upstream == "" || targetBranch == "" || upstream == targetBranch {
+	if targetBranch == "" || configured == targetBranch {
 		return ""
 	}
-	return upstream
+	return configured
 }
 
 // awaitsTeamMerge reports a run whose landing closes nothing yet: the project

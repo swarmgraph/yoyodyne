@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/chat"
-	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -137,7 +136,8 @@ func TestRetryingAStoppedDocumentPublicationLandsTheSameTextThroughAFreshRun(t *
 	if fresh.ReviewSessionID == "" {
 		t.Fatal("the retried text was not put to the reviewer")
 	}
-	crossing.Crossed(t, handoffs.DocumentRetried, decisionGives(stopped.DocumentDecision.Decision), handoffs.Role(domain.RoleReviewer))
+	requests := pipeline.Backend.(*orchestratortest.Backend).RequestsMade()
+	crossing.Crossed(t, handoffs.DocumentRetried, decisionGives(stopped.DocumentDecision.Decision), asked(requests[len(requests)-1]))
 	if !strings.Contains(fresh.Selection.Reason, "It retries run "+last.RunID) || !strings.Contains(fresh.Selection.Reason, "newest copy") {
 		t.Fatalf("selection = %q, want the decision it was started on", fresh.Selection.Reason)
 	}

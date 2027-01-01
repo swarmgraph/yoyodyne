@@ -13,6 +13,8 @@
 //
 // Three kinds of test hold the list. Each entry is crossed by a test that
 // carries work through the real code and compares both ends (crossing.Crossed).
+// Both ends are read from what happened, a request made or a record kept, and a
+// crossing that types one in is refused.
 // Each closed list the code already keeps is gone through whole, and so is each
 // kind of call that delivers work, and a member or a call that no entry names
 // needs a stated reason (crossing.MemberProblems).

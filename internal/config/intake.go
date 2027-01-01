@@ -174,6 +174,9 @@ const (
 	IntakeQuestionsPerson IntakeQuestions = "person"
 )
 
+// ForPerson reports that the questions are reserved for the operator.
+func (q IntakeQuestions) ForPerson() bool { return q == IntakeQuestionsPerson }
+
 // IntakeLimits bound one query's reading, starting and asking.
 type IntakeLimits struct {
 	MessagesPerRun  int `yaml:"messages_per_run" json:"messages_per_run"`

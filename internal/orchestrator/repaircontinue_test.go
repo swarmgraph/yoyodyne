@@ -17,6 +17,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // The decision a development manager records when the change is nearly right and
@@ -1687,6 +1689,7 @@ func TestARepairContinuationLandsTheChangeTheStoppedRunAlreadyHad(t *testing.T) 
 	if len(developerRequests) != 1 {
 		t.Fatalf("continued developer invocations = %d, want the one attempt the grant bought", len(developerRequests))
 	}
+	crossing.Crossed(t, handoffs.RepairDecided, recordedDecisionGives(t, store, tracker.Item.ID, outcome.RunID), asked(continuing.RequestsMade()[0]))
 	continued := developerRequests[0]
 	if continued.SessionID != stopping.DeveloperSession || continued.WorkingDirectory != stopped.WorktreePath {
 		t.Fatalf("continued attempt = session %q in %q, want the stopped run's own session and worktree", continued.SessionID, continued.WorkingDirectory)

@@ -13,8 +13,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
-	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
-	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 const (
@@ -193,8 +191,6 @@ func TestAStartDecisionStartsItsItemIntoAFreeSlotWhileTheReadyListingFails(t *te
 		!strings.Contains(selection.Reason, startDecisionReasoning) || !strings.Contains(selection.Reason, "development manager") {
 		t.Fatalf("selection = %+v, want the development manager's decision, its key and her reason", selection)
 	}
-	// A run that starts afresh begins with its developer.
-	crossing.Crossed(t, handoffs.StartDecided, decisionGives(chosen[0].Decision), handoffs.Role(domain.RoleDeveloper))
 	counters, err := harness.runs.Triage().Counters(startedItem)
 	if err != nil {
 		t.Fatal(err)

@@ -1759,7 +1759,7 @@ func (p Pipeline) Run(ctx context.Context, workItemID string) (Outcome, error) {
 		// The team's branch, when the project names one other than the target:
 		// a change landing on the target then waits for the team's merge
 		// instead of closing its item (teammerge.go).
-		UpstreamBranch: upstreamBranchFor(p.Config.Execution.UpstreamBranch, targetBranch),
+		UpstreamBranch: upstreamBranchFor(p.Config.Execution.TeamBranch(), targetBranch),
 	}
 	// In team mode the item is claimed on the shared remote first, and nothing
 	// below happens for an item another factory holds (teamclaims.go).

@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
-	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/forgecheck"
 )
 
@@ -56,7 +55,7 @@ var reachGitHub = func(ctx context.Context) error {
 // requests to wait on, or it sets an upstream branch, whose landed changes the
 // check finds. Only such a product has a reason to reach GitHub.
 func forgeChecked(cfg config.Config) bool {
-	return cfg.Approvals.Publishing == domain.ApprovalAutomatic || strings.TrimSpace(cfg.Execution.UpstreamBranch) != ""
+	return cfg.OpensPullRequests(false) || cfg.Execution.NamesTeamBranch()
 }
 
 // outsideShellSentence is said when the supervisor was started through the

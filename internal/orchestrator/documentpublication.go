@@ -136,10 +136,10 @@ func (p Pipeline) PublishDocument(ctx context.Context, document runstate.Documen
 		confirmed = "recorded by the " + document.Owner.Title() + ", whose it is to say what became of its document's open edits"
 	}
 	if !document.Candidate.Decided() {
-		policy := artifact.Policy{Brief: p.Config.Approvals.Brief, Goals: p.Config.Approvals.Goals, Designs: p.Config.Approvals.Designs, SpecificationsHome: p.Config.Product.Specifications}
-		name, mode, governed := policy.SettingFor(document.Candidate.Artifact)
+		policy := artifact.PolicyOf(p.Config.Approvals, p.Config.Product)
+		name, automatic := policy.AutomaticFor(document.Candidate.Artifact)
 		approval, _ := document.Candidate.Artifact.LatestApproval()
-		if !governed || mode != domain.ApprovalAutomatic || approval.Policy != name {
+		if !automatic || approval.Policy != name {
 			return p.refuseDocument(document, errors.New("the document's automatic confirmation policy no longer applies"))
 		}
 		confirmed = "confirmed under " + name

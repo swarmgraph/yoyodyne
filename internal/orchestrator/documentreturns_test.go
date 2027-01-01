@@ -148,8 +148,12 @@ func TestARevisionAfterThreeReturnedRunsIsHeldForTheDevelopmentManager(t *testin
 	if told := toldArchitect(stopped.provider, saved); !strings.Contains(told, "held for the development manager, who releases it") {
 		t.Errorf("the writer was not told: %s", told)
 	}
-	// The list the held document is on is the development manager's own.
-	crossing.Crossed(t, handoffs.DocumentHeld, handoffs.By(handoffs.Role(held.Owner)), handoffs.Role(domain.RoleDevelopmentManager), held.Owner)
+	// The list is put in front of the one role whose conversation may decide it.
+	_, shown := decideAs(t, decidesIn(t, string(handoffs.HeldDocument)), "Read.", func(options *chat.Options) { options.HeldConversations = stopped.store.Recorded })
+	if !strings.Contains(shown.Prompt, held.Reference) {
+		t.Fatalf("the turn does not show document %s:\n%s", held.Reference, shown.Prompt)
+	}
+	crossing.Crossed(t, handoffs.DocumentHeld, handoffs.By(handoffs.Role(held.Owner)), asked(shown), held.Owner)
 }
 
 // A release starts one run of the held text and the writer is told why. That

@@ -2,14 +2,15 @@ package handoffs
 
 import (
 	"slices"
-	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 // Condition is when a handoff that depends on settings can happen. Holds asks
-// the configuration what the running code asks it.
+// the function the running code asks and never reads a setting itself, so the
+// two cannot come to answer differently.
 type Condition struct {
 	// Settings are the keys of the configuration it reads.
 	Settings []string
@@ -33,11 +34,11 @@ var (
 	personMerges   = lands(config.PersonMergesBranch)
 
 	harnessLandsPR = &Condition{Settings: landingSettings, Holds: func(c config.Config) bool {
-		return harnessLands.Holds(c) && c.Approvals.Publishing == domain.ApprovalAutomatic
+		return harnessLands.Holds(c) && c.OpensPullRequests(false)
 	}}
 
 	teamNamed = &Condition{Settings: []string{"execution.upstream_branch"}, Holds: func(c config.Config) bool {
-		return strings.TrimSpace(c.Execution.UpstreamBranch) != ""
+		return c.Execution.NamesTeamBranch()
 	}}
 	// The harness records no landing of a change a person merges from its
 	// branch, so it follows none of them into the team's branch.
@@ -52,15 +53,16 @@ var (
 	// A design is approved by the harness only where its kind's setting says so
 	// and the harness lands what it approves.
 	personApprovesDesigns = &Condition{Settings: append([]string{"approvals.designs"}, landingSettings...), Holds: func(c config.Config) bool {
-		return c.Approvals.Designs != domain.ApprovalAutomatic || byPerson.Holds(c)
+		_, automatic := artifact.PolicyOf(c.Approvals, c.Product).AutomaticFor(artifact.Artifact{Kind: artifact.KindDesign})
+		return !automatic || byPerson.Holds(c)
 	}}
 
 	admitsUnasked = &Condition{Settings: []string{"approvals.work_items", "approvals.work_item_exemptions"}, Holds: func(c config.Config) bool {
-		return c.Approvals.WorkItems == domain.ApprovalAutomatic || len(c.Approvals.WorkItemExemptions) > 0
+		return c.Approvals.AdmitsSomeUnasked()
 	}}
 
 	brakeSet = &Condition{Settings: []string{"execution.blocked_runs_before_intake_hold"}, Holds: func(c config.Config) bool {
-		return c.Execution.BlockedRunsBeforeIntakeHold > 0
+		return config.BrakeSet(c.Execution.BlockedRunsBeforeIntakeHold)
 	}}
 
 	messagesRead  = &Condition{Settings: []string{"intake.queries"}, Holds: func(c config.Config) bool { return c.Intake.Declared() }}
@@ -75,7 +77,7 @@ var (
 func questions(reserved bool) *Condition {
 	return &Condition{Settings: []string{"intake.queries"}, Holds: func(c config.Config) bool {
 		for _, query := range c.Intake.Queries {
-			if (query.Questions == config.IntakeQuestionsPerson) == reserved {
+			if query.Questions.ForPerson() == reserved {
 				return true
 			}
 		}

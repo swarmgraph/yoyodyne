@@ -5006,7 +5006,7 @@ func resemblanceAt(resembling []string, at int) string {
 // because for that work the setting is not the answer: it would have gone into
 // the queue, so whatever kept it out is about the proposal.
 func (s *Session) proposalAdmissionGap(named string, class domain.WorkItemClass) string {
-	if s.options.Admission.PerItemApproval() && !s.options.Admission.Exempts(class) {
+	if !s.options.Admission.AdmitsUnasked(class) {
 		return ""
 	}
 	return s.admissionGap(named, class)
@@ -5069,10 +5069,7 @@ func (s *Session) admissible(proposal PendingProposal) bool {
 	if proposal.Asking != "" {
 		return false
 	}
-	if s.options.Admission.Exempts(proposal.Proposal.Class) {
-		return true
-	}
-	return !s.options.Admission.PerItemApproval()
+	return s.options.Admission.AdmitsUnasked(proposal.Proposal.Class)
 }
 
 // admitOne puts one proposal in the queue without asking. It is the harness

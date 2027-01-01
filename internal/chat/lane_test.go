@@ -66,7 +66,7 @@ func TestALaneCreationCarriesTheLaneLabelInTheWriteThatAdmitsIt(t *testing.T) {
 	if len(tracker.created) != 2 {
 		t.Fatalf("created = %#v, want two admissions", tracker.created)
 	}
-	crossing.Crossed(t, handoffs.LaneWorkToBuild, actionGives(t, reply, domain.RoleProgramManager), itemGoesTo(tracker.created[0].Executor))
+	crossing.Crossed(t, handoffs.LaneWorkToBuild, actionGives(t, reply, domain.RoleProgramManager), crossing.ItemGoesTo(tracker.created[0].Executor))
 	if got := strings.Join(tracker.created[0].Labels, " "); got != testLane {
 		t.Errorf("first creation labels = %q, want the lane label applied though the reply named none", got)
 	}

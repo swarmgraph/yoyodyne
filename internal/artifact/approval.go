@@ -408,6 +408,13 @@ func (p Policy) RequiresFor(recorded Artifact) bool {
 	return governed && (mode == domain.ApprovalHuman || IntentPolicy(name))
 }
 
+// AutomaticFor is the setting that governs one recorded document, and whether it
+// lets the harness confirm the document without the operator being asked.
+func (p Policy) AutomaticFor(recorded Artifact) (name string, automatic bool) {
+	name, mode, governed := p.SettingFor(recorded)
+	return name, governed && mode == domain.ApprovalAutomatic
+}
+
 func (p Policy) inSpecificationsHome(documentPath string) bool {
 	home := strings.Trim(path.Clean(filepath.ToSlash(strings.TrimSpace(p.SpecificationsHome))), "/")
 	if home == "" || home == "." {

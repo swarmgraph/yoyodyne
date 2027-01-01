@@ -7,9 +7,11 @@ package crossing
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
 )
 
@@ -41,6 +43,27 @@ func Problems(entry handoffs.Entry, gave handoffs.Giver, took handoffs.Party, na
 		problems = append(problems, fmt.Sprintf("the work went to %q, and the entry says %q", took, want))
 	}
 	return problems
+}
+
+// ItemGoesTo is who takes an item the tracker was given, read from the executor
+// it was created with.
+func ItemGoesTo(executor domain.WorkItemExecutor) handoffs.Party {
+	if executor.DeveloperRun() {
+		return handoffs.Role(domain.RoleDeveloper)
+	}
+	return handoffs.Of(ownership.Resolve(ownership.KindCarriedItem, ownership.Record{Role: executor.Role()}).Owner)
+}
+
+// NamedIn is the role a line people read names right after some words of it, and
+// nobody where it names none there.
+func NamedIn(line, after string) handoffs.Party {
+	_, rest, _ := strings.Cut(strings.ToLower(line), strings.ToLower(after))
+	for _, role := range domain.Roles() {
+		if strings.HasPrefix(rest, strings.ToLower(role.Title())) {
+			return handoffs.Role(role)
+		}
+	}
+	return ""
 }
 
 // Member is what one member of a closed list, or one call in the source, comes

@@ -3376,7 +3376,7 @@ pulling:
 		// this session did. Nothing else in the loop knows the difference, which
 		// is the point: a brake that stopped the line by its own separate path
 		// would be a second account of a rule that already has one.
-		if s.Watching && blockedInARow > 0 && pull.BlockedRunsBeforeIntakeHold > 0 && blockedInARow >= pull.BlockedRunsBeforeIntakeHold {
+		if s.Watching && config.BrakeReached(pull.BlockedRunsBeforeIntakeHold, blockedInARow) {
 			s.brake(ctx, &schedule, firings, pull, session, running, blockedInARow, storm)
 			blockedInARow = 0
 			storm = nil

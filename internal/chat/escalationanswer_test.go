@@ -7,10 +7,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
-	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs"
-	"github.com/mason-bryant/yoyodyne/internal/workflow/handoffs/crossing"
 )
 
 // answersRecorded keeps every hand-back asked of it.
@@ -61,16 +58,6 @@ func TestTheLeadProductManagersAnsweringActsHandAnEscalationBack(t *testing.T) {
 			}
 			if !strings.Contains(outcome.Summary, "is back on her list of stopped runs for a decision") {
 				t.Fatalf("summary = %q, want it to say the stop went back", outcome.Summary)
-			}
-			gave := handoffs.Giver{Act: handoffs.Act(outcome.Action.Action), Only: session.state.Role}
-			took := handoffs.Of(readmodel.StoppageMover(runstate.State{Status: runstate.StatusFailed}, nil, false))
-			switch tc.action.Action {
-			case actionUpdate:
-				crossing.Crossed(t, handoffs.AnsweredByUpdate, gave, took)
-			case actionUnpark:
-				crossing.Crossed(t, handoffs.AnsweredByRelease, gave, took)
-			case actionGrant:
-				crossing.Crossed(t, handoffs.AnsweredByGrant, gave, took)
 			}
 		})
 	}

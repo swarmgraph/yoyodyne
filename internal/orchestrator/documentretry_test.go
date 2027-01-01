@@ -287,8 +287,8 @@ func TestADocumentWhoseEveryAttemptJudgedNothingIsHandedToTheDevelopmentManager(
 	if len(entries) != 1 || entries[0].RunID != last.RunID {
 		t.Fatalf("docket = %+v, want the last run put to the development manager", entries)
 	}
-	// The docket is the development manager's own list.
-	crossing.Crossed(t, handoffs.DocumentNotPublished, handoffs.By(handoffs.Role(last.Document.Owner)), handoffs.Role(domain.RoleDevelopmentManager), last.Document.Owner)
+	// The list the run is on is decided by the one role whose conversation may.
+	crossing.Crossed(t, handoffs.DocumentNotPublished, handoffs.By(handoffs.Role(last.Document.Owner)), handoffs.Role(decidesIn(t, string(handoffs.Triage))), last.Document.Owner)
 	saved := conversationRecord(t, store)
 	told := toldArchitect(provider, saved)
 	if len(saved.DocumentReturns) != 0 || len(saved.PendingWrites) != 0 || !strings.Contains(told, "handed to the development manager") || strings.Contains(told, "must revise") {

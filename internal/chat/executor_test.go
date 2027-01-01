@@ -46,7 +46,7 @@ func TestAdmissionCarriesTheExecutorToTheTracker(t *testing.T) {
 	if len(tracker.created) != 1 || tracker.created[0].Executor != domain.ConversationWith(domain.RoleArchitect) {
 		t.Fatalf("created = %#v, want the executor carried to the tracker", tracker.created)
 	}
-	crossing.Crossed(t, handoffs.WorkCarriedByRole, actionGives(t, reply, domain.RoleProductManager), itemGoesTo(tracker.created[0].Executor), domain.RoleArchitect)
+	crossing.Crossed(t, handoffs.WorkCarriedByRole, actionGives(t, reply, domain.RoleProductManager), crossing.ItemGoesTo(tracker.created[0].Executor), domain.RoleArchitect)
 }
 
 // The queue is older than the marker, so an item already in it can be marked.

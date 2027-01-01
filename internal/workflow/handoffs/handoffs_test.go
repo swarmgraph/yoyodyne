@@ -268,7 +268,97 @@ func TestTheSearchForCrossingsSeesOnlyACrossing(t *testing.T) {
 	}
 }
 
+// TestEveryCrossingReadsItsEnds fails for a crossing that types in what it is
+// meant to have seen: the role that gave or took the work, the operator or a
+// landing as its taker, or the word of a decision. Such a comparison holds the
+// entry to a copy of itself.
+func TestEveryCrossingReadsItsEnds(t *testing.T) {
+	t.Parallel()
+	eachFile(t, func(name string) bool { return strings.HasSuffix(name, "_test.go") }, func(name string, source []byte) {
+		if strings.HasPrefix(name, "internal/workflow/handoffs/") {
+			return
+		}
+		for _, problem := range typedInEnds(t, name, source) {
+			t.Errorf("%s: %s", name, problem)
+		}
+	})
+}
+
+func TestACrossingThatTypesInAnEndFails(t *testing.T) {
+	t.Parallel()
+	for arguments, want := range map[string]int{
+		`landingGives, handoffs.Role(domain.RoleDeveloper)`:                            1,
+		`landingGives, handoffs.Operator`:                                              1,
+		`landingGives, handoffs.Landing`:                                               1,
+		`landingGives, handoffs.Of(ownership.MoverOperator)`:                           1,
+		`landingGives, handoffs.Of(ownership.Resolve(kind, ownership.Record{}).Owner)`: 1,
+		`handoffs.By(handoffs.Role(domain.RoleReviewer)), took`:                        1,
+		`decisionGives("repair"), took`:                                                1,
+		`decisionGives(runstate.TriageDecisionRepair), took`:                           1,
+		`handoffs.By(handoffs.Operator), handoffs.Role(request.Role)`:                  0,
+		`decisionGives(decided.Decision), asked(request), domain.RoleArchitect`:        0,
+	} {
+		source := "package x\nfunc TestA(t *testing.T) { crossing.Crossed(t, handoffs.RunStopped, " + arguments + ") }\n"
+		if got := typedInEnds(t, "x_test.go", []byte(source)); len(got) != want {
+			t.Errorf("%s: problems = %q, want %d", arguments, got, want)
+		}
+	}
+}
+
+// typedInEnds is what each crossing in a file states instead of reading.
+func typedInEnds(t *testing.T, name string, source []byte) []string {
+	t.Helper()
+	var problems []string
+	for _, call := range crossingCalls(t, name, source) {
+		if len(call.Args) < 4 {
+			continue
+		}
+		if end := qualified(call.Args[3]); end == "handoffs.Operator" || end == "handoffs.Landing" {
+			problems = append(problems, qualified(call.Args[1])+" types in "+end+" as who got the work")
+		}
+		for _, end := range call.Args[2:4] {
+			ast.Inspect(end, func(node ast.Node) bool {
+				switch node := node.(type) {
+				case *ast.CallExpr:
+					if !slices.Contains([]string{"handoffs.Role", "handoffs.Of", "decisionGives"}, qualified(node.Fun)) || len(node.Args) != 1 {
+						break
+					}
+					stated := qualified(node.Args[0])
+					if literal, ok := node.Args[0].(*ast.BasicLit); ok {
+						stated = literal.Value
+					}
+					for _, constant := range []string{"domain.", "ownership.", "runstate.", "\""} {
+						if strings.HasPrefix(stated, constant) {
+							problems = append(problems, qualified(call.Args[1])+" types in "+stated+", where it should read what happened")
+						}
+					}
+				case *ast.CompositeLit:
+					if qualified(node.Type) == "ownership.Record" && len(node.Elts) == 0 {
+						problems = append(problems, qualified(call.Args[1])+" asks the registry about a record nothing wrote")
+					}
+				}
+				return true
+			})
+		}
+	}
+	return problems
+}
+
 func crossingsIn(t *testing.T, name string, source []byte) []string {
+	t.Helper()
+	var found []string
+	for _, call := range crossingCalls(t, name, source) {
+		if len(call.Args) > 1 {
+			if id, ok := strings.CutPrefix(qualified(call.Args[1]), "handoffs."); ok {
+				found = append(found, id)
+			}
+		}
+	}
+	return found
+}
+
+// crossingCalls is each call of crossing.Crossed in a file.
+func crossingCalls(t *testing.T, name string, source []byte) []*ast.CallExpr {
 	t.Helper()
 	if !strings.Contains(string(source), "crossing.Crossed(") {
 		return nil
@@ -277,11 +367,52 @@ func crossingsIn(t *testing.T, name string, source []byte) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var found []*ast.CallExpr
+	ast.Inspect(parsed, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok && qualified(call.Fun) == "crossing.Crossed" {
+			found = append(found, call)
+		}
+		return true
+	})
+	return found
+}
+
+// TestNoConditionReadsASettingItself fails where a condition of the list tests a
+// setting's value, which is for the one function the running code asks as well.
+func TestNoConditionReadsASettingItself(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile("conditions.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := settingsTestedIn(t, source); len(got) != 0 {
+		t.Errorf("conditions.go tests %q itself: put the question in one function and have the running code ask it too", got)
+	}
+	tested := "package x\nvar a = func(c config.Config) bool { return c.Approvals.WorkItems == automatic || len(c.Approvals.Exempt) > 0 || config.BrakeSet(c.Execution.Limit) }"
+	if got := settingsTestedIn(t, []byte(tested)); len(got) != 2 {
+		t.Errorf("found %q, want the two settings tested and not the one asked about", got)
+	}
+}
+
+// settingsTestedIn is each comparison that has a setting itself on one side.
+func settingsTestedIn(t *testing.T, source []byte) []string {
+	t.Helper()
+	parsed, err := parser.ParseFile(token.NewFileSet(), "conditions.go", source, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var found []string
 	ast.Inspect(parsed, func(node ast.Node) bool {
-		if call, ok := node.(*ast.CallExpr); ok && len(call.Args) > 1 && qualified(call.Fun) == "crossing.Crossed" {
-			if id, ok := strings.CutPrefix(qualified(call.Args[1]), "handoffs."); ok {
-				found = append(found, id)
+		compared, ok := node.(*ast.BinaryExpr)
+		if !ok || compared.Op == token.LAND || compared.Op == token.LOR {
+			return true
+		}
+		for _, side := range []ast.Expr{compared.X, compared.Y} {
+			if call, ok := side.(*ast.CallExpr); ok && len(call.Args) == 1 && qualified(call.Fun) == "len" {
+				side = call.Args[0]
+			}
+			if setting, ok := side.(*ast.SelectorExpr); ok && !strings.HasPrefix(qualified(setting), "domain.") && !strings.HasPrefix(qualified(setting), "config.") {
+				found = append(found, qualified(setting))
 			}
 		}
 		return true

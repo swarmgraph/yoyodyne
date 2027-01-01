@@ -48,6 +48,7 @@ type teamUpdateFixture struct {
 	pipeline   *Pipeline
 	checks     *countingChecks
 	reviewer   *countingReviewer
+	provider   *orchestratortest.Backend
 	reports    *runstate.ReportStore
 	records    *runstate.TeamBranchUpdateStore
 	holds      *runstate.OperatorHoldStore
@@ -95,6 +96,7 @@ func newTeamUpdateFixture(t *testing.T) *teamUpdateFixture {
 			FinalText: f.verdict, Process: execution.ProcessResult{Status: execution.ProcessSucceeded},
 		}, nil
 	}}
+	f.provider = provider
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
 	pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{"test -f app.txt", "test -f team-check.txt || true"})
 	pipeline.Config.Execution.UpstreamBranch = "main"
@@ -221,7 +223,7 @@ func TestTheTargetIsBroughtUpToDateWithAMergeThatIsCheckedAndReviewedAndLandedOn
 	if f.reviewer.calls() != 1 || f.reviewer.last().Scope != review.ScopeBranch || f.reviewer.last().WorkItemID != "" {
 		t.Fatalf("reviewer asked %d time(s) at %q, want once at branch scope with no item", f.reviewer.calls(), f.reviewer.last().Scope)
 	}
-	crossing.Crossed(t, handoffs.TeamBranchToJudge, landingGives, handoffs.Role(domain.RoleReviewer))
+	crossing.Crossed(t, handoffs.TeamBranchToJudge, landingGives, asked(f.provider.RequestsMade()[0]))
 	if !strings.Contains(f.reviewer.last().Context, "brings the team's merged work from `main` into `staging`") || len(f.reviewer.last().Checks) != 2 {
 		t.Fatalf("the reviewer was told %q with %d check result(s)", f.reviewer.last().Context, len(f.reviewer.last().Checks))
 	}

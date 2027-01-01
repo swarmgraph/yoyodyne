@@ -94,7 +94,7 @@ func TestADecisionToStartAdmitsOneItemWhollyFromTheRule(t *testing.T) {
 	if !item.Executor.DeveloperRun() {
 		t.Fatalf("executor = %q, want the work left for a developer's run", item.Executor)
 	}
-	crossing.Crossed(t, handoffs.MessageStartsWork, handoffs.By(handoffs.Reader), handoffs.Role(domain.RoleDeveloper))
+	crossing.Crossed(t, handoffs.MessageStartsWork, handoffs.By(handoffs.Reader), crossing.ItemGoesTo(item.Executor))
 	for _, want := range []string{"The reported behaviour no longer happens", "Workflow: delivery", "rule [slack-bug-report]", number} {
 		if !strings.Contains(item.Description, want) {
 			t.Errorf("description does not say %q:\n%s", want, item.Description)

@@ -77,7 +77,7 @@ func TestWorkServingAnApprovedGoalIsAdmittedWithoutAskingTheOperator(t *testing.
 	if len(tracker.created) != 2 {
 		t.Fatalf("created = %#v", tracker.created)
 	}
-	crossing.Crossed(t, handoffs.ProposedWork, blockGives(proposalFence), itemGoesTo(tracker.created[0].Executor))
+	crossing.Crossed(t, handoffs.ProposedWork, blockGives(proposalFence), crossing.ItemGoesTo(tracker.created[0].Executor))
 
 	// The item says what put it in the queue. An item admitted without a prompt
 	// that recorded an approval nobody gave would be the one claim this whole

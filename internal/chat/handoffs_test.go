@@ -196,15 +196,6 @@ func actionGives(t *testing.T, reply Reply, role domain.AgentRole) handoffs.Give
 	return gives
 }
 
-// itemGoesTo is who takes an item the tracker was given, from the executor it
-// was created with.
-func itemGoesTo(executor domain.WorkItemExecutor) handoffs.Party {
-	if executor.DeveloperRun() {
-		return handoffs.Role(domain.RoleDeveloper)
-	}
-	return handoffs.Of(ownership.Resolve(ownership.KindCarriedItem, ownership.Record{Role: executor.Role()}).Owner)
-}
-
 // labelledFor is who an open item waits with once these labels are on it.
 func labelledFor(labels []string) handoffs.Party {
 	return handoffs.Of(ownership.Resolve(ownership.KindHeldWork, ownership.Record{NeedsDesign: slices.Contains(labels, domain.NeedsDesignLabel)}).Owner)
@@ -281,14 +272,14 @@ func TestAnItemNamesWhoCarriesItAndWhatWaitsForAPerson(t *testing.T) {
 	options.Tracker, options.Goals, options.Admission = tracker, recordedGoals(recordedGoal), automatic
 	session := openTestSession(t, options)
 	reply := said(t, session, "admit it")
-	crossing.Crossed(t, handoffs.WorkToBuild, actionGives(t, reply, options.Role), itemGoesTo(tracker.created[0].Executor))
+	crossing.Crossed(t, handoffs.WorkToBuild, actionGives(t, reply, options.Role), crossing.ItemGoesTo(tracker.created[0].Executor))
 	reply = said(t, session, "and the step")
 	crossing.Crossed(t, handoffs.StepForPerson, actionGives(t, reply, options.Role), person(tracker.created[1]))
 
 	tracker = &fakeTracker{}
 	session = laneSession(t, tracker, automatic, admit(carried, "Do it."), "Done.", admit("", step), "Done.")
 	reply = said(t, session, "admit it")
-	crossing.Crossed(t, handoffs.LaneWorkCarriedByRole, actionGives(t, reply, domain.RoleProgramManager), itemGoesTo(tracker.created[0].Executor), domain.RoleArchitect)
+	crossing.Crossed(t, handoffs.LaneWorkCarriedByRole, actionGives(t, reply, domain.RoleProgramManager), crossing.ItemGoesTo(tracker.created[0].Executor), domain.RoleArchitect)
 	reply = said(t, session, "and the step")
 	crossing.Crossed(t, handoffs.LaneStepForPerson, actionGives(t, reply, domain.RoleProgramManager), person(tracker.created[1]))
 }
@@ -364,34 +355,6 @@ func TestAnEscalatedBrakeDecisionReachesWhoeverTheRegistryNames(t *testing.T) {
 	options.Reports, options.Intake = &fakeReports{}, intake
 	gave := actionGives(t, triageSend(t, options), domain.RoleDevelopmentManager)
 	crossing.Crossed(t, handoffs.IntakeQuestioned, gave, waitsWith(t, readmodel.Sources{IntakeHolds: intake}, readmodel.AttentionHold))
-}
-
-// runInFlight is one run going, and the decisions docketed about it.
-type runInFlight struct{ docketed []InFlightDecision }
-
-func (r *runInFlight) InFlightRun(context.Context, string) (string, bool, error) {
-	return stoppedRun, true, nil
-}
-
-func (r *runInFlight) Docket(_ context.Context, decision InFlightDecision) (bool, error) {
-	r.docketed = append(r.docketed, decision)
-	return true, nil
-}
-
-func TestWorkNoLongerWantedGoesToTheDevelopmentManager(t *testing.T) {
-	t.Parallel()
-	options := testOptions(t, &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("It is not wanted any more.", `{"action":"inflight","id":"yoyodyne-1","decision":"retired","reason":"the page it changes is going away"}`)},
-		{SessionID: "session-1", FinalText: "Said."},
-	}})
-	inFlight := &runInFlight{}
-	options.Tracker = &fakeTracker{items: map[string]beads.WorkItem{"yoyodyne-1": {ID: "yoyodyne-1", Title: "Lend", Status: "in_progress"}}}
-	options.InFlight = inFlight
-	gave := actionGives(t, said(t, openTestSession(t, options), "stop that one"), options.Role)
-	if len(inFlight.docketed) != 1 || inFlight.docketed[0].RunID != stoppedRun {
-		t.Fatalf("docketed = %#v, want the decision about the run that is going", inFlight.docketed)
-	}
-	crossing.Crossed(t, handoffs.NoLongerWanted, gave, handoffs.Of(ownership.Resolve(ownership.KindProductDecision, ownership.Record{}).Owner))
 }
 
 // putTo is who a waiting proposal or document asks, and it has to be waiting in

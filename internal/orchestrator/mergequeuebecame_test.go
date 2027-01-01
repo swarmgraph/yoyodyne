@@ -335,13 +335,15 @@ func TestStatusNamesWhoHasEachChangeTheQueueSentBackAndAStopChangesNothing(t *te
 			if handback.Became == nil || *handback.Became != test.want || handback.GivenAt() == nil {
 				t.Fatalf("became = %#v, given %v; want %#v", handback.Became, handback.GivenAt(), test.want)
 			}
+			// Who status says was given the change.
+			took := crossing.NamedIn(sent.status(t), "given to the ")
 			switch handback.Became.Answer {
 			case runstate.HandbackToDevelopmentManager:
-				crossing.Crossed(t, handoffs.QueueSendsToManager, landingGives, handoffs.Role(domain.RoleDevelopmentManager))
+				crossing.Crossed(t, handoffs.QueueSendsToManager, landingGives, took)
 			case runstate.HandbackToDeveloper:
-				crossing.Crossed(t, handoffs.QueueSendsToDeveloper, landingGives, handoffs.Role(domain.RoleDeveloper))
+				crossing.Crossed(t, handoffs.QueueSendsToDeveloper, landingGives, took)
 			case runstate.HandbackToDocumentOwner:
-				crossing.Crossed(t, handoffs.QueueSendsToOwner, landingGives, handoffs.Role(handback.Became.Owner), domain.RoleArchitect)
+				crossing.Crossed(t, handoffs.QueueSendsToOwner, landingGives, took, handback.Became.Owner)
 			}
 			if after := sent.given(); after != given {
 				t.Fatalf("the next pass gave the work again:\n%s\nafter\n%s", after, given)
