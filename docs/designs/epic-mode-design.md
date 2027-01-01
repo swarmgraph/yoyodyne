@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 3b633ff2038bc77ba38f941cefea6011f93269a2
+checked_at: e56068fceff74ece0152c02788405f7651152ea9
 built: partly built
 parent: epic-mode
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T19:12:37.593661Z
-    reason: 'yoyodyne-8a8zs.17: section 1 said the record of named epics itself says who took an act from the dashboard and where. The design for answering a decision on its item, on main, rules that this record gains no field and that who acted is kept in a file beside it, because an older build refuses a record with a field it does not know. The section now says that and links to it. It also no longer says the acts wait for the dashboard design to name them: only building is left. No rule on who may act changes. Read on main at 3b633ff20. No test was run.'
+    at: 2027-01-01T05:19:35.039545Z
+    reason: 'yoyodyne-xbxo8: section 4 said an epic member is done in one of three ways. The code on main has a fourth: work a role finished in its own conversation that changes no file, closed by the Lead Product Manager with changes_no_file. The section now states it, as the approved change amendment-0ba18bde6ba8b637df93abb869c8c80f asks. Its other sentences are shortened so the design stays inside its size limit; no other rule changes. Read on main at e56068fce in internal/chat/epicnofile.go, internal/epicprogress/nofile.go and internal/readmodel/epicnofile.go. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-31T19:12:37.593661Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 435, for document-435.1 under the automatic approval policy
+    at: 2027-01-01T05:19:35.039545Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 481, for document-481.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -217,18 +217,19 @@ While Working, status names each step owed and its role. A check whose answers i
 
 ### When a member is done
 
-A member is done in one of three ways, read from the records each time. Only the two delivered states and cancelled finish an epic.
+A member is done in one of four ways, read each time from the records and never from a document's text or a close reason. Only the two delivered states and cancelled finish an epic.
 
-1. **Its change is on the target branch.** A commit the harness recorded for that member (its run's approved head, or the merge commit of its pull request as the harness recorded it on confirming the merge) is contained in the target branch at the commit the read model reads. The forge saying it merged is not enough, and the read model asks the forge nothing. A merge not yet confirmed is shown as waiting for that confirmation.
+1. **Its change is on the target branch.** A commit the harness recorded for that member (its run's approved head, or the merge commit recorded on confirming its pull request merged) is in the target branch at the commit being read. The forge saying it merged is not enough: a merge not yet confirmed is shown as waiting for that.
    - **A design or ruling member** has a document as its change. The run that published the write records the items the write answers (those its owner named, and the item its reason names by its first word) and its landing commit. A document landed with no run is tied through the owning conversation's record of the landing.
-   - **Only a first landing counts, for a member no conversation carries.** A revision or a retire finishes no such member, because a role may name an open member on a revision only so that epic mode lets it be published, which says nothing about whether that member's own work is finished. For a run in this repository, Git is asked for the oldest commit that is not a merge and first added the file in the history of the commit the run landed. It must be the run's own, and not in the history of where the run started, its review base, or the target as the run found it on landing. A copy or a retire finishes nothing. In a companion intent repository, and for a landing with no run, the harness's record that the write created the document decides. A reading that cannot ask Git finishes nothing, and a Git question that fails makes the reading fail.
-   - **A member carried in a role's conversation**, whose executor names that role's conversation, is finished by any landed write of that role answering it: a creation, revision, placement or retire. The bare `conversation` executor accepts any management role. The executor is set by the Lead Product Manager at admission, which keeps this apart from the error the first landing rule stops.
-   - **A member whose work landed under another item** is finished by a tie. The role closing it gives the close action's `delivered_by`, naming one item. The harness first checks that item exists, is not the member, is closed, is done by its own landed change on the target branch now (not by a tie, its children or a run with no change, so ties never chain), and that the member is in an epic not ended; otherwise it refuses and changes nothing. It writes the tie through the progress store's own function, then closes; on an item already closed it writes the tie and closes nothing. A second tie replaces the first and keeps it as history. Status checks the tied item's change again at every reading, and names a tie that no longer counts. The check of the whole epic is given each tie as that member's change, because whether the other item did this work is the closing role's judgment.
-   - Only answering, or a checked tie, counts. A document naming only the epic, or listing the member as code it covers, does not; nothing is read from a document's text or a close reason. A member whose ruling can only be a revision, and which no conversation carries, is finished by a new decision record answering it.
-2. **Its run was approved with no change.** The run ended complete, the reviewer approved it as that item's work, and it recorded no change and no pull request. A member whose whole work is a check is done this way and no other: the reviewer is shown every environment test result recorded on the commit under review, which for an empty change is where the run started. A run the reviewer escalated does not count.
-3. **It is closed and every child it holds is done**, at any depth, by these same ways. The children are not members, start nothing and do not count toward the number that may join. The check of the whole epic is given their changes as the member's.
+   - **Only a first landing counts, for a member no conversation carries.** A revision, copy or retire finishes no such member, because a role may name one on a revision only so that epic mode lets it be published. For a run in this repository, Git is asked for the oldest commit that is not a merge and first added the file in the history of the commit the run landed. It must be the run's own, and not in the history of where the run started, its review base, or the target as the run found it on landing. In a companion intent repository, and for a landing with no run, the harness's record that the write created the document decides. A reading that cannot ask Git finishes nothing, and a Git question that fails makes the reading fail.
+   - **A member carried in a role's conversation**, whose executor names that role's conversation, is finished by any landed write of that role answering it: a creation, revision, placement or retire. The bare `conversation` executor accepts any management role. The Lead Product Manager sets the executor at admission.
+   - **A member whose work landed under another item** is finished by a tie. The role closing it names that item in the close action's `delivered_by`. The harness first checks that the item exists, is not the member, is closed and is done by its own landed change on the target branch now, so ties never chain, and that the member is in an epic not ended; otherwise it refuses and changes nothing. It writes the tie, then closes the member unless it is already closed. A second tie replaces the first and keeps it as history. Status checks that change again at every reading, and names a tie that no longer counts. The check of the whole epic is given each tie as that member's change, to judge.
+   - A document that names only the epic, or lists the member as code it covers, does not count. A member whose ruling can only be a revision, and which no conversation carries, is finished by a new decision record answering it.
+2. **Its run was approved with no change.** The run ended complete, the reviewer approved it as that item's work, and it recorded no change and no pull request. A member whose whole work is a check is done this way: the reviewer is shown every environment test result recorded on the commit the run started from. A run the reviewer escalated does not count.
+3. **It is closed and every child it holds is done**, at any depth, by these same ways. The children are not members, start nothing and do not count toward the limit on joining. The check of the whole epic is given their changes as the member's.
+4. **It was closed as work that changes no file.** A named role's conversation carries it, that role recorded it finished before the close and it was not sent back, and the Lead Product Manager closed it with `changes_no_file`. The record is kept beside the ties and belongs to that one closing. It can be added to an item already closed as done without reopening it. It is refused for an item a developer run carries, a retired item and an item in no open epic. The check of the whole epic is given the member, that it changed no file, and the reasons.
 
-A member closed with none of these is named as closed without a landed change, with any document on its way beside it, and is the Lead Product Manager's step. A cancelled or given up member, and one whose pull request a person closed, is hers to decide: admit it again, or have the development manager write a piece in its place, which joins as a split. Only the operator can take one out so the epic delivers without it, and he is asked with the command.
+A member closed with none of these is named as closed without a landed change, with any document on its way beside it, and is the Lead Product Manager's step. She also decides on a member cancelled or given up, or whose pull request a person closed: admit it again, or have the development manager write a piece in its place, which joins as a split. Only the operator can take one out so the epic delivers without it, and he is asked with the command.
 
 ## 5. What may join an epic: piece 9
 
