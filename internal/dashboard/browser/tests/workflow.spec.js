@@ -196,7 +196,7 @@ test("the page opens on the delivery path with every box, and keeps the path cho
   await expect(named).toHaveText("Delivery");
   await expect(page.locator("#workflow-from")).toContainText("Drawn from the configuration file as it is now.");
   await expect(page.locator("#workflow-outline")).toHaveText(reading.outline, { useInnerText: false });
-  await expect(page.locator("#workflow-path option")).toHaveText(["Delivery", "Design", "Repair", "Stopped work", "Documents", "What reaches the operator", "All handoffs"]);
+  await expect(page.locator("#workflow-path option")).toHaveText(["Delivery", "Design", "Repair", "Stopped work", "Documents", "Requests between the roles", "What reaches the operator", "All handoffs"]);
   const shows = async (name) => {
     await expect(picture(page).locator("[data-box]")).toHaveCount(boxes);
     await expect(picture(page).locator("[data-arrow]")).toHaveCount(arrows(name));
@@ -225,6 +225,36 @@ test("the page opens on the delivery path with every box, and keeps the path cho
   }
   await shows("All handoffs");
   await expect(page.locator("#workflow-left")).toHaveText("Every arrow is drawn.");
+});
+
+test("with two program managers and the merge queue it opens on Delivery, and the requests between the roles are a path of their own", async ({ page, workflow }) => {
+  await workflow.open(fs.readFileSync(path.join(fixtures, "workflow.yaml"), "utf8"));
+  await ready(page);
+  const { paths } = await workflow.reading();
+  const named = page.locator("#workflow-path option:checked");
+  const requests = "Requests between the roles";
+  const desk = "agent:lending-desk";
+  const shows = async (name) => {
+    await expect(named).toHaveText(name);
+    await expect(picture(page).locator("[data-arrow]")).toHaveCount(paths.find((each) => each.name === name).wide.arrows.length);
+  };
+  await shows("Delivery");
+  await expect(label(page, manager, desk)).toHaveCount(0);
+  await page.locator("#workflow-path").selectOption(requests);
+  await shows(requests);
+  await expect(label(page, developer, reviewer)).toHaveCount(0);
+  await press(row(page, "operator", desk));
+  await expect(says(page)).toContainText("Chosen: The operator hands to");
+  await expect(says(page)).toContainText("a request to look at something now");
+  await press(button(page, "Next"));
+  await press(choice(page, "to the Lead Product Manager"));
+  await expect(says(page)).toContainText("hands to the Lead Product Manager:");
+  await expect(says(page)).toContainText("requests, and a summary of each pass");
+  await expect(label(page, desk, manager)).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await ready(page);
+  await shows(requests);
+  await expect(chosen(page)).toHaveCount(0);
 });
 
 test("a path with nothing in the configuration is not offered, and the page then opens on the first", async ({ page, workflow }) => {

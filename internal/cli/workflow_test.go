@@ -117,6 +117,9 @@ func TestThePageAndTheCommandGiveTheSameOutline(t *testing.T) {
 		if got := drawn("--path", "repair"); !strings.Contains(got, "Path: Repair. ") || !strings.Contains(got, "left out.") || strings.Contains(got, "what they want") {
 			t.Errorf("%s: --path repair draws\n%s", name, got)
 		}
+		if got := drawn("--path", "requests between the roles"); !strings.Contains(got, "Path: Requests between the roles. ") || !strings.Contains(got, "that work, finished") || strings.Contains(got, "a change to judge") {
+			t.Errorf("%s: --path with the requests between the roles draws\n%s", name, got)
+		}
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{"workflow", "draw", "--config", path, "--path", "nowhere"}, &stdout, &stderr, "test"); code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "it has: Delivery, ") {
 			t.Errorf("%s: a path that is not there: exit %d, %q, %q", name, code, stdout.String(), stderr.String())

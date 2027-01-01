@@ -1,5 +1,7 @@
 # What the sample Workflow page is drawn from: the shipped roles, two program
-# managers, one of them with long names, and the merge queue.
+# managers, one of them with long names, work admitted without asking, the daily
+# review of unmet goals, and the merge queue. The test that limits how many
+# arrows the Delivery path draws reads it too (internal/workflow/drawing).
 version: 1
 extends: builtin:v1
 product:
@@ -12,6 +14,9 @@ approvals:
   work_items: automatic
 execution:
   merge_queue: true
+recurring_tasks:
+  architect-pass: {role: architect, every: 45m, enabled: true, prompt: look}
+  product-manager-pass: {role: product-manager, every: 45m, enabled: true, prompt: look}
 agents:
   lending-desk:
     role: program-manager

@@ -125,6 +125,25 @@ func TestEveryEntryIsWhole(t *testing.T) {
 	}
 }
 
+func TestHandoffsBesideTheWayToALandedChangeAreNotOnDelivery(t *testing.T) {
+	t.Parallel()
+	for id, want := range map[handoffs.ID]handoffs.Path{
+		handoffs.GoalsReviewed:         handoffs.Design,
+		handoffs.StepForPerson:         handoffs.ReachesOperator,
+		handoffs.LaneStepForPerson:     handoffs.ReachesOperator,
+		handoffs.WorkCarriedByRole:     handoffs.BetweenRoles,
+		handoffs.LaneWorkCarriedByRole: handoffs.BetweenRoles,
+		handoffs.WorkFinished:          handoffs.BetweenRoles,
+		handoffs.OperatorAsksForPass:   handoffs.BetweenRoles,
+		handoffs.PassRequested:         handoffs.BetweenRoles,
+		handoffs.PassReported:          handoffs.BetweenRoles,
+	} {
+		if got := handoffs.Find(id).Paths; !slices.Equal(got, []handoffs.Path{want}) {
+			t.Errorf("handoff %q is on %q, want %q alone", id, got, want)
+		}
+	}
+}
+
 func TestAnEntryThatIsNotWholeFails(t *testing.T) {
 	t.Parallel()
 	sound := handoffs.Find(handoffs.RunStopped)

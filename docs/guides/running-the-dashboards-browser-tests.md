@@ -314,6 +314,8 @@ what it found:
   - what cannot be read is said in its own box, with the rest whole;
   - the page opens on the delivery path with every box, keeps the path chosen
     over a reload, and offers no path the configuration has nothing on;
+  - with two program managers and the merge queue, the requests between the roles
+    are a path of their own, which can be followed and is kept over a reload;
   - Next, Back and Reset follow a path, by mouse or touch and by the keyboard;
   - Tab reaches every box and arrow in the order it is drawn;
   - the picture can be read in the light and the dark colours, the chosen arrow is
