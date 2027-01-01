@@ -4,7 +4,7 @@ kind: decision
 title: The role that makes a piece decides whether it joins an open epic, and no reviewer does
 supports:
     - v1-goals
-built: proposed
+built: partly built
 parent: epic-mode-design
 passages:
     - id: p0.1
@@ -48,28 +48,28 @@ passages:
       words: This does not touch the check that a
       changed: 0
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-29T23:07:47.901196Z
-    reason: 'yoyodyne-56z8w: the operator said on December 28, 2026 that reviewers should not decide whether a task fits an epic, and that rule governs every piece that still joins the open epic on working from the document tree (yoyodyne-k6p43). This record says who decides instead, what goes, what stays, what happens to pieces already judged, and the build pieces with their sizes.'
+    at: 2027-01-01T19:34:07.52144Z
+    reason: 'The record said none of it was built. Its first two build pieces are on main: a role''s decision about a piece that exists (yoyodyne-ifd.428.250) and the decision made with the creation or the edit (yoyodyne-ifd.428.251). It is now marked partly built, names the work item for every piece, and says that the checks on a new piece are made once the item exists, so one that fails leaves it created and outside. None of the agreed points under Decision changes. Read on main at 5f056351f in internal/epicprogress/decide.go and internal/chat/epicwhy.go. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-29T23:07:47.901196Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 186, for document-186.1 under the automatic approval policy
+    at: 2027-01-01T19:34:07.52144Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 532, for document-532.1 under the automatic approval policy
 ---
 # The role that makes a piece decides whether it joins an open epic, and no reviewer does
 
 Part of: overview > epic-mode > epic-mode-design
 
-Decided by the architect on December 29, 2026, for the item asking who decides whether a piece belongs in a named epic (yoyodyne-56z8w). Read against the code on main at commit f83386b90. It is not built. Until each build piece below lands, [section 5 of the epic mode design](../designs/epic-mode-design.md#5-what-may-join-an-epic-piece-9) says what the code does, and this record says what it changes to.
+Decided by the architect on December 29, 2026, for the item asking who decides whether a piece belongs in a named epic (yoyodyne-56z8w). The first two build pieces below are on main, read at commit 5f056351f on January 1, 2027. The rest are not. Until each of those lands, [section 5 of the epic mode design](../designs/epic-mode-design.md#5-what-may-join-an-epic-piece-9) says what the code does, and this record says what it changes to.
 
 ## What changed
 
-While epic mode is on, only work inside the epics the operator named may start. A new piece of work may join one of those epics without him. Since November 29, 2026 a reviewer session that did not write the piece has been paid to judge whether the epic already asks for it. A piece it judged outside was put to the Lead Product Manager or to the operator.
+While epic mode is on, only work inside the epics the operator named may start. A new piece of work may join one of those epics without him. From November 29, 2026 a reviewer session that did not write the piece was paid to judge whether the epic already asks for it. A piece it judged outside was put to the Lead Product Manager or to the operator.
 
 On December 28, 2026, about 1:50 PM PST, a reviewer had judged a repair to the dashboard's readings (yoyodyne-q0u3u) to be outside the epic it was admitted for. The operator said: "Leave it in. Also-- reviewers shouldn't make calls about whether or not a task fits into the epic."
 
@@ -124,14 +124,14 @@ No new file is written, and [the rule on new records of waiting work](invariants
 
 In this order, each waiting on the one before it. Sizes are changed lines, added and deleted, with tests and documents. Each changes the words that state the old rule for what it builds, in [the guide to choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md), [the short guide to one epic](../guides/epic-mode/working-on-one-epic.md), the epic mode skill and the role instructions in `internal/chat/chat.go`.
 
-1. **A decision about a piece that exists** (about 500 to 600). A tracker action, `epic-piece`, names a piece, `in` or `out`, and a reason. The Lead Product Manager may use it on any piece one of the five acts made; the development manager only on her own, and never to let in one the Lead Product Manager stopped. The epic's record keeps the role and the turn, a stopped piece leaves the epic as point 5 says, and status names who decided. A role's decision about a text stands over any judgment of it, so this is useful while reviewers still judge.
-2. **The decision made with the creation or the edit** (about 500 to 600). The field `epic_why` on `create` and `update`, required as points 2 and 6 say, and the piece joining in that act. The list of pieces the development manager let in opens the Lead Product Manager's next turn. The shipped instructions for both roles, in `internal/config/builtin/v1/personas`, say the new rule.
-3. **No reviewer judges a piece** (about 400 to 500). The joining round makes no call for a piece. Pieces with no role's decision become the Lead Product Manager's step, and the earlier questions move as the section above says.
-4. **The code that judged pieces is removed** (about 700 to 1,000, nearly all deleted). The instructions, the second look at a piece, the retries, the entry in the list of paths, and their tests. It is over the usual range because the code and its tests refer to each other, and half of it left behind would not pass the check for unused code.
-5. **One question when the limit is reached** (about 300 to 400). It replaces the question about each piece, as point 7 says, and waiting pieces join without a call when there is room.
-6. **Change requests on an open pull request go straight to the repair** (about 300 to 400). The judgment, its question and its entry in the list of paths go.
+1. **A decision about a piece that exists** (yoyodyne-ifd.428.250). Built, and on main since December 31, 2026. A tracker action, `epic-piece`, names a piece, `in` or `out`, and a reason. The Lead Product Manager may use it on any piece one of the five acts made; the development manager only on her own, and never to let in one the Lead Product Manager stopped. The epic's record keeps the role and the turn, a stopped piece leaves the epic as point 5 says, and status names who decided. A role's decision about a text stands over any judgment of it, so this is useful while reviewers still judge. The rules are `DecidePiece` in `internal/epicprogress/decide.go`.
+2. **The decision made with the creation or the edit** (yoyodyne-ifd.428.251). Built, and on main since January 1, 2027. The field `epic_why` on `create` and `update` is required as points 2 and 6 say, and the piece joins in that act. What a piece waits on is read from the tracker, so the checks in point 3 are made once the item exists: where one fails, the item is created, stays outside the epic, and can be let in with `epic-piece` once that is cleared. The list of pieces the development manager let in opens the Lead Product Manager's next turn. The shipped instructions for both roles, in `internal/config/builtin/v1/personas`, say the new rule. The code is `internal/chat/epicwhy.go`.
+3. **No reviewer judges a piece** (yoyodyne-ifd.428.252, about 400 to 500). The joining round makes no call for a piece. Pieces with no role's decision become the Lead Product Manager's step, and the earlier questions move as the section above says.
+4. **The code that judged pieces is removed** (yoyodyne-ifd.428.253, about 700 to 1,000, nearly all deleted). The instructions, the second look at a piece, the retries, the entry in the list of paths, and their tests. It is over the usual range because the code and its tests refer to each other, and half of it left behind would not pass the check for unused code.
+5. **One question when the limit is reached** (yoyodyne-ifd.428.254, about 300 to 400). It replaces the question about each piece, as point 7 says, and waiting pieces join without a call when there is room.
+6. **Change requests on an open pull request go straight to the repair** (yoyodyne-ifd.428.255, about 300 to 400). The judgment, its question and its entry in the list of paths go.
 
-**This project's own copy of the instructions.** The Lead Product Manager and the development manager here read `.yoyodyne/personas`, not the shipped files. An item of its own changes those two files and nothing else, once build piece 2 has landed. The last change to the Lead Product Manager's copy (yoyodyne-ecgzw) landed that way on December 29, 2026.
+**This project's own copy of the instructions.** The Lead Product Manager and the development manager here read `.yoyodyne/personas`, not the shipped files. An item of its own (yoyodyne-ifd.428.256) changes those two files and nothing else. It follows build piece 2.
 
 The architect revises the epic mode design, the epic mode part description and [the decision on how many pieces may join](how-many-pieces-may-join-an-epic.md) as the pieces land.
 
