@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: faacf7c319b2815b22b5b17ff2a2a8956eb0741d
+checked_at: 79cb3a5d359474e088a44a8a6532a8400c5b72ba
 built: partly built
 parent: configuration
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T05:09:49.174336Z
-    reason: 'The first two build pieces are on main at faacf7c31: one place for each fact the running code decides, and the one list of who hands work to whom. This takes the three tables of handoffs out of the design and points to the list in the code, says what those pieces built, and answers two questions the design had left open: a comment on a document''s pull request goes to the development manager, and the weekly run that brings document headers up to date is taken up again by the harness only where its change no longer merged. It also removes the correction to another design that has since been published. No rule and no later build piece changes. Read on main at faacf7c31. No test was run.'
+    at: 2027-01-01T17:54:18.979426Z
+    reason: 'The design said nothing is drawn yet. The command that draws the roles (yoyodyne-ifd.436.29) is on main, and the dashboard''s Workflow page (yoyodyne-ifd.436.33) is approved and in the merge queue. The opening now says which of the seven build pieces are built, what each gives, and what is left. No rule and no later build piece changes. Read at main 118d98d1d and at commit 22fb2a7b5 of pull request #6933. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2027-01-01T05:09:49.174336Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 472, for document-472.1 under the automatic approval policy
+    at: 2027-01-01T17:54:18.979426Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 505, for document-505.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -36,7 +36,15 @@ On December 30, 2026 he added: "I'd like real attention paid to that so we avoid
 
 The page shows the roles first and the steps of a run below them. It serves the goal that the harness's surfaces read clearly, and the brief's goal that the operator can see what the system does on their behalf. The work is the epic on a picture of the workflow (yoyodyne-7i1g6). It builds on [configurable workflows](configurable-workflows.md), which made the steps of a run a definition a person can read.
 
-**What is built.** Pieces 1 and 2 of the build list are on main: one place for each fact the running code decides, and the one list of handoffs. Nothing is drawn yet. What this says about those two pieces was read at main faacf7c31 on December 31, 2026. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
+**What is built.** Pieces 1 to 4 of the build list. The sizes that list gives for pieces 3 and 4 are what was expected of them before they were built.
+
+- **Pieces 1 and 2:** one place for each fact the running code decides, and the one list of handoffs.
+- **Piece 3:** `yoyo workflow draw`, which draws the roles, each agent's own model, how a change lands and every handoff, in words or as a picture.
+- **Piece 4:** the Workflow page, at `/workflow` and linked from the header of the dashboard's main page. It has both arrangements, the choice of path, following a path one arrow at a time, and the whole outline in words. The command gained `--narrow` and `--path`. An agent or a setting that cannot be read says so in its own box, on the page and from the command. A guide, Reading the Workflow page, describes both.
+
+**What is not built.** Pieces 5 to 7: the other models an agent may use and the boxes that open; the record of which configuration the scheduler last loaded, and drawing again while the page is open; and the steps of a run.
+
+What this says about pieces 1 and 2 was read at main faacf7c31, and about piece 3 at main 118d98d1d, both on December 31, 2026. What it says about piece 4 was read the same day at commit 22fb2a7b5 of its pull request (#6933), approved and not yet landed. The rest of what it says about the code was read between main 9dadde116 and 8e5eff38c on December 29 and 30, 2026. Nothing was run to confirm any of it.
 
 ## A short account for the operator
 
