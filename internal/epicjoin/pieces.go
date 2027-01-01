@@ -24,11 +24,8 @@ const (
 	// recordPiece writes a piece an act made and no role decided into the epic's
 	// progress, where the Lead Product Manager's step is read from.
 	recordPiece pieceAct = iota
-	// joinForRoom lets in a piece judged inside that waited only for room.
+	// joinForRoom lets in a piece decided inside that waited only for room.
 	joinForRoom
-	// askForRoom files the operator's question about a finding or a build piece
-	// that waits only for room.
-	askForRoom
 )
 
 // pieceSteps is everything owed about the pieces of the open epics. Among those
@@ -43,7 +40,6 @@ func (j Joiner) pieceSteps(ctx context.Context) ([]pieceStep, error) {
 		return nil, fmt.Errorf("list the work items: %w", err)
 	}
 	var steps []pieceStep
-	pile := &pile{reports: j.Evidence.Reports}
 	for _, epic := range view.Record.OpenEpics() {
 		naming := epicprogress.Of(epic)
 		if view.Unreadable(naming) != "" {
@@ -67,14 +63,6 @@ func (j Joiner) pieceSteps(ctx context.Context) ([]pieceStep, error) {
 			case view.LeadDecides(epic, item):
 			case view.HasRoomAgain(epic, piece):
 				steps = append(steps, pieceStep{naming, piece, digest, joinForRoom})
-			case entry.AsksOperator(piece) && len(view.Holders(item.ID)) == 0 && j.Evidence.Reports != nil:
-				filed, err := pile.filed(piece.Question)
-				if err != nil {
-					return nil, err
-				}
-				if !filed {
-					steps = append(steps, pieceStep{naming, piece, digest, askForRoom})
-				}
 			}
 		}
 	}
@@ -102,8 +90,7 @@ func (j Joiner) settlePieces(ctx context.Context) error {
 }
 
 func (j Joiner) settlePiece(step pieceStep) error {
-	switch step.act {
-	case recordPiece:
+	if step.act == recordPiece {
 		// The record names a judgment for every piece, and a build from before roles
 		// decided would reserve one under it.
 		id, err := j.NewID()
@@ -112,12 +99,9 @@ func (j Joiner) settlePiece(step pieceStep) error {
 		}
 		step.piece.Judgment, step.piece.WithSource = id, true
 		return j.Progress.Ask(step.naming, step.piece)
-	case joinForRoom:
-		// One let in just before may have taken the last place, and this one then
-		// waits as it did.
-		_, err := j.Progress.JoinForRoom(step.naming, step.piece.WorkItemID, step.digest)
-		return err
-	default:
-		return j.askFindingOperator(step.naming, step.piece)
 	}
+	// One let in just before may have taken the last place, and this one then waits
+	// as it did.
+	_, err := j.Progress.JoinForRoom(step.naming, step.piece.WorkItemID, step.digest)
+	return err
 }

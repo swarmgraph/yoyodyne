@@ -2378,13 +2378,15 @@ func conversationEpicCorrections(parts components, tracker chat.Tracker) chat.Ep
 	if err != nil {
 		return nil
 	}
-	return store.WithEnded(func(id string) (bool, error) { return trackerEnded(tracker, id) })
+	return store.WithEnded(func(id string) (bool, error) { return trackerEnded(context.Background(), tracker, id) })
 }
 
 // trackerEnded is whether the tracker holds the item closed, or holds none under
 // the identifier.
-func trackerEnded(tracker chat.Tracker, id string) (bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), chatTrackerTimeout)
+func trackerEnded(ctx context.Context, tracker interface {
+	Show(ctx context.Context, id string) (beads.WorkItem, error)
+}, id string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, chatTrackerTimeout)
 	defer cancel()
 	item, err := tracker.Show(ctx, id)
 	if errors.Is(err, beads.ErrNoSuchWorkItem) {

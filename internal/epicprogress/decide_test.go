@@ -186,7 +186,21 @@ func TestAStoppedPieceIsOutOfTheEpicsWorkAndStillCounts(t *testing.T) {
 	if got := len(now.Items(epic)); got != LeastMayJoin || len(kept.Joined) != LeastMayJoin || kept.Full(epic) == "" {
 		t.Errorf("%d items, %d joined, full %q: want it out of the items and still counted", got, len(kept.Joined), kept.Full(epic))
 	}
-	b.refused(manager, true, itemOf(piece+"z"), "is the most that may")
+	// Another is decided in all the same, and waits for room.
+	waiting := piece + "z"
+	if settled := b.decided(manager, true, waiting); b.inEpic(waiting) || !strings.Contains(settled.Waits, "is the most that may") {
+		t.Errorf("settled = %+v, in the epic %t; want it waiting for room", settled, b.inEpic(waiting))
+	}
+	if settled := b.decided(manager, true, waiting); !settled.Unchanged || settled.Waits == "" {
+		t.Errorf("decided again it settles as %+v, want nothing changed", settled)
+	}
+	// The Lead Product Manager's out stands over the wait.
+	b.decided(lead, false, waiting)
+	now = view(t, b.root)
+	epic, _ = now.Record.Named(epicA)
+	if kept, _ := entry(t, b.root, b.naming).Asked(waiting); kept.InsideWithoutRoom() || len(now.NeedRoom(epic, func(id string) (beads.WorkItem, bool) { return itemOf(id), true })) != 0 {
+		t.Errorf("left out, it still waits for room: %+v", kept.Outcome)
+	}
 	// It kept its place, so there is room to let it back in.
 	if b.decided(lead, true, first); !b.inEpic(first) || len(entry(t, b.root, b.naming).Joined) != LeastMayJoin {
 		t.Error("it did not go back into the place it had")

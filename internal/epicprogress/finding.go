@@ -21,33 +21,13 @@ import (
 // admitted from.
 func FromFinding(reportID string) string { return "the finding admitted from " + reportID }
 
-// AsksOperator reports a finding or a build piece a reviewer judged inside that
-// was turned away only because as many had joined as may: room is the operator's to
-// make, so the harness asks him about it. One that did not join for any other reason
-// is the Lead Product Manager's to decide (View.LeadDecides).
-func (e Entry) AsksOperator(piece Piece) bool {
-	return piece.Admitted() && piece.insideWithoutRoom() && !e.Has(piece.WorkItemID)
-}
-
-// asksQuestion reports an outcome that files a question: one of outside or cannot
+// asksQuestion reports an outcome an earlier build filed a question about: one of outside or cannot
 // tell, and for a finding or a build piece also the limit or a blocking item.
 func (p Piece) asksQuestion() bool {
 	return p.Outcome != nil && (p.Outcome.Answer.Asks() || p.Admitted() && p.Outcome.Answer != AnswerInside)
 }
 
-// AddCommand is the command that puts a finding or a build piece judged not to
-// join in the epic, with every open item outside it that kept it out, built from
-// the identifiers.
-func (p Piece) AddCommand(epic string) string {
-	items := []string{p.WorkItemID}
-	if p.Outcome != nil {
-		items = append(items, p.Outcome.Blocking...)
-	}
-	return "yoyo epic add " + epic + " " + strings.Join(items, " ")
-}
-
-// FindingWhy is why a finding did not join, in the words the operator is asked in
-// and status shows.
+// FindingWhy is why a finding did not join, in the words status shows.
 func (o Outcome) FindingWhy() string {
 	return o.why("a reviewer that did not find it or write it")
 }

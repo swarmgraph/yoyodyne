@@ -127,6 +127,9 @@ type Entry struct {
 	// with the question about scope filed for it. One item files one question
 	// for one naming, and its identifier is written here before it is filed.
 	Blockers []Blocker `json:"blockers,omitempty"`
+	// RoomQuestions is each question put to the operator about the pieces that need
+	// room, oldest first. At most the last one stands (room.go).
+	RoomQuestions []RoomQuestion `json:"room_questions,omitempty"`
 }
 
 // CopiedLate is a member's text copied by the harness, late, rather than by the
@@ -227,12 +230,11 @@ type Piece struct {
 	// a piece turned away for the limit alone that a question was filed about.
 	Reread *Reread `json:"reread,omitempty"`
 	// Finding is the report a finding the Lead Product Manager admitted naming this
-	// epic was admitted from (finding.go). Its question, where its first judgment
-	// does not let it join, is the one the harness puts to the operator.
+	// epic was admitted from (finding.go).
 	Finding string `json:"finding,omitempty"`
 	// Build is the build piece of a member's landed design or ruling the Lead
 	// Product Manager admitted this piece to carry out (buildpiece.go). Its From is
-	// that member, and its question, as a finding's, is the operator's.
+	// that member.
 	Build *BuildPiece `json:"build,omitempty"`
 }
 
@@ -467,12 +469,12 @@ func (e Entry) madeInside(items []string, piece Piece) bool {
 	return piece.Finding != "" || slices.Contains(items, piece.From) || e.correctsFrom(piece.WorkItemID, piece.From)
 }
 
-// HasRoomAgain reports a piece judged inside and turned away for the limit alone
+// HasRoomAgain reports a piece decided inside and turned away for the limit alone
 // that may join now, because there is room in the open epic. One the operator kept
 // out or put in, and one made from something no longer in the epic, is not.
 func (v View) HasRoomAgain(epic epicscope.Epic, piece Piece) bool {
 	entry, _ := v.Entry(Of(epic))
-	return piece.insideWithoutRoom() && entry.Full(epic) == "" && !entry.Has(piece.WorkItemID) &&
+	return piece.InsideWithoutRoom() && entry.Full(epic) == "" && !entry.Has(piece.WorkItemID) &&
 		!epic.TakenOut(piece.WorkItemID) && len(v.Holders(piece.WorkItemID)) == 0 && entry.madeInside(v.Items(epic), piece)
 }
 
@@ -1020,7 +1022,7 @@ func (r Reservation) UnknownReportFor() domain.AgentRole {
 }
 
 func (e Entry) empty() bool {
-	return len(e.Joined)+len(e.Pieces)+len(e.Comments)+len(e.Checks)+len(e.Deliveries)+len(e.Reservations)+len(e.CopiedLate)+len(e.Blockers) == 0
+	return len(e.Joined)+len(e.Pieces)+len(e.Comments)+len(e.Checks)+len(e.Deliveries)+len(e.Reservations)+len(e.CopiedLate)+len(e.Blockers)+len(e.RoomQuestions) == 0
 }
 
 // Has reports whether the item joined.
@@ -1117,6 +1119,9 @@ func (e Entry) validate() error {
 	}
 	for _, b := range e.Blockers {
 		part("outside blocker", b.WorkItemID, beads.ValidIssueID(b.WorkItemID) && b.WorkItemID != e.WorkItemID && beads.ValidIssueID(b.Member) && b.Link != "" && b.Report != "" && !b.At.IsZero())
+	}
+	for _, q := range e.RoomQuestions {
+		part("question about room", q.Report, report.ValidID(q.Report) && !q.At.IsZero() && (q.Ended == nil || !q.Ended.IsZero()))
 	}
 	for _, r := range e.Reservations {
 		part("reservation", r.ID, r.For != "" && !r.At.IsZero())
@@ -1470,8 +1475,8 @@ func Holding(stateRoot string, product domain.ProductID) epicscope.JoinedReader 
 
 // AskedOperator reports an item outside the epic, not taken out, that the
 // harness asked the operator whether it belongs in it: a finding or a build piece
-// that did not join, or a piece whose question about scope the Lead Product
-// Manager's handling put to him. A piece a role left out counts too, so that he can keep it
+// that did not join, a piece that waits for room, or a piece whose question about
+// scope the Lead Product Manager's handling put to him. A piece a role left out counts too, so that he can keep it
 // out himself, past any role's letting it in. Taking it out is his answer no (epicscope.Operator.Remove).
 func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 	if epic.Has(item) || epic.TakenOut(item) {
@@ -1484,6 +1489,9 @@ func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
 	piece, asked := entry.Asked(item)
 	if !asked || entry.Has(item) {
 		return false
+	}
+	if piece.InsideWithoutRoom() {
+		return true
 	}
 	// A question kept in Reread was carried by a judgment that never answered. He may
 	// answer any question he was asked, though the Lead Product Manager decides the
@@ -1513,9 +1521,13 @@ func (v View) Holders(item string) []epicscope.Epic {
 // Manager's pass is shown it beside the report, so she can record that nothing
 // more is needed (the design's "A piece split from a member", point 5). A question
 // whose judgment made once more was outside again is not one. A question about a
-// piece a role has decided since is one too, whichever way it was decided.
+// piece a role has decided since is one too, whichever way it was decided, and so
+// is a question about room that is over.
 func (v View) AnsweredByRereading() map[string]string {
 	answered := map[string]string{}
+	for question, over := range v.RoomQuestionsOver() {
+		answered[question] = fmt.Sprintf("This question about room in epic %s is over: %s. Nothing more is needed; record that with a \"handle\" action naming this report.", over.Epic, over.Why)
+	}
 	for _, entry := range v.progress.Entries {
 		for _, piece := range entry.Pieces {
 			for _, question := range piece.questionsDecided() {

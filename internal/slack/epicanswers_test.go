@@ -49,6 +49,7 @@ func TestOnlyAnEpicQuestionAStepWaitsOnIsSaidToTheOperatorDirectly(t *testing.T)
 	harness.fileQuestion(t, finding, report.FindingOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-qde68", moment)
 	harness.fileQuestion(t, blocker, report.OutsideEpicBlockerRun+"yoyodyne-ep", "yoyodyne-outside", moment)
 	harness.fileQuestion(t, piece, report.ScopeOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-ep.1", moment)
+	harness.fileQuestion(t, "report-0123456789abcdef0123456789abcd04", report.RoomOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-ep", moment)
 
 	batch, err := harness.feed.Poll(context.Background(), harness.start())
 	if err != nil {
@@ -60,7 +61,7 @@ func TestOnlyAnEpicQuestionAStepWaitsOnIsSaidToTheOperatorDirectly(t *testing.T)
 			direct[delivery.Notification.Event.Refs.WorkItemID] = delivery.Direct
 		}
 	}
-	want := map[string]bool{"yoyodyne-qde68": false, "yoyodyne-outside": false, "yoyodyne-ep.1": true}
+	want := map[string]bool{"yoyodyne-qde68": false, "yoyodyne-outside": false, "yoyodyne-ep.1": true, "yoyodyne-ep": true}
 	if len(direct) != len(want) {
 		t.Fatalf("said = %v, want each question in its thread: %v", direct, want)
 	}
@@ -149,12 +150,39 @@ func (e *epicsOnDisk) Progress(record epicscope.Record) (epicprogress.View, stri
 	return view, files, errors.Join(err, e.err)
 }
 
-// A question the operator was asked about one piece, and has not answered, is the
-// Lead Product Manager's now: its thread says so once, to nobody directly, and an
-// answer he gives after that is still said.
-func TestAQuestionAboutOnePieceSaysTheLeadProductManagerDecidesItNow(t *testing.T) {
-	t.Parallel()
+// askedBench is an epic with a finding and a split piece the operator was asked
+// about by an earlier build, both the Lead Product Manager's to decide now. closed
+// and unread are what the tracker answers about them.
+type askedBench struct {
+	t        *testing.T
+	harness  *testHarness
+	cursors  Cursors
+	operator *epicscope.Operator
+	store    *epicprogress.Store
+	naming   epicprogress.Naming
+	epics    *epicsOnDisk
+	closed   map[string]bool
+	unread   error
+}
 
+func (b *askedBench) must(err error) {
+	b.t.Helper()
+	if err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+// poll is one poll, and the answers it says by the work item.
+func (b *askedBench) poll() map[string]Delivery {
+	b.t.Helper()
+	batch, err := b.harness.feed.Poll(context.Background(), b.cursors)
+	b.must(err)
+	b.cursors = advanceAll(b.cursors, batch)
+	return answersSaid(batch)
+}
+
+func newAskedBench(t *testing.T) *askedBench {
+	t.Helper()
 	harness := newTestHarness(t, time.Time{})
 	finding, asked, scope := "report-0123456789abcdef0123456789abcd31", "report-0123456789abcdef0123456789abcd32", "report-0123456789abcdef0123456789abcd33"
 	must := func(err error) {
@@ -199,37 +227,90 @@ func TestAQuestionAboutOnePieceSaysTheLeadProductManagerDecidesItNow(t *testing.
 	harness.fileQuestion(t, finding, report.FindingOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-found", moment)
 	harness.fileQuestion(t, asked, report.ScopeOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-ep.1.1", moment)
 
-	cursors := harness.start()
-	poll := func() map[string]Delivery {
-		t.Helper()
-		batch, err := harness.feed.Poll(context.Background(), cursors)
-		if err != nil {
-			t.Fatalf("Poll() error = %v", err)
-		}
-		cursors = advanceAll(cursors, batch)
-		return answersSaid(batch)
-	}
-	said := poll()
+	bench := &askedBench{t: t, harness: harness, cursors: harness.start(), operator: operator, store: store, naming: naming, epics: epics, closed: map[string]bool{}}
+	harness.feed.Ended = func(_ context.Context, id string) (bool, error) { return bench.closed[id], bench.unread }
+	return bench
+}
+
+// A question the operator was asked about one piece, and has not answered, is the
+// Lead Product Manager's now: its thread says so once, to nobody directly, and an
+// answer he gives after that is still said.
+func TestAQuestionAboutOnePieceSaysTheLeadProductManagerDecidesItNow(t *testing.T) {
+	t.Parallel()
+
+	bench := newAskedBench(t)
+	said := bench.poll()
 	for _, item := range []string{"yoyodyne-found", "yoyodyne-ep.1.1"} {
 		note, found := said[item]
 		if !found || note.Direct || note.Notification.Reach() != notify.ReachThread || !strings.Contains(note.Notification.Event.Text, "The Lead Product Manager now decides whether this item belongs in the epic") {
 			t.Fatalf("the thread of %s says %+v", item, note.Notification.Event)
 		}
 	}
-	if again := poll(); len(again) != 0 {
+	if again := bench.poll(); len(again) != 0 {
 		t.Fatalf("it was said again: %v", again)
 	}
 	// A progress file that cannot be read for a while loses nothing already said.
-	epics.err = errors.New("cut short")
-	poll()
-	epics.err = nil
-	if again := poll(); len(again) != 0 {
+	bench.epics.err = errors.New("cut short")
+	bench.poll()
+	bench.epics.err = nil
+	if again := bench.poll(); len(again) != 0 {
 		t.Fatalf("it was said again once the progress reads: %v", again)
 	}
-	_, err = operator.Remove("yoyodyne-ep", "yoyodyne-found", "not this", moment.Add(time.Minute))
-	must(err)
-	if answer := poll(); len(answer) != 1 || !strings.Contains(answer["yoyodyne-found"].Notification.Event.Text, "keep it out of the epic") {
+	_, err := bench.operator.Remove("yoyodyne-ep", "yoyodyne-found", "not this", moment.Add(time.Minute))
+	bench.must(err)
+	if answer := bench.poll(); len(answer) != 1 || !strings.Contains(answer["yoyodyne-found"].Notification.Event.Text, "keep it out of the epic") {
 		t.Fatalf("his answer is said as %v", answer)
+	}
+}
+
+// Where the piece is closed its thread is told that nothing is left to decide, and
+// never that the Lead Product Manager decides it. While the tracker cannot be read
+// nothing is said, and the next poll looks again.
+func TestAQuestionAboutAClosedPieceSaysNothingIsLeftToDecide(t *testing.T) {
+	t.Parallel()
+
+	bench := newAskedBench(t)
+	bench.closed["yoyodyne-found"] = true
+	bench.unread = errors.New("the tracker is locked")
+	if said := bench.poll(); len(said) != 0 {
+		t.Fatalf("with the tracker unread the threads say %v", said)
+	}
+	bench.unread = nil
+	said := bench.poll()
+	closed, open := said["yoyodyne-found"].Notification.Event.Text, said["yoyodyne-ep.1.1"].Notification.Event.Text
+	if !strings.Contains(closed, "This item is closed, so nothing is left to decide") || strings.Contains(closed, "Lead Product Manager") {
+		t.Errorf("the closed piece's thread says %q", closed)
+	}
+	if !strings.Contains(open, "The Lead Product Manager now decides whether this item belongs in the epic") {
+		t.Errorf("the open piece's thread says %q", open)
+	}
+	if again := bench.poll(); len(again) != 0 {
+		t.Errorf("it was said again: %v", again)
+	}
+}
+
+// The question about room says in its thread that it is over, once, and a progress
+// that cannot be read meanwhile does not have it said again.
+func TestTheQuestionAboutRoomSaysInItsThreadThatItIsOver(t *testing.T) {
+	t.Parallel()
+
+	bench := newAskedBench(t)
+	question := "report-0123456789abcdef0123456789abcd34"
+	_, err := bench.store.RoomQuestioned(bench.naming, question)
+	bench.must(err)
+	bench.harness.fileQuestion(t, question, report.RoomOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-ep", moment)
+	if said := bench.poll(); said["yoyodyne-ep"].Notification.Event.Text != "" {
+		t.Fatalf("while it stands its thread says %v", said)
+	}
+	bench.must(bench.store.RoomEnded(bench.naming))
+	if said := bench.poll(); len(said) != 1 || said["yoyodyne-ep"].Direct || !strings.Contains(said["yoyodyne-ep"].Notification.Event.Text, "no piece needs room in the epic any more") {
+		t.Fatalf("once it is over its thread says %v", said)
+	}
+	bench.epics.err = errors.New("cut short")
+	bench.poll()
+	bench.epics.err = nil
+	if again := bench.poll(); len(again) != 0 {
+		t.Errorf("it was said again: %v", again)
 	}
 }
 

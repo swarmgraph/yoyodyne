@@ -310,6 +310,10 @@ type HarnessFeed struct {
 	// epic mode is on when a finding for him names his own hold. Optional: a feed
 	// without one counts no epic mode.
 	Epics readmodel.NamedEpics
+	// Ended says whether the tracker holds an item closed, or holds none under the
+	// identifier. It is asked before a thread is told that the Lead Product Manager
+	// decides a piece now, and without it no thread is told that.
+	Ended func(ctx context.Context, id string) (bool, error)
 	// Watch is where a watch session says what it is doing. It is optional in the
 	// same sense the conversations are: a feed assembled without one reports
 	// everything else, and what is lost is the one thing nothing else in the
@@ -582,7 +586,7 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	// What became of each question about an epic's scope is said in the thread
 	// the question was said in, after it, so the thread does not go on reading
 	// as though the question still waits.
-	answered, err := f.answeredDeliveries(cursors.Streams[answeredStream], filed, since, batch.Streams)
+	answered, err := f.answeredDeliveries(ctx, cursors.Streams[answeredStream], filed, since, batch.Streams)
 	if err != nil {
 		return Batch{}, err
 	}

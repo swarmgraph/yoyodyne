@@ -91,8 +91,8 @@ the one `add` that brings all of that work in too.
 **Pieces filed under a member.** The development manager may split a member into
 smaller pieces, or replace it. Such a piece joins the epic without you as it is made, on
 one sentence of hers saying why it is inside, and so does a correction she writes. It
-stays out where the epic has no room, where open work outside the epic could block it, or
-where you took out what it came from. The Lead Product Manager is told once of each piece
+stays out where open work outside the epic could block it, or where you took out what it
+came from, and waits where the epic has no room. The Lead Product Manager is told once of each piece
 she let in. Changing the text of a piece that joined takes such a sentence too; a change
 made by hand leaves the piece waiting for the Lead Product Manager to decide it. Anything else filed under a member, by you or another role,
 does not join until you add it with `yoyo epic add`.
@@ -112,14 +112,15 @@ carries on meanwhile.
 
 At most twelve pieces join one epic without you, or twice the number of members you put
 in where that is more, counting split pieces, corrections and findings together. You make
-room by adding members. A piece that an earlier build judged inside and turned away for that limit
-alone joins by itself once there is room. Where it is a finding or a build piece you are
-asked once meanwhile, under "Needs your decision", with both answers: the `yoyo epic add`
-that puts it in now, and the `yoyo epic remove` with your words that keeps it out. `yoyo status` shows each one that joined,
+room by adding members. A piece decided inside while there is no room starts nothing and
+joins by itself once there is some, the one that has waited longest first. Meanwhile you
+are asked one question for the epic, under "Needs your decision" and once in Slack: it
+names every piece that needs room and gives the one `yoyo epic add` that puts them all in.
+It ends by itself once none needs room. `yoyo status` shows each one that joined,
 where it came from, the role that decided it and why, how many have joined and how many may. See
 [what joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic).
 
-To take an item out, or to keep out one you were asked about, give your reason:
+To take an item out, or to keep out one that waits for room, give your reason:
 
 ```bash
 yoyo epic remove <epic-id> <item-id> --words "not needed now"

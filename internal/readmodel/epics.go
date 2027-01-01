@@ -333,8 +333,8 @@ func (o *OpenEpic) forTheCard(f epicFacts, epic epicscope.Epic) {
 	for at := range o.Feedback {
 		o.Feedback[at].Said = o.Feedback[at].Line(o.WorkItemID)
 	}
-	for at := range o.Findings {
-		o.Findings[at].Says = o.Findings[at].Line()
+	if o.Room != nil {
+		o.Room.Says = o.Room.Line(o.WorkItemID)
 	}
 	for at := range o.Waits {
 		o.Waits[at].WaitingOn = o.Waits[at].Owner.WaitingOn()

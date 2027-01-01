@@ -238,9 +238,10 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 	})
 }
 
-// JoinForRoom lets in a piece a reviewer judged inside and turned away for the limit
-// alone, once there is room (View.HasRoomAgain) and while its text is the one that
-// was judged. It makes no judgment. joined is false, and nothing is written, where it
+// JoinForRoom lets in a piece turned away for the limit alone, once there is room
+// (View.HasRoomAgain) and while its text is the one decided inside. It joins on the
+// decision already recorded, a role's or an earlier build's reviewer's, and nothing
+// is decided again. joined is false, and nothing is written, where it
 // may not join now. A question filed about the piece is answered by its joining.
 func (s *Store) JoinForRoom(naming Naming, item, digest string) (joined bool, err error) {
 	err = epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
@@ -255,13 +256,18 @@ func (s *Store) JoinForRoom(naming Naming, item, digest string) (joined bool, er
 			}
 			piece := &entry.Pieces[at]
 			piece.Earlier = append(piece.Earlier, EarlierJudgment{Judgment: piece.Judgment, Digest: piece.Digest, Outcome: *piece.Outcome, Question: piece.Question})
-			inside := Outcome{At: s.now().UTC(), Answer: AnswerInside, Session: piece.Outcome.Session,
-				Why: "a reviewer judged it inside the epic while there was no room for it, and there is room now"}
+			now := s.now().UTC()
+			inside := *piece.Outcome
+			inside.Answer = AnswerInside
+			if inside.Role == "" {
+				inside.At, inside.Why = now, "a reviewer judged it inside the epic while there was no room for it, and there is room now"
+			}
 			if piece.Question != "" {
 				piece.Reread = &Reread{Question: piece.Question, Answered: true}
 			}
 			piece.Outcome, piece.Question, piece.Answered, piece.WithSource = &inside, "", nil, true
-			entry.Joined = append(entry.Joined, Joined{WorkItemID: item, From: piece.From, Judgment: piece.Judgment + ": " + inside.Why, Session: inside.Session, At: inside.At})
+			entry.Joined = append(entry.Joined, Joined{WorkItemID: item, From: piece.From, Judgment: piece.Judgment + ": " + inside.Why, Session: inside.Session, At: now,
+				ToList: inside.Role == domain.RoleDevelopmentManager})
 			joined = true
 			return nil
 		})
@@ -271,7 +277,9 @@ func (s *Store) JoinForRoom(naming Naming, item, digest string) (joined bool, er
 
 // Questioned writes the identifier of the report that puts a piece's latest
 // judgment to the Lead Product Manager, before that report is filed. It answers
-// the identifier that stands, which is this one or one written before.
+// the identifier that stands, which is this one or one written before. No part of
+// the harness files a question about one piece now, so only tests call it, to make
+// the records earlier builds left.
 func (s *Store) Questioned(naming Naming, item, judgment, report string) (string, error) {
 	standing := report
 	err := s.changePiece(naming, item, func(piece *Piece) error {

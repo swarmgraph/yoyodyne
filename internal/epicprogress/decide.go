@@ -83,10 +83,10 @@ func (v View) LeftOutOf(item string) (epic string, decided Outcome, found bool) 
 	return "", Outcome{}, false
 }
 
-// insideWithoutRoom reports a piece a reviewer session judged inside that did not
-// join only because as many had joined as may. One turned away before any session
-// judged it names no session.
-func (p Piece) insideWithoutRoom() bool {
+// InsideWithoutRoom reports a piece a role decided is inside, or a reviewer session
+// judged so in an earlier build, that did not join only because as many had joined
+// as may. One turned away before anybody decided it names no session.
+func (p Piece) InsideWithoutRoom() bool {
 	return p.Outcome != nil && p.Outcome.Answer == AnswerLimit && p.Outcome.Session != ""
 }
 
@@ -94,7 +94,7 @@ func (p Piece) insideWithoutRoom() bool {
 // one in the epic, or made to join it, whose present text no role decided and no
 // reviewer judged inside. It is worked out at each reading, so the step is hers
 // until her decision is recorded and is nobody's after it. What the operator put in
-// or took out is his, and a piece judged inside that only waits for room is not hers.
+// or took out is his, and a piece decided inside that only waits for room is not hers.
 func (v View) LeadDecides(epic epicscope.Epic, item beads.WorkItem) bool {
 	entry, _ := v.Entry(Of(epic))
 	piece, asked := entry.Asked(item.ID)
@@ -106,7 +106,7 @@ func (v View) LeadDecides(epic epicscope.Epic, item beads.WorkItem) bool {
 	case len(v.Holders(item.ID)) > 0:
 		return false
 	}
-	return !piece.insideWithoutRoom() || piece.Digest != TextDigest(item) || !entry.madeInside(v.Items(epic), piece)
+	return !piece.InsideWithoutRoom() || piece.Digest != TextDigest(item) || !entry.madeInside(v.Items(epic), piece)
 }
 
 // LeadDecidesNow is, by report identifier, the piece each question the harness put
@@ -118,7 +118,7 @@ func (v View) LeadDecidesNow() map[string]string {
 		entry, _ := v.Entry(Of(epic))
 		for _, piece := range entry.Pieces {
 			id := piece.WorkItemID
-			settled := piece.Outcome != nil && (piece.Outcome.Role != "" || piece.Outcome.Answer == AnswerInside || piece.insideWithoutRoom())
+			settled := piece.Outcome != nil && (piece.Outcome.Role != "" || piece.Outcome.Answer == AnswerInside || piece.InsideWithoutRoom())
 			if settled || epic.Has(id) || epic.TakenOut(id) || entry.LeftOut(id) {
 				continue
 			}
@@ -139,9 +139,9 @@ func (v View) LeadDecidesNow() map[string]string {
 
 // Says is who decided and when, as status and a refusal name it.
 func (o Outcome) Says() string {
-	word := "out"
-	if o.Answer == AnswerInside {
-		word = "in"
+	word := "in"
+	if o.Answer == AnswerOutside {
+		word = "out"
 	}
 	return fmt.Sprintf("decided %s by the %s in %s", word, o.Role.Title(), o.Session)
 }
@@ -227,6 +227,9 @@ type Settled struct {
 	Standing  Outcome
 	// Joined is that the piece had joined before the decision.
 	Joined bool
+	// Waits is why a piece decided in did not join yet: as many have joined as may.
+	// It joins on this decision once there is room (Store.JoinForRoom).
+	Waits string
 }
 
 // DecidePiece records a role's decision that a piece is in its epic or out of it.
@@ -277,7 +280,13 @@ func (s *Store) DecidePiece(decision Decision) (Settled, error) {
 				entry.Pieces, at = append(entry.Pieces, piece), len(entry.Pieces)
 			}
 			settled.Standing = Outcome{At: s.now().UTC(), Answer: decision.answer(), Why: strings.TrimSpace(decision.Why), Session: decision.Session, Role: decision.Role}
+			if settled.Waits != "" {
+				settled.Standing.Answer = AnswerLimit
+			}
 			entry.Pieces[at].decide(judgment, TextDigest(decision.Item), settled.Standing)
+			if settled.Waits != "" {
+				return nil
+			}
 			if decision.In && !wasIn {
 				entry.letIn(Joined{WorkItemID: piece.WorkItemID, From: piece.From, Judgment: judgment + ": " + settled.Standing.Why, Session: decision.Session, At: settled.Standing.At,
 					ToList: decision.Role == domain.RoleDevelopmentManager})
@@ -353,8 +362,13 @@ func (v View) decides(d Decision) (epicscope.Epic, Piece, Settled, error) {
 		settled.Unchanged, settled.Standing = true, lead
 		return epic, piece, settled, nil
 	}
-	if standing, same := piece.standsAs(d); same {
-		settled.Unchanged, settled.Standing = true, standing
+	waits := ""
+	if d.In && !settled.Joined {
+		waits = entry.Full(epic)
+	}
+	// One that waits for room is decided again only where there is room now.
+	if standing, same := piece.standsAs(d); same && (standing.Answer != AnswerLimit || waits != "") {
+		settled.Unchanged, settled.Standing, settled.Waits = true, standing, waits
 		return epic, piece, settled, nil
 	}
 	if !d.In || d.Edit {
@@ -368,19 +382,19 @@ func (v View) decides(d Decision) (epicscope.Epic, Piece, Settled, error) {
 		return refuse("%s is closed, so there is nothing of it left to let into epic %s", d.name(), epic.WorkItemID)
 	case !entry.madeInside(v.Items(epic), piece):
 		return refuse("%s was made from %s, and that is no longer in epic %s, or another piece was written in its place, so it cannot be let in", d.name(), piece.From, epic.WorkItemID)
-	case !settled.Joined && entry.Full(epic) != "":
-		return refuse("%s cannot join epic %s: %s. Only the operator can add it past that, with `yoyo epic add %s %s`", d.name(), epic.WorkItemID, entry.Full(epic), epic.WorkItemID, d.Item.ID)
 	}
+	settled.Waits = waits
 	return epic, piece, settled, nil
 }
 
 // standsAs is the decision that already says what this one asks. A piece left out
 // stays out whatever its text becomes, and the Lead Product Manager's decision over
 // the development manager's is a new one, because it is the one that binds her. A
-// piece let in, by either, was let in with the text it had.
+// piece let in, by either, was let in with the text it had, and so was one that
+// waits for room.
 func (p Piece) standsAs(d Decision) (Outcome, bool) {
 	standing, made := p.Decided()
-	if !made || standing.Answer != d.answer() {
+	if !made || standing.Answer != d.answer() && !(d.In && standing.Answer == AnswerLimit) {
 		return Outcome{}, false
 	}
 	if !d.In {

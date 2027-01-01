@@ -6,10 +6,11 @@
 //
 // For a piece the round does three things, and calls no provider for any of them
 // (pieces.go). It records one that an act made and no role decided, so that status
-// names it and her pass is started for it. It lets in one a reviewer judged inside
-// and that was turned away for the limit alone, oldest first, once there is room
-// (docs/decisions/how-many-pieces-may-join-an-epic.md). And it asks the operator
-// about such a finding or build piece while there is no room (finding.go).
+// names it and her pass is started for it. It lets in one decided inside that was
+// turned away for the limit alone, oldest first, once there is room
+// (docs/decisions/how-many-pieces-may-join-an-epic.md). And while any needs room it
+// has one question for the epic put to the operator, which ends when none does
+// (room.go).
 //
 // It knows an act by what the act wrote: the note a split writes, the owed
 // correction of a check of the whole epic or of a review comment that names the
@@ -65,7 +66,8 @@ const (
 type Progress interface {
 	Ask(naming epicprogress.Naming, piece epicprogress.Piece) error
 	JoinForRoom(naming epicprogress.Naming, item, digest string) (joined bool, err error)
-	Questioned(naming epicprogress.Naming, item, judgment, report string) (string, error)
+	RoomQuestioned(naming epicprogress.Naming, report string) (string, error)
+	RoomEnded(naming epicprogress.Naming) error
 	Alone() (release func() error, held bool, err error)
 	Noted(epic, check string) error
 	AskEvidence(naming epicprogress.Naming, check, reportID string) error
@@ -108,7 +110,7 @@ type Joiner struct {
 	// Evidence is where the question about the evidence a check that could not
 	// tell lacked is filed and its answer read (evidence.go). Without its reports
 	// nothing is asked. A question about a review comment, and the operator's about
-	// a piece there is no room for, are filed in the same pile.
+	// room in an epic, are filed in the same pile.
 	Evidence Evidence
 	// Judge makes the call in a session of its own, which is never resumed.
 	Judge func(ctx context.Context, request Request) (backend.RunResult, error)
@@ -127,6 +129,9 @@ var errPaused = errors.New("the operator has paused what the harness spends")
 // It calls no provider.
 func (j Joiner) Owed(ctx context.Context) (bool, error) {
 	if steps, err := j.pieceSteps(ctx); err != nil || len(steps) > 0 {
+		return len(steps) > 0, err
+	}
+	if steps, err := j.roomSteps(ctx); err != nil || len(steps) > 0 {
 		return len(steps) > 0, err
 	}
 	notes, err := j.unnoted()
@@ -220,7 +225,7 @@ func (j Joiner) Round(ctx context.Context) error {
 		return err
 	}
 	defer release()
-	return errors.Join(j.note(ctx), j.evidence(), j.unknownCalls(), j.askBlockers(ctx), j.settlePieces(ctx))
+	return errors.Join(j.note(ctx), j.evidence(), j.unknownCalls(), j.askBlockers(ctx), j.settlePieces(ctx), j.askRoom(ctx))
 }
 
 func (j Joiner) read() (epicprogress.View, error) {
@@ -232,7 +237,7 @@ func (j Joiner) read() (epicprogress.View, error) {
 }
 
 // undecided is each open item in no open epic that was made to join this one and
-// that nobody has decided yet, or that joins at the next round.
+// that nobody has decided yet, or that waits only for room.
 func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epicprogress.Entry, items []beads.WorkItem) map[string]bool {
 	waiting := map[string]bool{}
 	for _, item := range items {
@@ -240,7 +245,7 @@ func (j Joiner) undecided(view epicprogress.View, epic epicscope.Epic, entry epi
 			continue
 		}
 		if piece, asked := entry.Asked(item.ID); asked {
-			waiting[item.ID] = view.LeadDecides(epic, item) || view.HasRoomAgain(epic, piece)
+			waiting[item.ID] = view.LeadDecides(epic, item) || piece.InsideWithoutRoom()
 			continue
 		}
 		_, _, waiting[item.ID] = view.MadeFrom(epic, item, j.SplitFrom)

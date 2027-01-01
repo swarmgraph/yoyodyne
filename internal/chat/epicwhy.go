@@ -22,7 +22,7 @@ import (
 const (
 	leadWhyClause    = `"epic_why" on a "create" or an "update" is one sentence saying why the piece is inside an open epic: what the epic, or what the piece was made from, already asks that it gives. A finding and a build piece need it, and nothing else you create does. `
 	managerWhyClause = `"epic_why" on a "create" or an "update" is one sentence saying why the piece is inside an open epic: what the epic, or what the piece was made from, already asks that it gives. A piece you create under a member, or under a piece that joined, needs it, and so does a correcting piece. `
-	epicWhyClause    = `The piece joins on that sentence as it is created, and no reviewer session is asked. Give it only where it is true: create a piece that asks for more where it belongs, outside the epic. Where the epic is not open, what the piece was made from is not in it, the operator took the piece out, open work outside the epic could block it, or as many pieces have joined as may, the item is created and does not join, and the result says which of these stopped it; once that is cleared, let it in with "epic-piece". An "update" that changes the title or the description of a piece that joined needs the sentence too, whichever of you and the other deciding role let it in. Without it, either is refused and nothing is created or changed: send the same action again with the sentence. A new text that arrives any other way starts nothing until the Lead Product Manager decides it with "epic-piece".`
+	epicWhyClause    = `The piece joins on that sentence as it is created, and no reviewer session is asked. Give it only where it is true: create a piece that asks for more where it belongs, outside the epic. Where the epic is not open, what the piece was made from is not in it, the operator took the piece out, or open work outside the epic could block it, the item is created and does not join, and the result says which of these stopped it; once that is cleared, let it in with "epic-piece". Where as many pieces have joined as may, your decision is recorded and the piece waits for room: it joins by itself once there is some, the one that has waited longest first, and the harness asks the operator one question for the epic, so neither report it nor ask him. An "update" that changes the title or the description of a piece that joined needs the sentence too, whichever of you and the other deciding role let it in. Without it, either is refused and nothing is created or changed: send the same action again with the sentence. A new text that arrives any other way starts nothing until the Lead Product Manager decides it with "epic-piece".`
 )
 
 // epicWhyExample is the field as a refusal shows it, so the role can send the
@@ -73,6 +73,9 @@ func (s *Session) letCreatedIn(ctx context.Context, action TrackerAction, item b
 	settled, err := s.decidePiece(ctx, item, action.EpicWhy, false)
 	if err != nil {
 		return fmt.Sprintf(", and it did NOT join an epic, so nothing starts on it as an epic's work: %s. Once that is cleared, let it in with \"epic-piece\"", singleLine(err.Error(), maxTrackerFailureBytes))
+	}
+	if settled.Waits != "" {
+		return fmt.Sprintf(", and it is decided to be in epic %s, made from %s, and waits for room, so it starts nothing yet: %s. It joins by itself once there is room, and the harness asks the operator, so there is nothing more for you to do about it", settled.Epic, settled.From, settled.Waits)
 	}
 	return fmt.Sprintf(", and it joined epic %s, made from %s, because: %s", settled.Epic, settled.From, singleLine(settled.Standing.Why, maxTrackerFailureBytes))
 }
