@@ -19,22 +19,22 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: a1689268b2dcb69be2709686a95de185418e7cf0
+checked_at: 4dd2b31eb848b69c646f37762b11463c2cf074ac
 built: partly built
 parent: merge-queue
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T07:16:01.328266Z
-    reason: 'Carries amendment-c15a074aac9e5909602f8d396608b960, and answers the review that refused document-32.1: the queue rebuilds a checkout only where the run''s own record says it was removed (checkoutGone in internal/orchestrator/mergequeuecatchup.go), so the text no longer says one deleted by hand is rebuilt. The item keeping the working copy of a run whose approved change still waits in the merge queue (yoyodyne-von5x) is on main, read in internal/orchestrator/converge.go at 58ca78e5. Nothing else in the section changes.'
+    at: 2027-01-01T07:18:11.541617Z
+    reason: Section 3 said all code admitted before a document holds it back. At main 4dd2b31eb848 code held for a returned change, or waiting on another queue entry's item, does not, unless every entry not held is waiting on another, as documents-and-code-in-one-merge-queue records. No ruling about the queue changes.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-30T07:16:01.328266Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 34, for document-34.1 under the automatic approval policy
+    at: 2027-01-01T07:18:11.541617Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 186, for document-186.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -88,13 +88,13 @@ The operator directed that priority 0 code goes ahead of documents, and on Novem
 - **The parts of a code candidate being split** go next, one after another, as section 6.3 says.
 1. Removed. This was a rule that sent any entry waiting four hours or more first, oldest first. On November 27, 2026 it turned the whole queue into oldest first and held the operator's urgent work behind it. The other rules keep their numbers, so earlier records that name a rule by its number read the same.
 2. Priority 0 code entries.
-3. Then the waiting document entries admitted before every code entry still waiting, landed together, section 5.1. A document entry admitted after a code entry still waiting is not taken under this rule until that code has landed or left. When the last candidate to land was a document candidate and an entry under rule 4 or 5 waits, this rule is passed over for that one choice, so documents never land twice in a row while ordinary code waits.
+3. Then the waiting document entries admitted before every code entry still waiting that could be chosen, landed together, section 5.1. A document entry admitted after such a code entry is not taken under this rule until that code has landed or left, or can no longer be chosen. Code held for a returned change, section 4.2, or waiting on another queue entry's item cannot be chosen, and so does not hold a document back; where every entry not held is waiting on another, those waiting entries count as ones that could be chosen. Wherever this design speaks of code waiting ahead of a document, it means code that could be chosen in this sense. When the last candidate to land was a document candidate and an entry under rule 4 or 5 waits, this rule is passed over for that one choice, so documents never land twice in a row while ordinary code waits.
 4. Then other code entries, by priority, highest first.
 5. Last, code entries whose item's priority cannot be read now and was never read before, in admission order.
 
 Within rule 2, and within each priority under rule 4, an entry whose item the Lead Product Manager placed first goes ahead, earliest placement first, as [placing an item first](placing-an-item-first.md) records it; the rest follow in admission order, which is the order of approval. Placement never lifts an entry into a higher rule and never stops a candidate already being checked.
 
-Documents sit after priority 0 code and never start ahead of ordinary code that was already waiting when they were admitted; code admitted after a document does not hold it back. This is the rule of [design document upkeep](design-document-upkeep.md), section 5, and decision 2 of [documents and code stay in one merge queue](../decisions/documents-and-code-in-one-merge-queue.md): a document landing never delays a code change that was already waiting, and a document is not held behind code that arrives after it, because the development manager's decompositions wait on documents.
+Documents sit after priority 0 code and never start ahead of ordinary code that was already waiting, and could be chosen, when they were admitted; code admitted after a document does not hold it back. This is the rule of [design document upkeep](design-document-upkeep.md), section 5, and decision 2 of [documents and code stay in one merge queue](../decisions/documents-and-code-in-one-merge-queue.md): a document landing never delays a code change that was already waiting and could have landed, and a document is not held behind code that arrives after it, because the development manager's decompositions wait on documents.
 
 **Which entries are documents.** An entry is a document entry when every path its change touches against its recorded base lies inside the document homes the configuration names (the product specifications, designs and decisions, invariants included), the parts folder, the guides folder or the history folder, or is the overview's one file. Every other entry is a code entry. One test decides this for the order and for the checks a candidate runs, section 7.1, and it reads only paths, so it holds whether or not the tracker can be read. The kind an entry was recorded as never decides it. (Earlier revisions named only the three document homes; the code has decided by the wider list since the parts, guides and history folders joined the document route.)
 
@@ -103,7 +103,7 @@ Documents sit after priority 0 code and never start ahead of ordinary code that 
 **Rules that hold whatever the order says.**
 
 - Nothing already being checked or reviewed is stopped for a later entry that ranks higher.
-- An entry whose work item depends on another admitted entry's work item waits until that one lands, wherever it ranks.
+- An entry whose work item depends on another admitted entry's work item waits until that one lands, wherever it ranks, unless every entry not held is waiting in this way; they are then chosen by the order, because nothing else could break the ring.
 - When the tracker cannot be read, the choice uses the priority, placement and dependencies last read for each entry, each kept with the time it was read; an entry with none goes under rule 5. The record says the tracker could not be read and names the entries ordered by remembered values. The queue never stops to wait for the tracker, and never falls back to admission order, which once let a priority 1 entry pass two priority 0 fixes (yoyodyne-ifd.429.252).
 - While a returned change holds files, section 4.2, no other waiting entry that changes a held file is chosen.
 
