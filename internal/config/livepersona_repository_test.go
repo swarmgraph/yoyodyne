@@ -22,10 +22,6 @@ import (
 	"testing"
 )
 
-// joinsInTheAct is why the passages on a piece joining as it is created are in the
-// template alone until the change to the live copies lands.
-const joinsInTheAct = "changing this repository's own copies needs .yoyodyne/personas granted, and is a work item of its own"
-
 // templateOnlyPassages is where a template passage this repository's copy
 // deliberately does not carry says so. Each entry names a persona file and the
 // opening of the template passage, with the reason. Adding to it is the decision
@@ -33,15 +29,6 @@ const joinsInTheAct = "changing this repository's own copies needs .yoyodyne/per
 // an entry that no longer matches a missing passage fails the test, so the list
 // cannot outlive what it declares.
 var templateOnlyPassages = map[string]map[string]string{
-	"development-manager.md": {
-		"- A new item is outside every epic":             joinsInTheAct,
-		"- Changing the title or description of a piece": joinsInTheAct,
-	},
-	"product-manager.md": {
-		"- An item you admit is outside every epic":      joinsInTheAct,
-		"- Your next turn lists once":                    joinsInTheAct,
-		"- Changing the title or description of a piece": joinsInTheAct,
-	},
 	"program-manager.md": {
 		"You own one outcome": "the live copy also names docs/designs/program-manager.md, this repository's own design for the role, which a new project does not have",
 	},
