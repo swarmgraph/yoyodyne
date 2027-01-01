@@ -65,6 +65,7 @@ In a window at least 640 pixels wide the boxes stand in rows with the arrows bet
 - **Repair**: a change sent back to be fixed.
 - **Stopped work**: what happens to work that stopped.
 - **Documents**: a document written, judged and sent back.
+- **Requests between the roles**: work a role carries out in its own conversation, and that work finished; requests for a program manager's pass; and the requests and summary each pass sends.
 - **What reaches the operator**: everything that ends with you.
 - **All handoffs**: every arrow.
 

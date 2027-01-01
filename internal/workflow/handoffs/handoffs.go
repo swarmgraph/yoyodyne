@@ -177,17 +177,22 @@ func (t Taker) To(named domain.AgentRole) Party {
 type Path string
 
 const (
-	Delivery        Path = "Delivery"
-	Design          Path = "Design"
-	Repair          Path = "Repair"
-	StoppedWork     Path = "Stopped work"
-	Documents       Path = "Documents"
+	// Delivery is the path a reader sees first, so it holds only the handoffs on
+	// the way from what the operator wants to a landed change.
+	Delivery    Path = "Delivery"
+	Design      Path = "Design"
+	Repair      Path = "Repair"
+	StoppedWork Path = "Stopped work"
+	Documents   Path = "Documents"
+	// BetweenRoles is what the roles ask of one another beside that way: work
+	// carried out in a role's own conversation, and a program manager's passes.
+	BetweenRoles    Path = "Requests between the roles"
 	ReachesOperator Path = "What reaches the operator"
 )
 
 // Paths is every path, in the order they are offered.
 func Paths() []Path {
-	return []Path{Delivery, Design, Repair, StoppedWork, Documents, ReachesOperator}
+	return []Path{Delivery, Design, Repair, StoppedWork, Documents, BetweenRoles, ReachesOperator}
 }
 
 // Entry is one handoff.
