@@ -7,22 +7,22 @@ supports:
     - configurable-workflows
 covers:
     - internal/workflow
-checked_at: 79cb3a5d359474e088a44a8a6532a8400c5b72ba
+checked_at: 0442860e9358b59d35027014823c27793671db22
 built: partly built
 parent: configuration
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2027-01-01T17:54:18.979426Z
-    reason: 'The design said nothing is drawn yet. The command that draws the roles (yoyodyne-ifd.436.29) is on main, and the dashboard''s Workflow page (yoyodyne-ifd.436.33) is approved and in the merge queue. The opening now says which of the seven build pieces are built, what each gives, and what is left. No rule and no later build piece changes. Read at main 118d98d1d and at commit 22fb2a7b5 of pull request #6933. No test was run.'
+    at: 2027-01-01T18:40:51.475233Z
+    reason: Carries the approved change that adds a path named Requests between the roles and keeps Delivery to the handoffs on the way to a landed change. With this project's configuration the page opened on 34 of 48 arrows, because six handoffs that are not on that route had no other path to be on. It also states the test that limits what Delivery draws. Read against the list of handoffs at main 9a6f521d2. No test was run.
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2027-01-01T17:54:18.979426Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 505, for document-505.1 under the automatic approval policy
+    at: 2027-01-01T18:40:51.475233Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 516, for document-516.1 under the automatic approval policy
 ---
 # A picture of the workflow, drawn from the configuration
 
@@ -309,10 +309,14 @@ Both read one new reading in the read model and give it to one drawing component
 **What to show** is a choice above the picture:
 
 - **Delivery,** which is what the page opens on: from what the operator wants, through admission, building and review, to landing.
-- **Design, Repair, Stopped work, Documents,** and **What reaches the operator.**
+- **Design, Repair, Stopped work** and **Documents.**
+- **Requests between the roles:** work a role carries out in its own conversation, and that work finished; requests for a program manager's pass; and the requests and summary each pass sends.
+- **What reaches the operator.**
 - **All handoffs.**
 
 Every box is shown whatever is chosen. An arrow not on the path is not drawn, and a line says how many are left out. A path with nothing in this configuration is not offered. Which path an entry belongs to is part of the entry, so an entry without one fails a test. An entry may be on more than one.
+
+**Delivery holds only handoffs on the way from what the operator wants to a landed change.** An entry that fits no path is not put on Delivery for want of a better place, because Delivery is the first thing a reader sees. A test holds this. It draws a configuration with two program managers, work admitted without asking, the daily review of unmet goals and the merge queue on. It fails if Delivery draws more than 18 arrows, or if the route from the operator to how a change lands is broken. The shipped configuration draws too few arrows to show the fault. The path for requests and this test are built by the fix to what the page opens on (yoyodyne-t5rmk). Until that is on main, those requests are on Delivery.
 
 **Following a path.** Choosing an arrow marks it and says it in words. Next offers the arrows of the same path that leave the box it reached; where there are several, the reader chooses. Back goes to the one before, and Reset to the whole path. A path that comes round to a box already visited says so. Everything can be done from the list under the picture, which has the same choices.
 
