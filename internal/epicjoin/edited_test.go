@@ -135,28 +135,43 @@ func TestTheJudgmentKeepsADigestOfTitleDescriptionAndAcceptanceCriteriaOnly(t *t
 	}
 }
 
-func TestAJoinedPieceWhoseTextChangedWaitsUntilTheNewTextIsJudgedInside(t *testing.T) {
+func TestAJoinedPieceEditedByHandWaitsForTheLeadProductManagerAndIsNeverJudged(t *testing.T) {
 	t.Parallel()
 	b := joinedInside(t)
-	b.edit(piece, func(item *beads.WorkItem) { item.Description = "a wider text" })
-	if why := b.waits(piece); !strings.Contains(why, "waits for the new text to be judged") || !b.owed() {
-		t.Fatalf("the changed text does not wait for a judgment: %q", why)
+	first := b.read(piece).Description
+	edited := func(text string) {
+		t.Helper()
+		b.edit(piece, func(item *beads.WorkItem) { item.Description = text })
+		b.round()
+		if why := b.waits(piece); !strings.Contains(why, "waits for the Lead Product Manager to decide it in or out") || b.owed() || len(b.requests) != 1 || len(b.questions()) != 0 {
+			t.Fatalf("the changed text waits saying %q, owed %t, after %d calls and %d questions", why, b.owed(), len(b.requests), len(b.questions()))
+		}
 	}
-	b.round()
-	if len(b.requests) != 2 || !strings.Contains(b.requests[1].Prompt, "a wider text") || b.requests[1].ID == b.requests[0].ID {
-		t.Fatalf("%d calls were made, and the new text was not judged under its own reservation", len(b.requests))
+	edited("a wider text")
+	b.edit(piece, func(item *beads.WorkItem) { item.Description = first })
+	if why := b.waits(piece); why != "" {
+		t.Fatalf("the text judged first waits: %q", why)
 	}
-	entry := b.entry()
-	asked, _ := entry.Asked(piece)
-	if reserved, found := entry.Reservation(asked.Judgment); !found || reserved.Result == nil {
-		t.Errorf("the new judgment was not reserved and answered: %+v", reserved)
+	edited("another text")
+	b.decides(domain.RoleProductManager, true, piece)
+	if why := b.waits(piece); why != "" || b.owed() {
+		t.Errorf("decided in, it waits: %q", why)
 	}
-	if why := b.waits(piece); why != "" || len(entry.Joined) != 1 || len(asked.Earlier) != 1 || asked.Earlier[0].Judgment != b.requests[0].ID {
-		t.Errorf("judged inside, it waits (%q), or it joined twice: %+v", why, entry)
+}
+
+// A piece is the role's that makes it to let in, in the same act, so no session is
+// paid for until that act has had its time.
+func TestAPieceJustMadeIsNotJudgedYet(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.split(piece, member)
+	b.now = b.read(piece).CreatedAt.Add(SettlesWithin - time.Second)
+	if b.round(); b.owed() || len(b.requests) != 0 {
+		t.Fatalf("%d calls were made for a piece just made", len(b.requests))
 	}
-	b.round()
-	if len(b.requests) != 2 {
-		t.Errorf("%d calls were made", len(b.requests))
+	b.now = b.now.Add(time.Second)
+	if b.round(); len(b.requests) != 1 {
+		t.Errorf("%d calls were made once its act was over, want one", len(b.requests))
 	}
 }
 
@@ -168,8 +183,8 @@ func TestAQuestionAboutScopeIsAnsweredOnlyByTheLeadProductManagersHandling(t *te
 	for _, answer := range []epicprogress.Answer{epicprogress.AnswerOutside, epicprogress.AnswerCannotTell} {
 		t.Run(string(answer), func(t *testing.T) {
 			t.Parallel()
-			b := joinedInside(t)
-			b.edit(piece, func(item *beads.WorkItem) { item.Description = "a wider text" })
+			b := newBench(t)
+			b.split(piece, member)
 			b.says(string(answer))
 			b.round()
 			asked, _ := b.entry().Asked(piece)
@@ -178,14 +193,14 @@ func TestAQuestionAboutScopeIsAnsweredOnlyByTheLeadProductManagersHandling(t *te
 				questions[0].Role != report.HarnessReporter || !strings.Contains(questions[0].Message, asked.Digest) || !strings.Contains(questions[0].Message, epic) {
 				t.Fatalf("the question filed is %+v, and the piece names %q", questions, asked.Question)
 			}
-			if why := b.waits(piece); !strings.Contains(why, "question about scope") {
-				t.Fatalf("it does not wait as a question: %q", why)
+			if b.starts(piece) {
+				t.Fatal("it starts while it is a question")
 			}
 			// An edit before her handling makes no call, and is seen now.
 			b.edit(piece, func(item *beads.WorkItem) { item.Description = "rewritten too soon" })
 			b.round()
 			b.round()
-			if len(b.requests) != 2 || len(b.questions()) != 1 || b.owed() {
+			if len(b.requests) != 1 || len(b.questions()) != 1 || b.owed() {
 				t.Fatalf("%d calls were made and %d questions filed", len(b.requests), len(b.questions()))
 			}
 			// A note, or the item's words, are not her answer.
@@ -197,13 +212,13 @@ func TestAQuestionAboutScopeIsAnsweredOnlyByTheLeadProductManagersHandling(t *te
 			if answered, _ := b.entry().Asked(piece); answered.Answered == nil || answered.Answered.Operator != "" {
 				t.Fatalf("her answer is kept as %+v", answered.Answered)
 			}
-			if len(b.requests) != 2 || b.waits(piece) == "" {
+			if len(b.requests) != 1 || b.starts(piece) {
 				t.Fatalf("the edit seen before her handling was judged: %d calls", len(b.requests))
 			}
 			b.edit(piece, func(item *beads.WorkItem) { item.Description = "rewritten to fit" })
 			b.says(string(epicprogress.AnswerInside))
 			b.round()
-			if len(b.requests) != 3 || !strings.Contains(b.requests[2].Prompt, "rewritten to fit") || b.waits(piece) != "" {
+			if len(b.requests) != 2 || !strings.Contains(b.requests[1].Prompt, "rewritten to fit") || b.waits(piece) != "" || !b.starts(piece) {
 				t.Fatalf("the first edit after her handling was not judged inside: %d calls, waits %q", len(b.requests), b.waits(piece))
 			}
 		})
@@ -252,22 +267,6 @@ func TestAFirstJudgmentOfOutsideIsAQuestionAndAnAnswerForTheOperatorJudgesNothin
 	}
 }
 
-func TestAPiecePutBackToATextJudgedInsideGoesOnWithNoCall(t *testing.T) {
-	t.Parallel()
-	b := joinedInside(t)
-	first := b.read(piece).Description
-	b.edit(piece, func(item *beads.WorkItem) { item.Description = "second text" })
-	b.round()
-	b.edit(piece, func(item *beads.WorkItem) { item.Description = first })
-	if why := b.waits(piece); why != "" || b.owed() {
-		t.Fatalf("the text judged first waits: %q", why)
-	}
-	b.round()
-	if len(b.requests) != 2 {
-		t.Errorf("%d calls were made", len(b.requests))
-	}
-}
-
 func TestAnItemTheOperatorAddedIsNeverCompared(t *testing.T) {
 	t.Parallel()
 	b := joinedInside(t)
@@ -284,7 +283,7 @@ func TestAnItemTheOperatorAddedIsNeverCompared(t *testing.T) {
 	}
 }
 
-func TestAPieceThatJoinedBeforeTheRuleIsJudgedOnceBeforeItsNextSession(t *testing.T) {
+func TestAPieceThatJoinedBeforeTextsWereKeptWaitsForTheLeadProductManager(t *testing.T) {
 	t.Parallel()
 	b := joinedInside(t)
 	// What a build before the rule kept: no digest.
@@ -308,9 +307,12 @@ func TestAPieceThatJoinedBeforeTheRuleIsJudgedOnceBeforeItsNextSession(t *testin
 		t.Fatal("a piece with no digest starts a developer")
 	}
 	b.round()
-	b.round()
-	if why := b.waits(piece); len(b.requests) != 2 || why != "" {
-		t.Errorf("%d calls were made, and it waits: %q", len(b.requests), why)
+	if len(b.requests) != 1 {
+		t.Errorf("%d calls were made", len(b.requests))
+	}
+	b.decides(domain.RoleProductManager, true, piece)
+	if why := b.waits(piece); why != "" {
+		t.Errorf("decided in, it waits: %q", why)
 	}
 }
 
@@ -319,8 +321,11 @@ func TestARestartBetweenTheReservationAndTheAnswerMakesNoSecondCall(t *testing.T
 	for name, at := range map[string]execution.EventType{"reserved and never sent": execution.EventReviewStarted, "sent and nothing shows the answer": execution.EventReviewCompleted} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := joinedInside(t)
-			b.edit(piece, func(item *beads.WorkItem) { item.Description = "a wider text" })
+			b := newBench(t)
+			b.split(piece, member)
+			b.outsideAndAnswered(piece, false)
+			b.edit(piece, func(item *beads.WorkItem) { item.Description = "rewritten to fit" })
+			b.says(string(epicprogress.AnswerInside))
 			stopped := b.joiner()
 			stopped.Log = cutOff{stopped.Log, at}
 			if stopped.Round(context.Background()) == nil {
@@ -333,11 +338,11 @@ func TestARestartBetweenTheReservationAndTheAnswerMakesNoSecondCall(t *testing.T
 			kept, _ := b.entry().Reservation(asked.Judgment)
 			switch at {
 			case execution.EventReviewStarted:
-				if sent != 1 || len(b.requests) != 2 || b.requests[1].ID != asked.Judgment || b.waits(piece) != "" {
+				if sent != 1 || len(b.requests) != 2 || b.requests[1].ID != asked.Judgment || !b.starts(piece) {
 					t.Errorf("%d calls were made, the last under %s", len(b.requests), b.requests[len(b.requests)-1].ID)
 				}
 			default:
-				if sent != 2 || len(b.requests) != 2 || kept.Result == nil || !kept.Result.Unknown || b.waits(piece) == "" {
+				if sent != 2 || len(b.requests) != 2 || kept.Result == nil || !kept.Result.Unknown || b.starts(piece) {
 					t.Errorf("%d calls were made, and the reservation is %+v", len(b.requests), kept.Result)
 				}
 			}

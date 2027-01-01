@@ -43,7 +43,7 @@ func (s *Session) outsideEpicRefusal(ctx context.Context, holder, linked string,
 	}
 	if linked == "" {
 		return fmt.Sprintf("refused, and nothing was changed: %s is in epic %s, which the operator named, and a new item under it would be open work outside that epic that it holds as a child. "+
-			"Only the development manager's split of a member, or a correction the epic owes, is created there and judged for joining; nothing else outside the named epics starts. "+
+			"Only the development manager's split of a member, or a correction the epic owes, is created there and joins; nothing else outside the named epics starts. "+
 			"Write the work as its own item, not under %s, or ask the operator whether to bring it into the epic once it exists", holder, epic, holder)
 	}
 	if inside(linked) {
@@ -66,22 +66,27 @@ func (s *Session) outsideEpicRefusal(ctx context.Context, holder, linked string,
 		"Rework %s so it does not need %s, or ask for it to be added", holder, epic, how, linked, holder, linked, epic, linked, holder, linked)
 }
 
-// createsJoiningPiece says a creation is one of the acts whose piece is judged
-// for joining a named epic in the same act: the development manager writing the
-// correction a check of the epic owes, or splitting a member or a piece that
-// joined. The joining code judges a split only of those, so a creation under the
-// epic's own item is not one, and is refused as any other item created under
-// work in a named epic is.
+// createsJoiningPiece says a creation is one of the acts whose piece joins a named
+// epic in the same act: the development manager writing a correction the epic owes,
+// or splitting a member or a piece that joined. A split is only of those, so a
+// creation under the epic's own item is not one, and is refused as any other item
+// created under work in a named epic is.
 func (s *Session) createsJoiningPiece(action TrackerAction) bool {
-	if strings.TrimSpace(action.EpicCheck) != "" {
+	if strings.TrimSpace(action.EpicCheck) != "" || strings.TrimSpace(action.EpicComment) != "" {
 		return true
 	}
 	if s.state.Role != domain.RoleDevelopmentManager || !s.authority().ParentRequired {
 		return false
 	}
+	return s.options.EpicLinks == nil || action.parent() == "" || s.splitsInsideEpic(action)
+}
+
+// splitsInsideEpic reports the development manager creating a piece under a member
+// of an open epic or a piece that joined one.
+func (s *Session) splitsInsideEpic(action TrackerAction) bool {
 	parent := action.parent()
-	if s.options.EpicLinks == nil || parent == "" {
-		return true
+	if s.state.Role != domain.RoleDevelopmentManager || !s.authority().ParentRequired || s.options.EpicLinks == nil || parent == "" {
+		return false
 	}
 	// Where the epic cannot be read this answers no, and the refusal that follows
 	// says the epic could not be read.
@@ -105,7 +110,7 @@ func (e *ProposalEpicError) Unwrap() error { return e.Err }
 
 // verifyProposalEpics refuses a proposal whose parent is in a named epic, before
 // it is recorded, so it is neither admitted without the operator nor put to him.
-// A proposal is none of the acts whose piece is judged for joining, so the item it
+// A proposal is none of the acts whose piece joins, so the item it
 // would create is outside the epic and held as a child of work in it.
 func (s *Session) verifyProposalEpics(ctx context.Context, proposals []Proposal) error {
 	var problems []error

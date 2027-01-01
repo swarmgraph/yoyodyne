@@ -31,6 +31,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/evaluation"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -367,18 +368,19 @@ type Options struct {
 	// refuses a creation that names a check.
 	EpicCorrections EpicCorrections
 	// EpicFindings records a finding the Lead Product Manager admits naming an open
-	// epic, for a reviewer session to judge whether it joins. It is optional, and a
+	// epic, which joins on the reason its creation gives. It is optional, and a
 	// conversation without one refuses a creation naming an epic.
 	EpicFindings EpicFindings
 	// EpicBuildPieces records a build piece of a member's landed design the Lead
-	// Product Manager admits naming an open epic, for a reviewer session to judge
-	// whether it joins. It is optional, and a conversation without one refuses a
+	// Product Manager admits naming an open epic, which joins on the reason its
+	// creation gives. It is optional, and a conversation without one refuses a
 	// creation naming a build piece; so does one without Documents and
 	// DocumentLandings, which say whether the document is on the target branch.
 	EpicBuildPieces EpicBuildPieces
 	// EpicPieces records whether a piece made in a named epic is in it or out of it
-	// (epicpiece.go). It is optional, and a conversation without one refuses an
-	// "epic-piece".
+	// (epicpiece.go), and what the development manager let in for the Lead Product
+	// Manager to be told of (epicwhy.go). It is optional, and a conversation without
+	// one refuses an "epic-piece" and lets no created piece in.
 	EpicPieces EpicPieces
 	// EpicTies and ItemLandings check and record that a closed member of a named
 	// epic was delivered by another item's landed change, when a close names it
@@ -1075,6 +1077,9 @@ type Session struct {
 	// notices are the harness actions the operator has taken since the product
 	// manager last answered, waiting to be carried into its next turn.
 	notices []string
+	// piecesLetIn is what the prompt of the turn under way lists of the pieces the
+	// development manager let into an epic (epicwhy.go).
+	piecesLetIn []epicprogress.ToList
 	// noticesDropped records that older activity was cut to keep that list
 	// bounded, so the product manager is told its account is partial rather than
 	// being handed a complete-looking one.
@@ -4129,6 +4134,7 @@ func (s *Session) settleDelivered(t *conversationTurn) error {
 			s.passAccountInPrompt = false
 		}
 		s.settleTakeover()
+		s.settlePiecesLetIn()
 		if t.resultsInPrompt != "" {
 			s.state.PendingTrackerResults = strings.Replace(s.state.PendingTrackerResults, t.resultsInPrompt, "", 1)
 		}
@@ -6676,6 +6682,8 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// Feedback after an epic was delivered waits on the Lead Product Manager, and
 	// is put in front of every turn of hers, however the turn started.
 	prompt.WriteString(s.renderEpicFeedback())
+	// So is each piece the development manager let into an epic, once.
+	prompt.WriteString(s.renderPiecesLetIn())
 	if narrow {
 		s.shownCriticals = nil
 	} else {
@@ -7049,10 +7057,10 @@ Keeping the queue coherent is yours to do, not to ask for. To act on the work tr
 {"actions":[
   {"action":"read","id":"beads-id"},
   {"action":"survey"},
-  {"action":"create","title":"one line","description":"what the work is and what done means","goal":"the goal this work serves","relevant_goals":["other goals the change must not break"],"kind":"feature","parent":"beads-id","priority":2,"executor":"conversation:architect","parked":"why this is admitted already parked","directive":"directive-id","report":"report-id","labels":["reliability"],"distinct_from":{"id":"the closed beads-id the check matched","separate":"one sentence of what is separate"},"corrects":["the closed beads-id this correction corrects"],"epic_finding":"the open epic a finding from the report may belong to","epic_build_piece":{"epic":"the open epic","member":"the member whose landed design names the piece","document":"the design's or ruling's identifier","piece":"the build piece's name as the document writes it"},"passages":[{"document":"document-id","passage":"p12.3"}],"builds":["document-id"],"epic":false,"reason":"why you are doing this"},
+  {"action":"create","title":"one line","description":"what the work is and what done means","goal":"the goal this work serves","relevant_goals":["other goals the change must not break"],"kind":"feature","parent":"beads-id","priority":2,"executor":"conversation:architect","parked":"why this is admitted already parked","directive":"directive-id","report":"report-id","labels":["reliability"],"distinct_from":{"id":"the closed beads-id the check matched","separate":"one sentence of what is separate"},"corrects":["the closed beads-id this correction corrects"],"epic_finding":"the open epic a finding from the report may belong to","epic_build_piece":{"epic":"the open epic","member":"the member whose landed design names the piece","document":"the design's or ruling's identifier","piece":"the build piece's name as the document writes it"},"epic_why":"one sentence: why the piece is inside the open epic","passages":[{"document":"document-id","passage":"p12.3"}],"builds":["document-id"],"epic":false,"reason":"why you are doing this"},
   {"action":"attribute","id":"beads-id","goal":"the goal this work serves","reason":"why this is the goal it serves"},
   {"action":"serves","id":"beads-id","passages":[{"document":"document-id","passage":"p12.3"}],"ended":[{"document":"document-id","passage":"p4.1"}],"builds":["document-id"],"builds_ended":["document-id"],"epic":true,"reason":"why this item serves the one and no longer serves the other"},
-  {"action":"update","id":"beads-id","title":"one line","description":"replacement text","note":"text appended to the item's notes","relevant_goals":["goals the change must not break"],"kind":"bug","executor":"conversation:architect","corrects":["a further closed beads-id this correction covers"],"reason":"why"},
+  {"action":"update","id":"beads-id","title":"one line","description":"replacement text","note":"text appended to the item's notes","relevant_goals":["goals the change must not break"],"kind":"bug","executor":"conversation:architect","corrects":["a further closed beads-id this correction covers"],"epic_why":"one sentence: why a piece that joined an epic is still inside it","reason":"why"},
   {"action":"label","id":"beads-id","add":"reliability","reason":"why this item carries the label"},
   {"action":"label","id":"beads-id","remove":"reliability","reason":"why it no longer does"},
   {"action":"reparent","id":"beads-id","parent":"beads-id","reason":"why"},
@@ -7179,9 +7187,11 @@ The pile is worked through rather than sampled, so what you do with the ones a t
 
 What becomes of one is a product decision and it is yours. Judge it as you judge anything else: work to admit, a proposal to make, a concern to raise, an upstream change to argue for, or nothing at all — a report that asks for nothing is handled by saying so. Record what you decided with the "handle" action, whose "reason" is what a later reader finds when they ask what happened about this. That record is the only thing that takes a report out of the pile: a report you discussed and did not handle is offered again at the start of your next recurring pass and to any new conversation, and one you handled is never offered again. So handle what you have actually decided and leave the rest, rather than clearing the list.
 
-While epic mode is on, a report you admit as work may belong to one of the open epics the operator named. Where it may, name that one epic in "epic_finding" on the "create" that admits it, beside "report", and leave out "parent": the item is not put under the epic. A reviewer session that neither found nor wrote it then judges whether the epic already asks for it. Judged inside, or decided in by you with "epic-piece", it joins the epic and may start, while fewer pieces have joined than may, which is twelve, or twice the members the operator put in where that is more; otherwise it starts nothing, and the harness itself asks the operator whether to add it, with the command that does. Name an epic only where the finding may belong to it, and never on work the conversation asked for rather than a report; a creation naming no epic is a suggestion, starts nothing, and asks nobody. The harness refuses "epic_finding" where epic mode is off or the epic it names is not open, and an item that already exists never joins this way.
+While epic mode is on, a report you admit as work may belong to one of the open epics the operator named. Where it may, name that one epic in "epic_finding" on the "create" that admits it, beside "report", and leave out "parent": the item is not put under the epic. Say in "epic_why" why the epic already asks for it, and it joins as it is created and may start, while fewer pieces have joined than may, which is twelve, or twice the members the operator put in where that is more. Name an epic only where the finding may belong to it, and never on work the conversation asked for rather than a report; a creation naming no epic is a suggestion, starts nothing, and asks nobody. The harness refuses "epic_finding" where epic mode is off or the epic it names is not open, and an item that already exists never joins this way.
 
-While epic mode is on, a member's design or ruling that has landed may name build pieces. When you admit an item that carries out one of them, name it in "epic_build_piece" on the "create": the open epic, the member, the document by its identifier, and the build piece by its name as the document writes it; leave out "parent", "report" need not be named, and it is no finding. A reviewer session that wrote neither the item nor the document judges it against the epic's description and the members' texts, with the document as the target branch held it when the item was created. It joins where you decide it in with "epic-piece", and otherwise only where it asks for what that build piece asks and no more, and that is already asked by the description or a member's text, because the document never widens what the epic asks; otherwise it starts nothing and the harness itself asks the operator whether to add it. Admit a design's build pieces in the order it gives, so that one waiting on another is admitted after the one it waits on has joined. The harness refuses the field where epic mode is off, the epic is not open, the member is not in it or was taken out, the document is not on the target branch or does not write that build piece, it comes beside "epic_finding", "epic_check" or "epic_comment", or an item was already admitted for the same build piece.
+While epic mode is on, a member's design or ruling that has landed may name build pieces. When you admit an item that carries out one of them, name it in "epic_build_piece" on the "create": the open epic, the member, the document by its identifier, and the build piece by its name as the document writes it; leave out "parent", "report" need not be named, and it is no finding. Say in "epic_why" what the epic's description or a member's text already asks that it carries out, and it joins as it is created. Give that reason only where the item asks for what that build piece asks and no more, because the document never widens what the epic asks. Admit a design's build pieces in the order it gives, so that one waiting on another is admitted after the one it waits on has joined. The harness refuses the field where epic mode is off, the epic is not open, the member is not in it or was taken out, the document is not on the target branch or does not write that build piece, it comes beside "epic_finding", "epic_check" or "epic_comment", or an item was already admitted for the same build piece.
+
+` + leadWhyClause + epicWhyClause + `
 
 ` + epicPieceClause + leadPieceClause + `
 

@@ -346,10 +346,10 @@ const (
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "amendment", "offset"},
 	actionSurvey:         {"offset", "text"},
-	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "passages", "builds", "epic"},
+	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece", "epic_why", "passages", "builds", "epic"},
 	actionAttribute:      {"goal"},
 	actionServes:         {"passages", "ended", "builds", "builds_ended", "epic"},
-	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
+	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects", "epic_why"},
 	actionLabel:          {"add", "remove"},
 	actionReparent:       {"parent"},
 	actionReprioritize:   {"priority"},
@@ -697,15 +697,18 @@ type TrackerAction struct {
 	EpicComment string `json:"epic_comment,omitempty"`
 	// EpicFinding names the one open epic a finding the Lead Product Manager admits
 	// from a report may belong to, while epic mode is on, and is taken by a creation
-	// alone. A reviewer session then judges whether that epic already asks for it,
-	// and it joins where it does or where she decides it in (epicfinding.go).
+	// alone. It joins that epic on EpicWhy (epicfinding.go).
 	EpicFinding string `json:"epic_finding,omitempty"`
 	// EpicBuildPiece names the one build piece of a member's landed design or
 	// ruling an item the Lead Product Manager admits carries out, while epic mode is
-	// on, and is taken by a creation alone. A reviewer session then judges whether
-	// the epic already asks for it, and it joins where it does or where she decides
-	// it in (epicbuildpiece.go).
+	// on, and is taken by a creation alone. It joins the epic on EpicWhy
+	// (epicbuildpiece.go).
 	EpicBuildPiece *EpicBuildPiece `json:"epic_build_piece,omitempty"`
+	// EpicWhy is one sentence saying why a piece is inside an open epic, taken by a
+	// creation and an update. A creation that makes a piece of one is refused without
+	// it, and so is an update, by either role that decides what joins, of the text of
+	// a piece that joined (epicwhy.go).
+	EpicWhy string `json:"epic_why,omitempty"`
 	// DeliveredBy names the one work item whose own landed change did a member's
 	// work, and is taken by a close and by nothing else. The harness checks that
 	// item's change is on the target branch and records the tie before it closes
@@ -1673,6 +1676,7 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.epicCheckProblems()...)
 		problems = append(problems, a.epicFindingProblems()...)
 		problems = append(problems, a.epicBuildPieceProblems()...)
+		problems = append(problems, a.epicWhyProblems()...)
 		problems = append(problems, a.passageProblems()...)
 		problems = append(problems, a.buildsProblems()...)
 	case actionServes:
@@ -1714,6 +1718,7 @@ func (a TrackerAction) validateArguments() []error {
 			boundTrackerText("description", a.Description, maxTrackerTextBytes, false),
 			boundTrackerText("note", a.Note, maxTrackerTextBytes, false),
 		)
+		problems = append(problems, a.epicWhyProblems()...)
 	case actionReparent:
 		if a.Parent == nil {
 			problems = append(problems, errors.New("reparent requires \"parent\", which may be empty to detach the item"))
@@ -2005,6 +2010,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if a.EpicBuildPiece != nil {
 		carried = append(carried, "epic_build_piece")
+	}
+	if strings.TrimSpace(a.EpicWhy) != "" {
+		carried = append(carried, "epic_why")
 	}
 	if strings.TrimSpace(a.DeliveredBy) != "" {
 		carried = append(carried, "delivered_by")
@@ -2792,12 +2800,17 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			return
 		}
 		// Work created under an item in a named epic is outside that epic, so it is
-		// refused unless it is a piece judged for joining in this same act.
+		// refused unless it is a piece that joins in this same act.
 		if !s.createsJoiningPiece(action) {
 			if refusal := s.outsideEpicRefusal(ctx, action.parent(), "", true); refusal != "" {
 				outcome.Failure = refusal
 				return
 			}
+		}
+		// A piece of an open epic says why it is inside the epic before it exists.
+		if refusal := s.missingEpicWhy(action); refusal != "" {
+			outcome.Failure = refusal
+			return
 		}
 		// A lane admission carries the lane label in this same write whether or not
 		// the reply named it, so it never exists outside the lane it was admitted
@@ -2821,6 +2834,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.Failure = releaseRefusal
 			return
 		}
+		notes := s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + buildsNote(building, nil, action.buildsNothing()) + epicNote(action.Epic) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked)
 		created, err := s.options.Tracker.Create(ctx, beads.NewWorkItem{
 			RelevantGoals: action.RelevantGoals,
 			Title:         strings.TrimSpace(action.Title),
@@ -2842,7 +2856,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			// that wording leaves the attribution alone — which is the whole of what
 			// identity is for, and it has to be true of the moment the item is made
 			// or it is true of nothing.
-			Notes:  s.trackerProvenance(creation.note, action.Reason) + "\n\n" + s.options.Goals.NoteFor(action.Goal) + passagesNote(serving, nil) + buildsNote(building, nil, action.buildsNothing()) + epicNote(action.Epic) + s.classNote(action.Class) + directiveNote(prompting) + reportNote(cited) + distinctionNote(distinct, action.DistinctFrom) + s.correctionNote(corrected) + lane + s.parkedNote(action.Parked),
+			Notes:  notes,
 			Parent: action.parent(),
 			// The executor is set as the item is admitted rather than after it,
 			// because the harness may choose an item the moment it is in the queue: a
@@ -2887,6 +2901,8 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		authored := created
 		authored.Title = strings.TrimSpace(action.Title)
 		authored.Description = strings.TrimSpace(action.Description)
+		authored.Notes = notes
+		linked += s.letCreatedIn(ctx, action, authored)
 		gating := s.gateOnParentSubstrate(ctx, action.parent(), authored)
 		answering := outcome.answeringClause()
 		// Work admitted parked says so where the admission is reported. An item in
@@ -2982,11 +2998,17 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			change.AppendNotes += "\n\n" + s.trackerProvenance("Widened the correction for a broken standing goal", action.Reason) + widened
 			change.AppendNotes = strings.TrimPrefix(change.AppendNotes, "\n\n")
 		}
+		// A new text of a piece that joined an epic says why it is still inside.
+		edit, refusal := s.pieceEdit(outcome, change)
+		if refusal != "" {
+			outcome.Failure = refusal
+			return
+		}
 		if _, err := s.options.Tracker.Update(ctx, id, change); err != nil {
 			outcome.fail(err)
 			return
 		}
-		outcome.applied("updated %s: %s%s%s", id, strings.Join(action.arguments(), ", "), ignoredSurfaceClause(change.Title, change.Description), releaseFlagClause(releaseFlag))
+		outcome.applied("updated %s: %s%s%s%s", id, strings.Join(action.arguments(), ", "), s.decideEdit(ctx, edit, action.EpicWhy), ignoredSurfaceClause(change.Title, change.Description), releaseFlagClause(releaseFlag))
 	case actionLabel:
 		// The label and the reason are written together, for the reason a parking's
 		// are: the label is what a filter reads and the note is what somebody

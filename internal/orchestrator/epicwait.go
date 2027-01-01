@@ -112,9 +112,9 @@ func (a *activeRun) holdForEpic(ctx context.Context) error {
 }
 
 // holdForPieceText stops a run before a developer session where the item as this
-// run read it, which is what the developer is given, is a piece whose text no
-// judgment found inside its epic. It waits as a run outside the named epics does,
-// with its work kept, and is taken up again once its text is judged inside.
+// run read it, which is what the developer is given, is a piece whose text nobody
+// decided is inside its epic. It waits as a run outside the named epics does, with its
+// work kept, and is taken up again once its text is decided inside.
 func (a *activeRun) holdForPieceText(ctx context.Context) error {
 	refused := a.pipeline.PieceTexts.refuseContinuing(a.state, a.item)
 	if refused == nil {

@@ -89,23 +89,25 @@ is, where an item you add waits on open work outside the epic, and its refusal g
 the one `add` that brings all of that work in too.
 
 **Pieces filed under a member.** The development manager may split a member into
-smaller pieces, or replace it. Such a piece joins the epic without you only after a
-reviewer session that wrote none of it judges that it asks for nothing more than the
-epic's description or the member it came from. A piece judged to ask for more does
-not start: it becomes a question for the Lead Product Manager, who may in turn ask
-you whether to add it. Anything else filed under a member, by you or another role,
+smaller pieces, or replace it. Such a piece joins the epic without you as it is made, on
+one sentence of hers saying why it is inside, and so does a correction she writes. It
+stays out where the epic has no room, where open work outside the epic could block it, or
+where you took out what it came from. The Lead Product Manager is told once of each piece
+she let in. Changing the text of a piece that joined takes such a sentence too; a change
+made by hand leaves the piece waiting for the Lead Product Manager to decide it. Anything else filed under a member, by you or another role,
 does not join until you add it with `yoyo epic add`.
 
 **In or out by a role's decision.** The Lead Product Manager can also decide any such
 piece in or out, and the development manager can decide the ones she split or wrote as
-a correction. Their decision stands over the reviewer's. A piece decided out after it
+a correction. A reviewer session judges only a piece neither of them decided, and their
+decision stands over its judgment. A piece decided out after it
 joined stops: a run of it waits with its work kept, and the epic can be delivered
 without it. A piece the Lead Product Manager decided out cannot be let in by the
 development manager, and one you took out can be put back only by you.
 
 **Findings.** When the Lead Product Manager admits work from a report and names an
-open epic it may belong to, a reviewer session that neither found nor wrote it judges
-whether the epic already asks for it. If it does, it joins and may start. If not, it
+open epic it may belong to, it joins on the sentence given with it and may start. Where a
+check kept it out and a reviewer session then judges that the epic does not ask for it, it
 starts nothing and you are asked once, under "Needs your decision", with both
 answers: the `yoyo epic add` that would put it in, and the `yoyo epic remove` with
 your words that keeps it out and takes the question off every list. The epic

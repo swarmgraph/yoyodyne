@@ -141,6 +141,10 @@ type Decision struct {
 	Role domain.AgentRole
 	In   bool
 	Why  string
+	// Edit is that the role edited the text of a piece that is in the epic and says
+	// why it still is. The role that edits decides, whichever let the piece in, and
+	// nothing joins, so what is asked of a piece joining is not asked again.
+	Edit bool
 	// Session is the conversation and turn that decided.
 	Session string
 	// SplitFrom reads from an item's notes what the development manager split it from.
@@ -194,8 +198,10 @@ func (s *Store) DecidePiece(decision Decision) (Settled, error) {
 	if err != nil || settled.Unchanged {
 		return settled, err
 	}
-	if err := decision.outside(view, epic); err != nil {
-		return Settled{}, err
+	if !decision.Edit {
+		if err := decision.outside(view, epic); err != nil {
+			return Settled{}, err
+		}
 	}
 	judgment, err := runstate.NewBranchReviewID()
 	if err != nil {
@@ -219,7 +225,10 @@ func (s *Store) DecidePiece(decision Decision) (Settled, error) {
 			settled.Standing = Outcome{At: s.now().UTC(), Answer: decision.answer(), Why: strings.TrimSpace(decision.Why), Session: decision.Session, Role: decision.Role}
 			entry.Pieces[at].decide(judgment, TextDigest(decision.Item), settled.Standing)
 			if decision.In && !wasIn {
-				entry.letIn(Joined{WorkItemID: piece.WorkItemID, From: piece.From, Judgment: judgment + ": " + settled.Standing.Why, Session: decision.Session, At: settled.Standing.At})
+				entry.letIn(Joined{WorkItemID: piece.WorkItemID, From: piece.From, Judgment: judgment + ": " + settled.Standing.Why, Session: decision.Session, At: settled.Standing.At,
+					ToList: decision.Role == domain.RoleDevelopmentManager})
+			} else if decision.Role == domain.RoleProductManager {
+				entry.listed(piece.WorkItemID, "")
 			}
 			return nil
 		})
@@ -276,7 +285,9 @@ func (v View) decides(d Decision) (epicscope.Epic, Piece, Settled, error) {
 		return refuse("the operator put %s in epic %s, so only the operator takes it out", d.name(), epic.WorkItemID)
 	case epic.TakenOut(d.Item.ID):
 		return refuse("the operator took %s out of epic %s, so no role decides it, and only the operator can put it back", d.name(), epic.WorkItemID)
-	case d.Role == domain.RoleDevelopmentManager && piece.Admitted():
+	case d.Edit && !entry.in(d.Item.ID):
+		return refuse("%s is not in epic %s now, so an edit decides nothing about it", d.name(), epic.WorkItemID)
+	case !d.Edit && d.Role == domain.RoleDevelopmentManager && piece.Admitted():
 		return refuse("the Lead Product Manager admitted %s, so only the Lead Product Manager decides whether it is in epic %s; the development manager decides a piece split from the epic's work and a correction", d.name(), epic.WorkItemID)
 	}
 	lead, led := piece.decidedBy(domain.RoleProductManager)
@@ -292,7 +303,7 @@ func (v View) decides(d Decision) (epicscope.Epic, Piece, Settled, error) {
 		settled.Unchanged, settled.Standing = true, standing
 		return epic, piece, settled, nil
 	}
-	if !d.In {
+	if !d.In || d.Edit {
 		return epic, piece, settled, nil
 	}
 	holders := slices.DeleteFunc(v.Holders(d.Item.ID), func(holder epicscope.Epic) bool { return holder.WorkItemID == epic.WorkItemID })
@@ -350,9 +361,122 @@ func (v View) madeIn(d Decision) (epicscope.Epic, Piece, error) {
 		}
 	}
 	if found == nil {
-		return epicscope.Epic{}, Piece{}, fmt.Errorf("%s was not made as a piece of an open epic, so no role can put it in one or take it out: an item that already exists joins only where the operator adds it", d.name())
+		return epicscope.Epic{}, Piece{}, fmt.Errorf("%s was not made as a piece of an open epic%s, so no role can put it in one or take it out: an item that already exists joins only where the operator adds it", d.name(), v.sourceIsOut(d))
 	}
 	return *found, made, nil
+}
+
+// sourceIsOut is why an item split from another is no piece of an open epic, as
+// the record of the one it was split from says it, and empty for any other item.
+func (v View) sourceIsOut(d Decision) string {
+	if d.SplitFrom == nil {
+		return ""
+	}
+	from, split := d.SplitFrom(d.Item.Notes)
+	if !split {
+		return ""
+	}
+	why := ", because " + from + ", which it was made from, "
+	for _, epic := range slices.Backward(v.Record.Epics) {
+		entry, _ := v.Entry(Of(epic))
+		switch {
+		case epic.WorkItemID == from && epic.Open():
+			return why + "is the epic itself rather than an item in it"
+		case epic.TakenOut(from):
+			return why + "was taken out of epic " + epic.WorkItemID + " by the operator"
+		case !epic.Has(from) && !entry.Has(from):
+		case !epic.Open():
+			return why + "was in epic " + epic.WorkItemID + ", which is no longer open"
+		case entry.LeftOut(from) && !epic.Has(from):
+			return why + "is out of epic " + epic.WorkItemID + " by a role's decision"
+		default:
+			return why + "entered epic " + epic.WorkItemID + " only after the split"
+		}
+	}
+	return why + "is in no open epic"
+}
+
+// LetIn is the open epic an item is in because it joined rather than because the
+// operator put it there, and empty for any other item and while epic mode is off.
+// An edit by a role to the text of such a piece says why it is still in the epic.
+func (s *Store) LetIn(item string) (string, error) {
+	view, err := s.view()
+	if err != nil {
+		return "", err
+	}
+	for _, epic := range view.Record.OpenEpics() {
+		if why := view.Unreadable(Of(epic)); why != "" && !epic.Has(item) {
+			return "", fmt.Errorf("the progress of epic %s cannot be read: %s", epic.WorkItemID, why)
+		}
+		if entry, _ := view.Entry(Of(epic)); entry.in(item) && !epic.Has(item) && !epic.TakenOut(item) {
+			return epic.WorkItemID, nil
+		}
+	}
+	return "", nil
+}
+
+// view reads both records, and only the operator's while epic mode is off.
+func (s *Store) view() (View, error) {
+	record, err := epicscope.Read(s.stateRoot, s.product)
+	if err != nil || !record.On() {
+		return View{}, err
+	}
+	return Read(s.stateRoot, s.product, record)
+}
+
+// ToList is one piece the development manager let in that the Lead Product Manager
+// has not been told of, and the epic it is in.
+type ToList struct {
+	Epic   string
+	Piece  Joined
+	naming Naming
+}
+
+// ToList is each such piece still in an open epic, in the order they joined. It is
+// for her next turn to list, and is no step that anybody owes.
+func (s *Store) ToList() ([]ToList, error) {
+	view, err := s.view()
+	if err != nil {
+		return nil, err
+	}
+	var owed []ToList
+	for _, epic := range view.Record.OpenEpics() {
+		entry, _ := view.Entry(Of(epic))
+		for _, joined := range entry.Joined {
+			if joined.ToList && entry.in(joined.WorkItemID) && !epic.TakenOut(joined.WorkItemID) {
+				owed = append(owed, ToList{Epic: epic.WorkItemID, Piece: joined, naming: Of(epic)})
+			}
+		}
+	}
+	return owed, nil
+}
+
+// Listed records that a turn of the Lead Product Manager's listed these pieces. One
+// let in again since is still to be listed.
+func (s *Store) Listed(pieces []ToList) error {
+	for _, piece := range pieces {
+		if err := s.change(piece.naming, func(entry *Entry) error {
+			if !entry.listed(piece.Piece.WorkItemID, piece.Piece.Judgment) {
+				return errUnchanged
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// listed takes a piece off what is to be listed, where it joined by the judgment
+// named or none is named, and answers whether that changed anything.
+func (e *Entry) listed(item, judgment string) bool {
+	at := slices.IndexFunc(e.Joined, func(j Joined) bool {
+		return j.WorkItemID == item && j.ToList && (judgment == "" || j.Judgment == judgment)
+	})
+	if at >= 0 {
+		e.Joined[at].ToList = false
+	}
+	return at >= 0
 }
 
 // outside asks what the record cannot answer: to let a piece in, whether open work

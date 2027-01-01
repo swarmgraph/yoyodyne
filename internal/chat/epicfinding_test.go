@@ -31,7 +31,7 @@ func (f *fakeFindings) AdmitFinding(epic, item, reportID, digest string) error {
 const foundReport = "report-3f2ac1904e6b48d0b5e7c2a10d9f4a77"
 
 const findingAction = `{"action":"create","kind":"feature","title":"Bound the retry loop","description":"Make it stop.","goal":"` + theGoal +
-	`","report":"` + foundReport + `","epic_finding":"yoyodyne-ep","reason":"the developer found it"}`
+	`","report":"` + foundReport + `","epic_finding":"yoyodyne-ep","epic_why":"the member asks for it","reason":"the developer found it"}`
 
 // admitFinding runs one creation in a conversation of the role.
 func admitFinding(t *testing.T, role domain.AgentRole, action string, findings EpicFindings) (TrackerOutcome, *fakeTracker) {

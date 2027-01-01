@@ -1731,24 +1731,22 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.LeftOut(id) && !epic.Has(id) || entry.AsksOperator(piece) && !s.view.HasRoomAgain(epic, piece) {
 			continue
 		}
-		// A piece that joined starts no developer on a text no judgment found inside.
+		// A piece that joined starts no developer on a text nobody decided is inside.
+		// The Lead Product Manager owes that decision for each new text.
 		if item, read := s.items[id]; read && entry.Has(id) && !epic.Has(id) {
 			if why := s.view.TextWait(item); why != "" {
-				owner := MoverOf(domain.RoleReviewer)
-				if answer, judged := piece.JudgedAs(epicprogress.TextDigest(item)); judged && answer.Asks() {
-					owner = MoverProductManager
-				}
+				owner, digest := MoverProductManager, epicprogress.TextDigest(item)
 				// The question about scope names its report in why
 				// (epicprogress.View.TextWait); the event gives that report too.
-				says, asking := "starts no developer: "+why, ""
-				if owner == MoverProductManager {
-					asking = piece.Question
+				says, asking, step := "starts no developer: "+why, "", "text:"+digest
+				if answer, judged := piece.JudgedAs(digest); judged && answer.Asks() {
+					asking, step = piece.Question, ""
 				}
 				if answered, said, ok := s.scopeStep(epic, piece, true); ok {
-					owner, says, asking = answered, "starts no developer: it "+said, ""
+					owner, says, asking, step = answered, "starts no developer: it "+said, "", ""
 				}
 				var titled []titledItem
-				waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, report: asking, Says: fmt.Sprintf("%s, made from %s, %s", s.titledName(id, &titled), s.titledName(piece.From, &titled), says), titled: titled})
+				waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, report: asking, Says: fmt.Sprintf("%s, made from %s, %s", s.titledName(id, &titled), s.titledName(piece.From, &titled), says), titled: titled})
 			}
 		}
 		if s.inside(id) {
@@ -1866,8 +1864,8 @@ func commentsUnknown(entry epicprogress.Entry) []EpicWait {
 // operator can act, the harness asks him, and the step is his, as the ownership
 // registry resolves it: a piece that never joined, joined is false, is offered
 // the add, and one that joined the add or the remove. Otherwise the development
-// manager rewrites the piece, and an edit seen after her answer waits to be
-// judged.
+// manager rewrites the piece. An edit seen after her answer then waits to be
+// judged, or, for a piece that joined, is hers to decide as any new text of one is.
 func (s *epicStandings) scopeStep(epic epicscope.Epic, piece epicprogress.Piece, joined bool) (owner Mover, says string, ok bool) {
 	answer := piece.Answered
 	if piece.Outcome == nil || !piece.Outcome.Answer.Asks() || answer == nil {
@@ -1889,12 +1887,19 @@ func (s *epicStandings) scopeStep(epic epicscope.Epic, piece epicprogress.Piece,
 	if item, read := s.items[piece.WorkItemID]; read {
 		digest := epicprogress.TextDigest(item)
 		if _, judged := piece.JudgedAs(digest); !judged {
+			if joined {
+				return "", "", false
+			}
 			if at, seen := piece.SeenAt(digest); !seen || !at.Before(answer.At) {
 				return MoverOf(domain.RoleReviewer), fmt.Sprintf("was rewritten after the Lead Product Manager answered %s, and its new text waits to be judged", piece.Question), true
 			}
 		}
 	}
-	return MoverDevelopmentManager, fmt.Sprintf("was judged not to be asked for by the epic, and the Lead Product Manager answered %s: rewrite it to fit, and the first edit after her answer is judged again", piece.Question), true
+	then := "and the first edit after her answer is judged again"
+	if joined {
+		then = "saying in `epic_why` why it is inside the epic"
+	}
+	return MoverDevelopmentManager, fmt.Sprintf("was judged not to be asked for by the epic, and the Lead Product Manager answered %s: rewrite it to fit, %s", piece.Question, then), true
 }
 
 func scopeQuestion(outcome epicprogress.Outcome) string {

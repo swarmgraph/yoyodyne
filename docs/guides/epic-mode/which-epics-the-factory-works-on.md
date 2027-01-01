@@ -437,8 +437,9 @@ is the one shown:
   pull request still open for a person to merge.
 - **Working:** a member is running or ready, the check of the whole epic is owed, or
   a role owes a step. Each step is named with the role that owes it. A piece that has
-  not been judged, or is a question about scope, is one, until it joins, you add it, a
-  role decides it is out, or it is closed.
+  not joined and is not judged yet, or is a question about scope, is one, until it joins,
+  you add it, a role decides it is out, or it is closed. So is a piece that joined and
+  whose text was changed with no reason given: the Lead Product Manager decides it.
 - **Out of budget:** nothing is under way and the epic's budget refuses the next
   start. A member that is ready only because the budget refuses it does not count as
   ready for Working.
@@ -495,9 +496,10 @@ harness stopped partway looks it up before making it again.
 
 An answer of not met writes, beside that check, that one correction is owed for it and
 what is missing, and status says the development manager owes the piece. She writes
-it with a `create` whose parent is the epic and whose `epic_check` names the check;
-the harness refuses that where no correction is owed for the check or one has already
-been written, writes the new item into the owed correction, and then adds a note to
+it with a `create` whose parent is the epic, whose `epic_check` names the check, and
+whose `epic_why` says in one sentence why the piece is inside the epic; the harness
+refuses that where the sentence is missing, no correction is owed for the check, or one
+has already been written, and otherwise writes the new item into the owed correction, and then adds a note to
 the item naming the epic, the check and the commit it read. Where one of the project's
 checks failed on that commit, the owed correction, status and that note also name the
 file each failing test's output is kept in, with secrets masked, so whoever takes the
@@ -505,10 +507,9 @@ piece starts from the failure. The files of the checks run for a check of the wh
 epic are in `epic-check-output` under the product's state directory, and only the latest
 20 are kept. Only that link in
 `epic-progress.json` makes a piece a correction: a note in the same words that no
-owed correction names makes nothing join. The piece then joins once a reviewer
-session that did not write it judges it inside the epic's description, or once the
-Lead Product Manager or the development manager decides with `epic-piece` that it is
-in, which needs no judgment; [What joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic)
+owed correction names makes nothing join. The piece joins as she writes it, on the
+`epic_why` she gives, or later by either role's `epic-piece` where a check of the harness's
+own kept it out; [What joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic)
 has the whole rule. The check is owed again once the piece lands. A piece that is
 closed, is no longer in the tracker, or is decided out by either role
 before it joined gives nothing the correction owes, so it is no longer a question

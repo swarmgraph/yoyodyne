@@ -59,7 +59,9 @@ type MergeQueueSetAsideListing interface {
 // ReadmitSetAside admits the approved commit of an entry somebody set aside to
 // its queue again. It refuses an entry the queue does not have, one that was
 // not set aside by a decision, one whose change has landed, one whose run has
-// moved on from that commit, and one whose change the target already carries.
+// moved on from that commit, one whose change the target already carries, and one
+// whose work item may not go on by the one decision a run asks (maystart): a piece
+// stopped since, or that decision not to be had, leaves the change kept as it was.
 // Asking again for a change already readmitted reports the entry that holds it
 // rather than admitting it twice, and is refused, naming that entry, once the
 // entry has left the queue.
@@ -140,6 +142,9 @@ func (p MergeQueuePromoter) ReadmitSetAside(ctx context.Context, key runstate.Me
 		return MergeQueueReadmitted{}, fmt.Errorf("read whether %s carries the approved commit %s: %w", key.TargetBranch, entry.ApprovedHead, err)
 	} else if carried {
 		return refuse("%s already carries its approved commit %s, so there is nothing to land", key.TargetBranch, entry.ApprovedHead)
+	}
+	if refused := p.Pipeline.MayStart.refuseContinuing(run); refused != nil {
+		return refuse("%s may not go on now: %s. Nothing was admitted and its change is kept, so the \"readmit\" answer puts it back once the piece may go on", MergeQueueEntryItem(entry), refused.Decision.Why)
 	}
 	evidence, refusal, err := p.transferEvidence(ctx, key.TargetBranch, entry.Mode)
 	if err != nil {

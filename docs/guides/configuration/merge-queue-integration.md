@@ -557,7 +557,9 @@ the run: the queue builds, checks and reviews the new entry's candidate as it
 does every entry's, the run's record is made to name the new entry, the work
 item gets a note saying who put it back and why, and the run leaves her docket.
 It is refused for an entry that was not set aside, one whose run has moved on
-from that commit, and one whose change the target already carries; asking
+from that commit, one whose change the target already carries, and, while epic
+mode is on, one whose item may not go on, such as a piece a role stopped since: the
+refusal names the item and who stopped it and why, and the change is kept; asking
 again for a change already put back names the entry that holds it, and is
 refused, naming that entry, once it has landed or left the queue; one she set
 aside too is put back by naming it.

@@ -16,12 +16,8 @@ import (
 // EpicBuildPiece is what a creation names when the Lead Product Manager admits,
 // while epic mode is on, an item that carries out one build piece a member's
 // landed design or ruling names: the open epic, the member, the document by its
-// identifier, and the build piece by its name as the document writes it. A
-// reviewer session that wrote neither the item nor the document judges whether
-// the epic already asks for it, and it joins where it does or where she
-// decides it in
-// (docs/designs/epic-mode-design.md, section 5, "A build piece a member's design
-// names").
+// identifier, and the build piece by its name as the document writes it. It joins
+// on the reason the creation gives (epicwhy.go).
 type EpicBuildPiece struct {
 	Epic     string `json:"epic"`
 	Member   string `json:"member"`
@@ -73,8 +69,7 @@ func (a TrackerAction) epicBuildPieceProblems() []error {
 // mayAdmitBuildPiece is why a creation naming a build piece is refused before
 // anything is created, and empty where it may go ahead or names none. Where it may,
 // it answers the build piece as its record keeps it: with the document's path and
-// the commit of the target branch it was read at, which the judgment is given the
-// document at.
+// the commit of the target branch it was read at.
 func (s *Session) mayAdmitBuildPiece(ctx context.Context, action TrackerAction) (epicprogress.BuildPiece, string) {
 	named := action.EpicBuildPiece
 	if named == nil {
@@ -89,7 +84,7 @@ func (s *Session) mayAdmitBuildPiece(ctx context.Context, action TrackerAction) 
 	case s.state.Role != domain.RoleProductManager:
 		return epicprogress.BuildPiece{}, "only the Lead Product Manager admits a build piece a member's design names; the development manager reaches it by splitting the member"
 	case s.options.EpicBuildPieces == nil:
-		return refused("no record of the epics' progress is wired to this conversation, so no build piece can be judged for joining an epic")
+		return refused("no record of the epics' progress is wired to this conversation, so no build piece can join an epic")
 	case s.options.Documents == nil || s.options.DocumentLandings == nil:
 		return refused("nothing is wired to this conversation to read the target branch, so whether the document is on it cannot be told")
 	}
@@ -125,7 +120,7 @@ func (s *Session) linkBuildPiece(action TrackerAction, created beads.WorkItem, p
 	authored := created
 	authored.Title, authored.Description = strings.TrimSpace(action.Title), strings.TrimSpace(action.Description)
 	if err := s.options.EpicBuildPieces.AdmitBuildPiece(epic, created.ID, epicprogress.TextDigest(authored), piece); err != nil {
-		return fmt.Sprintf(", and it was NOT recorded as %s, so it starts nothing and nobody is asked: %s", piece.Describe(), singleLine(err.Error(), maxTrackerFailureBytes))
+		return fmt.Sprintf(", and it was NOT recorded as %s, so it starts nothing: %s", piece.Describe(), singleLine(err.Error(), maxTrackerFailureBytes))
 	}
-	return fmt.Sprintf(", as %s in epic %s: a reviewer session that wrote neither it nor the document judges whether the epic already asks for it, and it joins only then or where the Lead Product Manager decides it in with \"epic-piece\"; otherwise the harness asks the operator whether to add it", piece.Describe(), epic)
+	return fmt.Sprintf(", as %s in epic %s", piece.Describe(), epic)
 }
