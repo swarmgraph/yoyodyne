@@ -69,6 +69,11 @@ const places = [
   } },
   { name: "the backlog page", solid: 0, open: (page) => ready(page, "documents", "/backlog") },
   { name: "the delivery page", solid: 0, open: (page) => ready(page, "documents", "/delivery") },
+  // With an arrow chosen, so Back, Next and Reset are on.
+  { name: "the Workflow page", solid: 0, open: async (page) => {
+    await ready(page, "documents", "/workflow");
+    await page.locator("#workflow-list button").first().click();
+  } },
   { name: "the Design Documents page", solid: 0, open: (page) => ready(page, "documents", "/documents") },
   { name: "a document's page with its tree and search", solid: 0, open: async (page) => {
     await ready(page, "documents", "/documents/documents-pass");

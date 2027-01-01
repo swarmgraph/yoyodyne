@@ -91,7 +91,9 @@ type level struct {
 	band    int
 }
 
-func arrange(picture readmodel.WorkflowPicture) layout {
+// arrange is the wide arrangement. headed is whether the title and the notes
+// stand over the boxes, as they do in a file that stands alone.
+func arrange(picture readmodel.WorkflowPicture, headed bool) layout {
 	rows := rowsOf(picture.Boxes)
 	arrows := combined(picture.Handoffs)
 	rowOf, columnOf := map[string]int{}, map[string]int{}
@@ -188,12 +190,9 @@ func arrange(picture readmodel.WorkflowPicture) layout {
 	placed.width += margin
 
 	y := margin
-	for _, line := range append([]textLine{{words: title, kind: heading}}, wrapAll(picture.Notes, placed.width-2*margin)...) {
-		y += lineHeight + 2
-		line.at = point{margin, y}
-		placed.lines = append(placed.lines, line)
+	if headed {
+		placed.lines, y = headLines(picture, margin, placed.width-2*margin)
 	}
-	y += gapPadding
 
 	top, bottom := make([]int, len(rows)), make([]int, len(rows))
 	for i, row := range rows {
@@ -230,6 +229,18 @@ func arrange(picture readmodel.WorkflowPicture) layout {
 	}
 	placed.arrows = arrows
 	return placed
+}
+
+// headLines is what stands over the boxes, from a margin down, and where the
+// boxes may start.
+func headLines(picture readmodel.WorkflowPicture, margin, width int) ([]textLine, int) {
+	said, y := above(picture), margin
+	lines := append(wrap(textLine{words: said[0], kind: heading}, width), wrapAll(said[1:], width)...)
+	for i := range lines {
+		y += lineHeight + 2
+		lines[i].at = point{margin, y}
+	}
+	return lines, y + gapPadding
 }
 
 // bands gives each stretch of a gap the first band it fits in, from y down, and
@@ -320,15 +331,19 @@ func combined(handoffs []readmodel.PictureHandoff) []placedArrow {
 // labelOf is the words beside an arrow and how wide they are: all of them up to
 // three, and otherwise the first two and how many more there are.
 func labelOf(words []string) ([]textLine, int) {
-	if len(words) > mostWords {
-		words = append(slices.Clone(words[:mostWords-1]), fmt.Sprintf("and %d more", len(words)-mostWords+1))
-	}
-	lines := wrapAll(words, labelWidth-labelIndent)
+	lines := wrapAll(shortened(words), labelWidth-labelIndent)
 	widest := 0
 	for _, line := range lines {
 		widest = max(widest, measure(line)+labelIndent)
 	}
 	return lines, widest + 4
+}
+
+func shortened(words []string) []string {
+	if len(words) <= mostWords {
+		return words
+	}
+	return append(slices.Clone(words[:mostWords-1]), fmt.Sprintf("and %d more", len(words)-mostWords+1))
 }
 
 func boxLines(box readmodel.PictureBox, width int) []textLine {

@@ -511,7 +511,7 @@ func dashboardTokenStores(stateRoot string) dashboard.TokenStores {
 
 // dashboardHeaderLine is said whichever way the token came, because it is
 // about how the token is presented rather than where it came from.
-const dashboardHeaderLine = "the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, answer, judgment, and ask to /api/acts/decide and /api/acts/ask"
+const dashboardHeaderLine = "the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/work-items, /api/delivery, /api/accomplishment, /api/documents, /api/workflow, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, answer, judgment, and ask to /api/acts/decide and /api/acts/ask"
 
 // dashboardServer makes the server under the token the entry names, and says
 // what the command prints about it. Under `generated` the server makes its own
@@ -809,6 +809,12 @@ func (r dashboardReader) waitingChanges(document string) (documentsWaiting, erro
 func (r dashboardReader) WorkItemTitles(ctx context.Context) (*readmodel.WorkItemTitles, error) {
 	ctx = beads.ForPageRefresh(ctx)
 	return readmodel.ReadWorkItemTitles(ctx, standingSources(r.configPath))
+}
+
+// WorkflowPicture is the reading `yoyo workflow draw` draws, for the dashboard's
+// Workflow page.
+func (r dashboardReader) WorkflowPicture(context.Context) (readmodel.WorkflowPicture, error) {
+	return readWorkflowPicture(r.configPath)
 }
 
 // DeliveryRecords is the tracker, the epics the operator named, the recorded
@@ -1248,8 +1254,10 @@ and every work item the tracker holds, open and closed, with when it was filed
 and closed, its priority, labels, who does it, whether it is ready or waiting,
 and who filed it, at /api/backlog, which the backlog page at /backlog charts,
 and every work item with the one state it is in at /api/work-items, which the
-page at / lists as its work items, and which /work-items leads to; the page
-shells at /, /backlog, and /delivery and their own script and style are
+page at / lists as its work items, and which /work-items leads to, and the
+picture `+"`yoyo workflow draw`"+` draws at /api/workflow, which the Workflow page at
+/workflow shows; the page
+shells at /, /backlog, /delivery, and /workflow and their own script and style are
 static text with nothing of the read model in them, served to the browser before
 it has a token. Everything else is refused: a request for the read model with no
 token or the wrong one, a Host or Origin that is not the address it bound, and

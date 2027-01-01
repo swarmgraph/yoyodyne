@@ -71,6 +71,8 @@
 // with no passage, its Conflicts view, and whether one passage has been
 // checked at /api/documents/<id>/verification, which that page's verification
 // panel asks.
+// The picture of the workflow is at /api/workflow, which the Workflow page
+// draws from.
 // The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
@@ -118,6 +120,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/dashboard/pages"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/workflow/drawing"
 )
 
 //go:embed assets
@@ -141,6 +144,12 @@ var documentsShell = template.Must(template.ParseFS(assets, "assets/documents.ht
 // documentShell is the page for one document, parsed once and escaped the
 // same way.
 var documentShell = template.Must(template.ParseFS(assets, "assets/document.html"))
+
+// workflowShell is the Workflow page, parsed once and escaped the same way.
+var workflowShell = template.Must(template.ParseFS(assets, "assets/workflow.html"))
+
+// workflowPath is where the Workflow page's reading is served.
+const workflowPath = "/api/workflow"
 
 // tokenBytes is the entropy behind one token. Thirty-two bytes is more than any
 // guess on a loopback port could ever cover, and it renders as sixty-four hex
@@ -259,6 +268,12 @@ type Reader interface {
 	// state its delivery and impact panels show, read what each piece of
 	// evidence came to. The same holds of a record that fails.
 	VerificationRecords() readmodel.VerificationRecords
+	// WorkflowPicture reads the roles the configuration file names now, their
+	// models and who hands work to whom, for the Workflow page. It is asked for
+	// when that page opens, and reads the configuration alone. An agent or a
+	// setting that cannot be read is said in its own box; an error is the whole
+	// file not loading.
+	WorkflowPicture(ctx context.Context) (readmodel.WorkflowPicture, error)
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -760,7 +775,7 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveShell(writer, request)
 	case strings.HasPrefix(request.URL.Path, pages.Assets):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == workItemsPath, request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == documentFilterPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == workItemsPath, request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == documentSearchPath, request.URL.Path == documentFilterPath, request.URL.Path == passageThreadPath, request.URL.Path == passageLinksPath, request.URL.Path == documentChangesPath, request.URL.Path == sessionPath, request.URL.Path == workflowPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := presenter(request)
@@ -803,6 +818,8 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 			s.serveReading(writer, request, func(ctx context.Context) (any, error) { return s.reader.Backlog(ctx) })
 		case request.URL.Path == workItemsPath:
 			s.serveWorkItems(writer, request)
+		case request.URL.Path == workflowPath:
+			s.serveReading(writer, request, s.workflow)
 		case strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 			s.serveProgramManager(writer, request)
 		default:
@@ -825,6 +842,8 @@ func (s *Server) serveShell(writer http.ResponseWriter, request *http.Request) {
 		s.serveDeliveryPage(writer)
 	case path == pages.Documents:
 		s.serveDocumentsPage(writer)
+	case path == pages.Workflow:
+		s.serveWorkflowPage(writer)
 	case path == pages.WorkItems:
 		leadToWorkItems(writer)
 	case strings.HasPrefix(path, pages.Document):
@@ -913,6 +932,29 @@ func (s *Server) serveDocumentsPage(writer http.ResponseWriter) {
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 	_ = documentsShell.Execute(writer, struct{ Product, Build string }{Product: s.Product, Build: s.build})
+}
+
+// serveWorkflowPage is the Workflow page's shell, served without a token as the
+// other pages' are: static text its script fills from /api/workflow.
+func (s *Server) serveWorkflowPage(writer http.ResponseWriter) {
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	writer.WriteHeader(http.StatusOK)
+	_ = workflowShell.Execute(writer, struct{ Product, Build string }{Product: s.Product, Build: s.build})
+}
+
+// workflowReading is the Workflow page's answer: the picture as it is drawn, and
+// when the configuration was read for it.
+type workflowReading struct {
+	ObservedAt time.Time `json:"observed_at"`
+	drawing.Page
+}
+
+func (s *Server) workflow(ctx context.Context) (any, error) {
+	picture, err := s.reader.WorkflowPicture(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return workflowReading{time.Now(), drawing.ForPage(picture)}, nil
 }
 
 // serveDocumentPage is the page for one document, served without a token as

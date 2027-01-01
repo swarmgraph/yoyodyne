@@ -74,7 +74,7 @@ func TestThePictureLandsAChangeAsARunDoes(t *testing.T) {
 						t.Fatalf("the run's record does not say how its change landed: %#v", state)
 					}
 
-					picture := readmodel.ReadWorkflowPicture(pipeline.Config, chat.MayGive)
+					picture := readmodel.ReadWorkflowPicture(pipeline.Config, config.Unread{}, chat.MayGive)
 					text := drawing.Text(picture)
 					for way, says := range words {
 						if strings.Contains(text, says) != (way == did) {
@@ -120,7 +120,7 @@ func TestThePictureSaysWhereElseAChangeGoes(t *testing.T) {
 		cfg.Approvals.Integration, cfg.Approvals.Publishing, cfg.Execution.MergeQueue = way.integration, way.publishing, way.queue
 		cfg.Intent.Repository, cfg.Execution.UpstreamBranch = "intent", "trunk"
 		own, apart := &activeRun{pipeline: Pipeline{Config: cfg}}, &activeRun{pipeline: Pipeline{Config: cfg, intentLanding: true}}
-		text := drawing.Text(readmodel.ReadWorkflowPicture(cfg, chat.MayGive))
+		text := drawing.Text(readmodel.ReadWorkflowPicture(cfg, config.Unread{}, chat.MayGive))
 		if got := strings.Contains(text, "separate repository"); got != (own.landing() != apart.landing()) {
 			t.Errorf("%+v: a change lands by %s and one to the intent repository by %s, and the picture tells them apart: %v", way, own.landing(), apart.landing(), got)
 		}

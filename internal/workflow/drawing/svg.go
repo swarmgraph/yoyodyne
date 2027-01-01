@@ -20,8 +20,14 @@ var style string
 // SVG is the picture as one file that stands alone, in the wide arrangement,
 // with every handoff. Each box and each arrow carries the identifiers the
 // reading gives it.
-func SVG(picture readmodel.WorkflowPicture) string {
-	placed := arrange(picture)
+func SVG(picture readmodel.WorkflowPicture) string { return drawn(picture, arrange(picture, true)) }
+
+// NarrowSVG is the same picture in one column.
+func NarrowSVG(picture readmodel.WorkflowPicture) string {
+	return drawn(picture, column(picture, true))
+}
+
+func drawn(picture readmodel.WorkflowPicture, placed layout) string {
 	called := map[string]string{}
 	for _, box := range picture.Boxes {
 		called[box.ID] = box.Called
@@ -48,11 +54,7 @@ func SVG(picture readmodel.WorkflowPicture) string {
 			lines[i] = "takes from " + called[arrow.from] + ": " + words
 		}
 		say("<title>%s</title>", html.EscapeString(called[arrow.to]+"\n"+strings.Join(lines, "\n")))
-		route := make([]string, len(arrow.path))
-		for i, at := range arrow.path {
-			route[i] = fmt.Sprintf("%d %d", at.x, at.y)
-		}
-		say(`<path d="M%s" marker-end="url(#head)"/>`, strings.Join(route, "L"))
+		say(`<path d="%s" marker-end="url(#head)"/>`, arrow.route())
 		say("</g>")
 	}
 	// The words come after every line, so that none is struck through by an
@@ -71,4 +73,13 @@ func SVG(picture readmodel.WorkflowPicture) string {
 	}
 	say("</svg>")
 	return out.String()
+}
+
+// route is the arrow's line as an SVG path.
+func (a placedArrow) route() string {
+	points := make([]string, len(a.path))
+	for i, at := range a.path {
+		points[i] = fmt.Sprintf("%d %d", at.x, at.y)
+	}
+	return "M" + strings.Join(points, "L")
 }

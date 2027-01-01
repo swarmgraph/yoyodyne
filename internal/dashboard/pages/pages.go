@@ -17,6 +17,7 @@ const (
 	Backlog   = "/backlog"
 	Delivery  = "/delivery"
 	Documents = "/documents"
+	Workflow  = "/workflow"
 	// WorkItems leads to the work items on the main page.
 	WorkItems = "/work-items"
 )
@@ -33,6 +34,7 @@ var listed = map[string]bool{
 	Backlog:   true,
 	Delivery:  true,
 	Documents: true,
+	Workflow:  true,
 	WorkItems: true,
 }
 

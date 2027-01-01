@@ -67,6 +67,12 @@ type stubReader struct {
 	work    []beads.WorkItem
 	checks  readmodel.RecordedMainChecks
 	failure error
+	// workflow is what WorkflowPicture answers.
+	workflow readmodel.WorkflowPicture
+}
+
+func (r stubReader) WorkflowPicture(context.Context) (readmodel.WorkflowPicture, error) {
+	return r.workflow, r.failure
 }
 
 func (r stubReader) Standing(context.Context) (readmodel.Standing, error) {

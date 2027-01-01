@@ -3562,3 +3562,140 @@ span.tree-caret {
     line-height: 2;
   }
 }
+
+/* ---- the Workflow page ---------------------------------------------------- */
+
+/* The bar that follows a path stays in sight over the picture and the list,
+   which are both longer than a window. */
+.workflow-follow {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--gap-8) 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+
+.workflow-follow p {
+  margin: 0 0 var(--gap-8);
+  overflow-wrap: anywhere;
+}
+
+.workflow-steps {
+  display: flex;
+  gap: var(--gap-8);
+}
+
+.workflow-choices:not([hidden]) {
+  display: grid;
+  gap: var(--gap-4);
+  margin-top: var(--gap-8);
+}
+
+.workflow-choices button,
+.workflow-list button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The picture keeps its own size. The wide one scrolls inside its box, and the
+   one column fits the narrowest window the page is made for. */
+.workflow-picture {
+  overflow-x: auto;
+  margin: var(--gap-16) 0;
+}
+
+.workflow-picture svg {
+  display: block;
+}
+
+.workflow-picture text {
+  fill: var(--ink);
+}
+
+.workflow-picture .heading {
+  font-weight: 600;
+}
+
+.workflow-picture .box rect {
+  fill: var(--panel-inset);
+  stroke: var(--rule-strong);
+}
+
+.workflow-picture .line path {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.workflow-picture .head {
+  fill: var(--accent);
+}
+
+/* A line is thin, so a wider one nobody sees takes the press. */
+.workflow-picture .line .wide-line {
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+}
+
+.workflow-picture .line,
+.workflow-picture .arrow {
+  cursor: pointer;
+}
+
+.workflow-picture .arrow rect {
+  fill: var(--panel);
+}
+
+.workflow-picture .arrow:hover rect {
+  fill: var(--accent-paper);
+}
+
+/* The chosen arrow is told apart by a thicker line, a box round its words and
+   a line under them, and the bar above says it. */
+.workflow-picture .chosen path:not(.wide-line) {
+  stroke-width: 3;
+}
+
+.workflow-picture .arrow[aria-pressed="true"] rect {
+  fill: var(--accent-paper);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.workflow-picture .arrow[aria-pressed="true"] text {
+  text-decoration: underline;
+}
+
+.workflow-picture [tabindex]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.workflow-list h4 {
+  margin: var(--gap-12) 0 var(--gap-4);
+  font-size: var(--size-14);
+  overflow-wrap: anywhere;
+}
+
+.workflow-list ul {
+  display: grid;
+  gap: var(--gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#workflow h3 {
+  margin-top: var(--gap-24);
+}
+
+.workflow-outline {
+  font: inherit;
+  font-size: var(--size-14);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
