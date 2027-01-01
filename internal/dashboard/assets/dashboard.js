@@ -3224,6 +3224,7 @@ var standingWarningAgeSeconds = 5 * 60;
     add("", run.continuation_waiting);
     add("", run.not_continued);
     add("", run.environments);
+    add("", run.process_stop);
     add("", run.waiting_for_remote && "waiting for the shared remote, " + duration(run.remote_waited) + " so far, " + run.remote_tries + " tries: " + run.waiting_for_remote);
     add("no process can be found behind this run: ", run.no_process && run.no_process + (run.no_process_remedy ? "; " + run.no_process_remedy : ""));
     add("it holds no developer slot: ", run.holds_no_slot);
@@ -3262,6 +3263,11 @@ var standingWarningAgeSeconds = 5 * 60;
       lines.push(run.preserved ? "preserved: " + ending : "nothing is in flight or preserved; the latest run " + ending);
       facts.push("run " + run.run_id + ", started " + moment(run.started_at) + (run.completed_at ? ", ended " + moment(run.completed_at) : ""));
       facts.push(run.unknown_cost ? "cost unknown (" + run.unknown_cost + ")" : "cost " + (run.cost_text || money(run.cost_usd || 0)));
+    }
+    // The last command the harness stopped for holding too many processes. A run
+    // the standing holds has said it already, among its live facts.
+    if (run.process_stop && !live) {
+      facts.push(run.process_stop);
     }
     if (run.reason) {
       facts.push("reason: " + run.reason);

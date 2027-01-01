@@ -41,7 +41,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/console"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // goalsTrackerTimeout bounds one tracker command taken to read the admitted
@@ -775,7 +777,20 @@ type hookDecisionOutput struct {
 // `goals attribution` reports and exits non-zero for, and on the work it does
 // not read the witness still holds the words to put back. This is the writer
 // stopped before the fact; the witness is what survives it.
+//
+// In a developer run it has one more thing to say first. Where the run's record,
+// named in the environment, holds a command the harness stopped that the
+// developer has not been told of, the next shell command is refused with what
+// was stopped and why (docs/designs/stopping-a-runaway-command.md). It only
+// reads the record: the harness marks the developer told when it sees the
+// refusal in the session's output.
 func guardNotesReplacement(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return guardShellCommand(args, os.Getenv(execution.RunRecordVariable), stdin, stdout, stderr)
+}
+
+// guardShellCommand is guardNotesReplacement with the run's record file, empty
+// where the session is no run's.
+func guardShellCommand(args []string, record string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("goals guard", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	positional, err := parseArguments(flags, args)
@@ -801,12 +816,16 @@ func guardNotesReplacement(args []string, stdin io.Reader, stdout, stderr io.Wri
 	if call.ToolName != "Bash" {
 		return 0
 	}
-	// Two rules over the same line, the notes first: a command replacing
+	// A stopped command the developer has not heard of is said before anything
+	// about the line itself. Then two rules over the same line, the notes first: a command replacing
 	// the notes is refused for what it destroys before anything is said about
 	// where it moves the status, because the destroyed record is the loss that
 	// leaves nothing behind. A bare status move is the other silent rewrite --
 	// the status changes and nothing on the item says what moved it.
-	refusal := beads.DestroyedAttribution(call.ToolInput.Command)
+	refusal := untoldStopRefusal(record, stderr)
+	if refusal == "" {
+		refusal = beads.DestroyedAttribution(call.ToolInput.Command)
+	}
 	if refusal == "" {
 		refusal = beads.UnaccountedStatusMove(call.ToolInput.Command)
 	}
@@ -818,6 +837,25 @@ func guardNotesReplacement(args []string, stdin io.Reader, stdout, stderr io.Wri
 		Decision:  "deny",
 		Reason:    refusal,
 	}})
+}
+
+// untoldStopRefusal is what a developer is told in place of their next shell
+// command, and empty where nothing was stopped that they do not know of. A
+// record that cannot be read allows the command, as a call that cannot be read
+// does.
+func untoldStopRefusal(record string, stderr io.Writer) string {
+	if record == "" {
+		return ""
+	}
+	stop, err := runstate.UntoldStopIn(record)
+	if err != nil {
+		fmt.Fprintf(stderr, "goals guard could not read the run's record for a command the harness stopped: %v; the command was not held for it\n", err)
+		return ""
+	}
+	if stop == nil {
+		return ""
+	}
+	return stop.Refusal()
 }
 
 func printWitnessed(stdout io.Writer, swept int, witnessed []itemWitness) {
@@ -1382,7 +1420,10 @@ where no `+"`--append-notes`"+` is on the same command, because a status set wit
 note saying what moved it is the other silent rewrite -- four items were moved
 backwards that way on 2026-09-18 -- and the direction of the move is not readable
 from the line, so a note is asked for on every status set here. `+"`--claim`"+` is
-not a status set and passes. It takes no options, prints nothing at all to allow
+not a status set and passes. In a developer run it also reads the run's record,
+which it never changes, and refuses the next shell command after the harness
+stopped one for holding too many processes, saying what was stopped and why.
+It takes no options, prints nothing at all to allow
 a command, and allows a tool call it cannot read rather than failing a session
 over a payload it did not recognise.
 

@@ -49,3 +49,21 @@ func TestARunWaitingOutBackgroundWorkAfterItsReplySaysSoOnTheRunningLine(t *test
 		t.Fatalf("running = %+v, want nothing said of a wait that has ended", standing.Running)
 	}
 }
+
+// The latest command the harness stopped for holding too many processes is one
+// line under the run on status, with whether its developer was told.
+func TestARunsLatestStopIsOneLineUnderItOnStatus(t *testing.T) {
+	t.Parallel()
+	stops := runstate.WithProcessStop(nil, execution.ProcessStop{At: moment.Add(-time.Hour), Whose: "developer", Command: "go vet", Held: 1400, Limit: 1333})
+	stops = runstate.WithProcessStop(stops, execution.ProcessStop{At: moment.Add(-time.Minute), Whose: "developer", Command: "make test", Held: 1412, Limit: 1333})
+	sources := quietSources()
+	sources.Runs = fakeRuns{
+		incomplete: []runstate.State{{RunID: "run-a", WorkItemID: "yoyodyne-bvf17", Status: runstate.StatusRunning, Phase: runstate.PhaseDeveloping, StartedAt: moment.Add(-2 * time.Hour), ProcessStops: stops}},
+		prices:     map[string]runstate.ItemPrice{"yoyodyne-bvf17": {Runs: []runstate.RunPrice{{RunID: "run-a", CostUSD: 4}}}},
+	}
+	rendered := ReadStanding(context.Background(), sources).Render()
+	want := "    the harness stopped make test, started by the developer's session, at " + runstate.LocalStamp(moment.Add(-time.Minute)) + ": it held 1,412 processes and one run may hold 1,333; the developer has not been told yet\n"
+	if !strings.Contains(rendered, want) || strings.Contains(rendered, "go vet") {
+		t.Fatalf("rendered:\n%s\nmissing: %q", rendered, want)
+	}
+}

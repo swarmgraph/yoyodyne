@@ -186,7 +186,7 @@ func TestRunParsesStructuredSuccessAndToolActivity(t *testing.T) {
 	if runner.prompts[0] != "implement the task" {
 		t.Fatalf("prompt = %q", runner.prompts[0])
 	}
-	developer, err := developerSettingsFor([]string{testCache, testScratch}, servicesBeside(testScratch))
+	developer, err := developerSettingsFor([]string{testCache, testScratch}, servicesBeside(testScratch), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestATerminalCarriesTheProvidersUsageWhereThePriceReaderLooksForIt(t *testi
 func TestADeveloperRunIsSandboxedAndCarriesTheAttributionGuard(t *testing.T) {
 	t.Parallel()
 
-	settings, err := developerSettingsFor([]string{testCache, testScratch}, servicesBeside(testScratch))
+	settings, err := developerSettingsFor([]string{testCache, testScratch}, servicesBeside(testScratch), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,7 +452,7 @@ func TestADeveloperRunIsSandboxedAndCarriesTheAttributionGuard(t *testing.T) {
 // hook that Claude Code reports and then runs the command anyway.
 func TestTheNotesGuardHookRefusesWhenTheGuardCannotRun(t *testing.T) {
 	t.Parallel()
-	command, err := notesGuardCommand()
+	command, err := notesGuardCommand("")
 	if err != nil {
 		t.Fatal(err)
 	}

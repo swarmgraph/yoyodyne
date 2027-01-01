@@ -115,25 +115,43 @@ const notesGuardRefusal = "This command was refused because the notes guard coul
 // executable, a crash -- is turned into a refusal with exit status 2 and the
 // reason on stderr, which Claude Code shows the session, rather than the
 // failed hook Claude Code would otherwise report and then run the command.
-func notesGuardCommand() (string, error) {
+// record is the run's record file, which the guard reads for a command the
+// harness stopped that the session has not been told of; empty names none.
+func notesGuardCommand(record string) (string, error) {
 	executable, err := notesGuardExecutable()
 	if err != nil {
 		return "", fmt.Errorf("find the executable that guards a developer's shell: %w", err)
 	}
-	return shellQuote(executable) + " goals guard || { echo " + shellQuote(notesGuardRefusal) + " >&2; exit 2; }", nil
+	named := ""
+	if record != "" {
+		named = execution.RunRecordVariable + "=" + shellQuote(record) + " "
+	}
+	return named + shellQuote(executable) + " goals guard || { echo " + shellQuote(notesGuardRefusal) + " >&2; exit 2; }", nil
 }
 
-// withNotesGuard is settings with the notes guard in front of Bash.
-func withNotesGuard(settings map[string]any) error {
-	command, err := notesGuardCommand()
-	if err != nil {
-		return err
+// withNotesGuard is settings with the notes guard in front of Bash, given the
+// run's record file (notesGuardCommand).
+func withNotesGuard(record string) func(settings map[string]any) error {
+	return func(settings map[string]any) error {
+		command, err := notesGuardCommand(record)
+		if err != nil {
+			return err
+		}
+		settings["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
+			"matcher": guardMatcher,
+			"hooks":   []any{map[string]any{"type": "command", "command": command}},
+		}}}
+		return nil
 	}
-	settings["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
-		"matcher": guardMatcher,
-		"hooks":   []any{map[string]any{"type": "command", "command": command}},
-	}}}
-	return nil
+}
+
+// runRecordOf is the record file of the run a session is for, and empty for a
+// session of no run.
+func runRecordOf(request backend.RunRequest) string {
+	if request.Watch == nil {
+		return ""
+	}
+	return request.Watch.Record
 }
 
 // developerSettingsFor is developerSettings for one run: the shared build
@@ -167,8 +185,8 @@ func withNotesGuard(settings map[string]any) error {
 // TMPDIR says, and that folder is not granted. A developer on macOS is
 // therefore pointed at a folder inside its scratch folder for those
 // (execution.PrepareScratchTemporary), which adds no write path.
-func developerSettingsFor(writable []string, services string) (string, error) {
-	return withSandboxFolders(developerSettings, writable, services, withNotesGuard)
+func developerSettingsFor(writable []string, services, record string) (string, error) {
+	return withSandboxFolders(developerSettings, writable, services, withNotesGuard(record))
 }
 
 // withBuildCache is environment with GOCACHE naming the cache a developer was
@@ -1154,7 +1172,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		if err != nil {
 			return backend.RunResult{}, fmt.Errorf("prepare the folders a developer may write: %w", err)
 		}
-		baseSettings, err = developerSettingsFor(developerDirectories, services)
+		baseSettings, err = developerSettingsFor(developerDirectories, services, runRecordOf(request))
 	case inspects:
 		baseSettings, err = reviewerSettings(request.WorkingDirectory, services)
 	default:
@@ -1366,6 +1384,14 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 			return backend.RunResult{}, err
 		}
 	}
+	watch := request.WatchSession(execution.SessionPrograms(b.binary(), "claude"), false, func(said string) error {
+		recordErr := parser.RecordHarnessLine(said)
+		if recordErr != nil {
+			parseErrors = append(parseErrors, recordErr)
+		}
+		return recordErr
+	})
+	parser.toldOfStop = watch.SessionTold
 	processResult, err := b.Runner.Run(ctx, execution.Command{
 		Name: b.binary(),
 		Args: args,
@@ -1389,13 +1415,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// 2026-09-28 five minutes after writing its final reply, over the make
 		// test and make race it had left running.
 		Replied: parser.SawResult,
-		Watch: request.WatchSession(execution.SessionPrograms(b.binary(), "claude"), false, func(said string) error {
-			recordErr := parser.RecordHarnessLine(said)
-			if recordErr != nil {
-				parseErrors = append(parseErrors, recordErr)
-			}
-			return recordErr
-		}),
+		Watch:   watch,
 		// The budget is asked here, as the process is about to start and with
 		// the account the request carries now, and the runner compares its
 		// answer with that account before it starts anything.

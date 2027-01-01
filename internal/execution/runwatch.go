@@ -94,6 +94,40 @@ type ProcessWatch struct {
 	// goroutine running Run, as the output observer is.
 	Stopped func(ProcessStop)
 	Crowded func(ProcessCrowding)
+	// Record is the file the run's record is kept in, which the harness's check
+	// before a developer's shell command reads for a stop the developer has not
+	// been told of (RunRecordVariable). Empty is a session with no such check.
+	Record string
+	// Told is called when the session's own output shows it was told of the stop
+	// with this number. again says it was told of it before, in a refusal it had
+	// already seen when it sent the command refused now. A stop it returns is
+	// what the session is then ended with.
+	Told func(number int, again bool) *ProcessStop
+
+	ending *ProcessStop
+}
+
+// SessionTold is for an adapter whose session's output shows a command refused
+// for a stop (RefusedForStop). It is called while that line is observed, and
+// the runner ends the session after the line where Told asks for that.
+func (w *ProcessWatch) SessionTold(number int, again bool) {
+	if w == nil || w.Told == nil {
+		return
+	}
+	if stop := w.Told(number, again); stop != nil {
+		w.ending = stop
+	}
+}
+
+// takeEnding is the stop SessionTold left for the runner to end the session
+// with, once.
+func (w *ProcessWatch) takeEnding() *ProcessStop {
+	if w == nil {
+		return nil
+	}
+	stop := w.ending
+	w.ending = nil
+	return stop
 }
 
 // watchTable is the machine's processes as the watch reads them. It is apart

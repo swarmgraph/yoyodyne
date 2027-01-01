@@ -13,11 +13,20 @@ package orchestrator
 // the run as a failing check does, with the same words as the reason. It never
 // spends a relaunch, because no connection was lost. A check that was stopped
 // needs none of this: it has failed, and is handed back as any failing check is.
+//
+// A developer whose session went on is told at its next shell command, which
+// the harness's check before it refuses with the words (`yoyo goals guard`).
+// The check only reads the run's record; toldOfStop marks it here, when the
+// session's output shows the refusal. One whose session ended first is told at
+// the top of the run's next prompt (openWithUntoldStops).
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
@@ -27,7 +36,14 @@ import (
 
 // watchProcesses is the watch a session or a check of this run is started with.
 func (a *activeRun) watchProcesses() *execution.ProcessWatch {
-	return &execution.ProcessWatch{RunID: a.state.RunID, Limit: a.pipeline.Config.Execution.RunProcesses(), Stopped: a.recordProcessStop}
+	watch := &execution.ProcessWatch{RunID: a.state.RunID, Limit: a.pipeline.Config.Execution.RunProcesses(), Stopped: a.recordProcessStop, Told: a.toldOfStop}
+	if store, ok := a.pipeline.Store.(interface {
+		RecordPath(runID string) (string, error)
+	}); ok {
+		// Without the path the check says nothing, and the next prompt does.
+		watch.Record, _ = store.RecordPath(a.state.RunID)
+	}
+	return watch
 }
 
 // recordProcessStop puts a stop on the run's record as it happens, through the
@@ -35,16 +51,79 @@ func (a *activeRun) watchProcesses() *execution.ProcessWatch {
 // process's copy, and goes with the run's next save.
 func (a *activeRun) recordProcessStop(stop execution.ProcessStop) {
 	a.unstopped = append(a.unstopped, stop.Left...)
-	held, now := a.state.Revision, a.pipeline.clock().Now()
-	written, err := a.pipeline.Store.Update(context.Background(), a.state.RunID, runstate.ProcessStopRecorded{Stop: stop, At: now})
+	a.updateStops(runstate.ProcessStopRecorded{Stop: stop, At: a.pipeline.clock().Now()}, runstate.WithProcessStop(a.state.ProcessStops, stop))
+}
+
+// updateStops makes a narrow update to the run's stops. stops is what they
+// become on this process's copy where the update could not be saved.
+func (a *activeRun) updateStops(update runstate.RunUpdate, stops []execution.ProcessStop) {
+	held := a.state.Revision
+	written, err := a.pipeline.Store.Update(context.Background(), a.state.RunID, update)
 	switch {
-	case err != nil:
-		a.state.ProcessStops = runstate.WithProcessStop(a.state.ProcessStops, stop)
+	case err != nil, written.Revision == held:
+		a.state.ProcessStops = stops
 	case written.Revision == held+1:
 		a.state.ProcessStops, a.state.Revision, a.state.UpdatedAt = written.ProcessStops, written.Revision, written.UpdatedAt
 	default:
 		a.state = written
 	}
+}
+
+// markStops marks the numbered stops told at that time, or still to be told
+// where it is zero.
+func (a *activeRun) markStops(numbers []int, at time.Time) {
+	update := runstate.ProcessStopsTold{Numbers: numbers, At: at}
+	stops, _ := update.Mark(a.state.ProcessStops)
+	a.updateStops(update, stops)
+}
+
+// toldOfStop marks a stop the developer's session was just told of, in place of
+// a shell command. Where the session is refused for the same stop again, and
+// the record still says it was not told, the mark could not be saved: the
+// session is ended with the stop it returns, and handed back as any the harness
+// ended, so that its commands are not refused without end.
+func (a *activeRun) toldOfStop(number int, again bool) *execution.ProcessStop {
+	if !again {
+		a.markStops([]int{number}, a.pipeline.clock().Now())
+		return nil
+	}
+	if stored, err := a.pipeline.Store.Load(a.state.RunID); err == nil {
+		if !slices.ContainsFunc(stored.UntoldStops(), func(stop execution.ProcessStop) bool { return stop.Number == number }) {
+			return nil
+		}
+	}
+	stops := slices.Clone(a.state.ProcessStops)
+	for index := range stops {
+		if stops[index].Number == number {
+			stops[index].Ended = execution.EndedToldUnsaved
+			a.state.ProcessStops = stops
+			ended := stops[index]
+			return &ended
+		}
+	}
+	return nil
+}
+
+// openWithUntoldStops puts what was stopped in a session that ended before its
+// developer was told at the top of the prompt, and marks it told on this
+// process's copy, which the caller saves before it sends the prompt. A stop
+// that ended the session is marked without its words, which the hand-back the
+// prompt carries already has. It returns the stops it marked, for a prompt that
+// turns out never to have reached the developer.
+func (a *activeRun) openWithUntoldStops(prompt string) (string, []int) {
+	var words strings.Builder
+	var numbers []int
+	for _, stop := range a.state.UntoldStops() {
+		numbers = append(numbers, stop.Number)
+		if !stop.EndedTheSession() {
+			words.WriteString(stop.Describe() + "\n\n")
+		}
+	}
+	a.state.ProcessStops, _ = runstate.ProcessStopsTold{Numbers: numbers, At: a.pipeline.clock().Now()}.Mark(a.state.ProcessStops)
+	if words.Len() == 0 {
+		return prompt, numbers
+	}
+	return "# What the harness stopped in your last session\n\nThat session ended before it could be told this.\n\n" + words.String() + prompt, numbers
 }
 
 // withUnstopped is what the ordinary stop left running, with what a stop over
@@ -118,5 +197,5 @@ func processStopSays(failure checkFailure) string {
 // endedSessionRepairOpening is how the repair prompt opens for a session the
 // harness ended.
 func endedSessionRepairOpening(attempt, limit int) string {
-	return fmt.Sprintf("The harness ended your last session because this run held more processes than one run may on this machine. This is repair attempt %d of %d. The change already in your worktree is as you left it and is committed: continue it instead of starting over.\n\n", attempt, limit)
+	return fmt.Sprintf("The harness ended your last session after this run held more processes than one run may on this machine. This is repair attempt %d of %d. The change already in your worktree is as you left it and is committed: continue it instead of starting over.\n\n", attempt, limit)
 }

@@ -123,7 +123,7 @@ func acceptingCLI(t *testing.T) func(string) string {
 // running the test, in place of the one the recording's Bash hook lists.
 func withRealNotesGuard(t *testing.T, response map[string]any) {
 	t.Helper()
-	command, err := notesGuardCommand()
+	command, err := notesGuardCommand("")
 	if err != nil {
 		t.Fatal(err)
 	}

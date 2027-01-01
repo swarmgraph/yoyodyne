@@ -450,7 +450,10 @@ reports what would be set and writes nothing.
 run and refuses every recognized `bd update <id> --notes` replacement, even
 one carrying a `Goal served:` line. An item's notes are append-only: preserve
 every earlier note and add a correction with `--append-notes`. It decides from
-the command line alone and never reads the item or opens the tracker. It
+the command line alone and never reads the item or opens the tracker. In a
+developer run it also reads the run's own record, and refuses one command, once,
+to tell the developer of [a command the harness
+stopped](../checks-and-review-limits.md#how-many-processes-one-run-may-hold). It
 also refuses `bd update <id> --status=...` with no `--append-notes` on the same
 command: a status set with no note saying what moved it is the other silent
 rewrite, the one that once reopened two items in a single day closed on confirmed merges

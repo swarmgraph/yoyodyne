@@ -774,6 +774,11 @@ type RunningRun struct {
 	// for a run with none still to be checked. It is said beside the phase
 	// rather than in place of it, because the run goes on.
 	Environments string `json:"environments,omitempty"`
+	// ProcessStop is the last time the harness stopped something of the run for
+	// holding too many processes, in one line, with whether its developer has
+	// been told — runstate.State.LatestProcessStopSays — and is empty for a run
+	// that has had none. It is said beside the phase, as Environments is.
+	ProcessStop string `json:"process_stop,omitempty"`
 	// Evidence is the newest result the run's record holds about its current
 	// change, in words — the checks passing or failing, a protected file
 	// refused, or the review's verdict — and empty where nothing has judged it
@@ -2440,6 +2445,7 @@ func readRunning(ctx context.Context, sources Sources, now time.Time) ([]Running
 			AfterReply:          afterReplyOf(state, now),
 			Install:             installOf(state),
 			Environments:        state.EnvironmentsStillToCheckSays(),
+			ProcessStop:         state.LatestProcessStopSays(),
 			Unrecorded:          state.UnrecordedContinuationsSays(),
 			StartedAt:           state.StartedAt,
 			Elapsed:             now.Sub(state.StartedAt),

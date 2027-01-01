@@ -567,7 +567,7 @@ const unknownReason = notStarted("scheduler", "are ready, and the scheduler says
 // for longer and at a greater cost, and its record holds a newer result.
 const movedOn = fixture("standing-busy");
 movedOn.observed_at = "2026-09-19T14:15:09Z";
-Object.assign(movedOn.running[0], { phase: "checking", elapsed: 1329000000000, cost_text: "$5.80", cost_usd: 5.8, evidence: "the checks passed", evidence_at: "2026-09-19T14:14:00Z" });
+Object.assign(movedOn.running[0], { phase: "checking", elapsed: 1329000000000, cost_text: "$5.80", cost_usd: 5.8, evidence: "the checks passed", evidence_at: "2026-09-19T14:14:00Z", process_stop: "the harness stopped make test, started by the developer's session, at 2026-09-19 07:09 PDT: it held 1,412 processes and one run may hold 1,333; the developer has not been told yet" });
 
 // An item whose run waits, as the standing of the running figure has it.
 const waitingRun = fixture("standing-running-figure").paused_runs.concat(fixture("standing-running-figure").running).filter((run) => run.work_item_id === "yoyodyne-ifd.420.1")[0];
@@ -576,6 +576,8 @@ waitingItem.run = Object.assign(waitingItem.run, { run_id: waitingRun.run_id });
 
 // The preserved item's card, for an item that landed.
 const landedCard = { "/api/items/yoyodyne-ifd.439": ok(Object.assign(fixture("item-yoyodyne-ifd.153"), { id: "yoyodyne-ifd.439" })) };
+// Its run is over, and had a command stopped for holding too many processes.
+landedCard["/api/items/yoyodyne-ifd.439"].body.run.process_stop = "the harness stopped the check make race at 2026-09-19 06:12 PDT: it held 1,500 processes and one run may hold 1,333";
 
 // The busy standing where the read model marks what waits in a conversation as
 // on its item's row.

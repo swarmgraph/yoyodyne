@@ -157,6 +157,9 @@ type ItemRun struct {
 	// ResumingIntegration is the run at its promotion again after the
 	// environment stopped it there, said as the standing line says it.
 	ResumingIntegration bool `json:"resuming_integration,omitempty"`
+	// ProcessStop is the last time the harness stopped something of the run for
+	// holding too many processes, said as the standing line says it.
+	ProcessStop string `json:"process_stop,omitempty"`
 	// InFlight is the run still going, and Preserved is a run that ended with
 	// its change still on a branch or in a checkout, as its record says. They are
 	// the two conditions the card exists to show, and a run that is neither is
@@ -275,6 +278,7 @@ func readLatestRun(ctx context.Context, sources WorkItemSources, id string, now 
 		Outcome:             latest.Outcome,
 		Phase:               runstate.PhaseShown(latest.Phase),
 		ResumingIntegration: latest.ResumingIntegration,
+		ProcessStop:         latest.ProcessStop,
 		InFlight:            latest.Status.InFlight(),
 		Branch:              latest.Branch,
 		WorktreePath:        latest.WorktreePath,

@@ -705,3 +705,44 @@ func TestASessionsOwnProgramsAreNamedByItsExecutable(t *testing.T) {
 		t.Fatal("a name longer than Linux keeps is not recognised")
 	}
 }
+
+// The words a command is refused with say which stop they are for, and the
+// number is read back out of what the session was shown.
+func TestARefusedCommandSaysWhichStopItWasFor(t *testing.T) {
+	t.Parallel()
+
+	stop := ProcessStop{Number: 12, Whose: "developer", Command: "make test", Held: 1412, RunHeld: 1430, Limit: 1333}
+	refusal := stop.Refusal()
+	if !strings.HasPrefix(refusal, stop.Describe()) || !strings.HasSuffix(refusal, "This is stop 12 of this run. This command was not run. Run it again if you still need it.") {
+		t.Fatalf("refusal = %q", refusal)
+	}
+	if number, refused := RefusedForStop("PreToolUse:Bash hook error: " + refusal); !refused || number != 12 {
+		t.Fatalf("read back %d, %t", number, refused)
+	}
+	if _, refused := RefusedForStop(stop.Describe()); refused {
+		t.Fatal("the words alone were read as a refused command")
+	}
+}
+
+func TestAStopInOneLine(t *testing.T) {
+	t.Parallel()
+
+	when := func(at time.Time) string { return at.Format("15:04") }
+	at := time.Date(2026, 12, 31, 14, 2, 0, 0, time.UTC)
+	told := at.Add(3 * time.Minute)
+	stop := ProcessStop{At: at, Whose: "developer", Command: "make test", Held: 1412, RunHeld: 1430, Limit: 1333}
+	const line = "the harness stopped make test, started by the developer's session, at 14:02: it held 1,412 processes and one run may hold 1,333"
+	untold, known := stop, stop
+	untold.ToTell, known.ToldAt = true, &told
+	for want, one := range map[string]ProcessStop{
+		line: stop,
+		line + "; the developer has not been told yet": untold,
+		line + "; the developer was told at 14:05":     known,
+		"the harness stopped the check make race at 14:02: it held 900 of the run's 1,400 processes, and one run may hold 1,333": {At: at, Whose: StoppedCheck, Command: "make race", Held: 900, RunHeld: 1400, Limit: 1333, Ended: EndedWithIt},
+		"the harness ended the reviewer's session at 14:02: its run held 1,400 processes and one run may hold 1,333":             {At: at, Whose: "reviewer", RunHeld: 1400, Limit: 1333, Ended: EndedStillOver},
+	} {
+		if got := one.Line(when); got != want {
+			t.Errorf("said %q\nwant %q", got, want)
+		}
+	}
+}

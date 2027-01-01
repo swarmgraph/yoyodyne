@@ -427,3 +427,28 @@ func TestCountingAndStoppingStartNoProgram(t *testing.T) {
 		t.Fatalf("result = %+v, want the command stopped", result)
 	}
 }
+
+// A session that could not be recorded as told is ended by the runner, as one
+// over the limit is, with the stop it was told of.
+func TestASessionIsEndedWithTheStopToldAsksFor(t *testing.T) {
+	command := watchedSession("echo refused; sleep 60", 1000)
+	watch := command.Watch
+	watch.Told = func(number int, again bool) *ProcessStop {
+		if !again {
+			return nil
+		}
+		return &ProcessStop{Number: number, Whose: "developer", Limit: 1000, Ended: EndedToldUnsaved}
+	}
+	result, err := (OSProcessRunner{watch: quickWatch()}).Run(context.Background(), command, func(output Output) {
+		if output.Text == "refused" {
+			watch.SessionTold(3, false)
+			watch.SessionTold(3, true)
+		}
+	})
+	if err != nil || result.Status != ProcessFailed {
+		t.Fatalf("result = %+v, %v, want the session ended", result, err)
+	}
+	if stop, ended := result.EndingStop(); !ended || stop.Number != 3 || !stop.EndedTheSession() {
+		t.Fatalf("ending stop = %+v, %t", stop, ended)
+	}
+}
