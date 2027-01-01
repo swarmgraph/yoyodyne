@@ -8,22 +8,22 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: 4dd2b31eb848b69c646f37762b11463c2cf074ac
 built: partly built
 parent: tracker
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-29T21:27:39.110198Z
-    reason: 'The first build of the shared listings kept them in each process''s own memory, so the scheduler and the dashboard each paid for the same list. The change sharing the tracker''s answers between programs (yoyodyne-p1oks) shares them between every harness process on the machine, with a read of several items in one call. This writes the approved change 2bc99d45: point 3 of the writes that change, the passage on shared listings, build piece 10 and the reviewer''s checks now say so, checked against internal/beads/sharedanswers.go at c8bb26fe7. Nothing else changes.'
+    at: 2027-01-01T07:04:00.525621Z
+    reason: 'Found untrue of the code at 4dd2b31eb848: it said the tracker server stays switched off (the server''s hold is empty, so it is on), stated a narrower rule on shared answers than the code keeps and the tracker part states, and said only a conformance test reads the store''s history (the weekly measurement reads it from a copy). Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-29T21:27:39.110198Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 174, for document-174.1 under the automatic approval policy
+    at: 2027-01-01T07:04:00.525621Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 182, for document-182.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -45,7 +45,7 @@ The fix that brings the store under its limit (yoyodyne-ifd.428.126.4.19) then m
 
 The squash is therefore replaced by a rebuild from the export, and the wait for runs in flight is removed. This revision was ruled on November 17, 2026, on the reviewer's report 1bf27f21 and the developer's report a7fed71a.
 
-The measuring step established earlier that the harness's own code never reads the store's history; the only reader is one conformance test. That is what makes a rebuild, which keeps no history, safe for the harness.
+The measuring step established at that time that the harness's own code read none of the store's history; the only reader was one conformance test. One reader has been added since: the weekly measurement reads the history of a copy of the store, through bd's server and `bd sql`, to report which kinds of write grew it over the last seven days. Nothing the harness decides about an item rests on that history. A rebuild keeps no history, so after one the report reaches back no further than the rebuild, and that is all the harness loses by it.
 
 The fix for slow listings (yoyodyne-ifd.428.126.4.24) then found, with the store small, that listings still ran past 10 seconds because every bd call pays for the store's change journal when it opens the store. Its figures are in `docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md`. Opening the store once, below, was ruled on November 21, 2026, on the reviewer's report 13a77d30 and the developer's report 37a0193e, for the ruling on server mode (yoyodyne-ifd.428.126.4.26).
 
@@ -66,7 +66,7 @@ Rejected, for now: writing items with bd's option that keeps no past versions of
 
 ## Rebuilding the store from its export
 
-Items, notes, dependencies, labels and comments are never deleted or rewritten. What a rebuild drops is the store's record of past versions, which nothing the harness or the chain of reasons reads.
+Items, notes, dependencies, labels and comments are never deleted or rewritten. What a rebuild drops is the store's record of past versions, which no decision of the harness and no part of the chain of reasons reads.
 
 ### When it runs
 
@@ -168,7 +168,7 @@ The harness writes every few minutes, so the store nearly always has a journal, 
 The harness opens the tracker store through bd's server mode, provided all four conditions below hold. Each is checked before the live store moves. Where any fails, server mode is not adopted, the route under When server mode is not adopted carries the limit alone, and the reason is recorded in the slow listings diagnosis.
 
 1. **It is fast enough, measured first.** Before the measurement, server mode had never been timed here. On a copy of the live store with a journal of at least 100 MB, with developer runs loading the machine, the server and direct opening are run side by side for eight minutes, each with the live mix the diagnosis used: four processes reading one item every 12 seconds and three listing every 30 seconds. Server mode is adopted only if no listing through it takes over 10 seconds and the median one item read through it is under half a second.
-2. **No session the harness starts for a role can use the server.** This is a safety boundary, not a matter of speed: no role or run reads or writes the tracker except through the harness. [The decision on the harness's own services](../decisions/developer-runs-and-local-services.md) says how it is held, and its conditions on the tracker server are this condition. In short: the server listens only on 127.0.0.1, on a port the supervisor picks, and refuses every connection without a password. The password, and the secret dolt writes for itself, are kept only in the harness's services folder, which every session that can read files or run commands is refused, and neither is ever placed in a run's environment. The server stays switched off until that refusal covers every role on both providers. Being able to open a connection to the port is not a failure of this condition, because the port answers nothing without the password. Being able to read the password or dolt's secret, or being answered without one, is.
+2. **No session the harness starts for a role can use the server.** This is a safety boundary, not a matter of speed: no role or run reads or writes the tracker except through the harness. [The decision on the harness's own services](../decisions/developer-runs-and-local-services.md) says how it is held, and its conditions on the tracker server are this condition. In short: the server listens only on 127.0.0.1, on a port the supervisor picks, and refuses every connection without a password. The password, and the secret dolt writes for itself, are kept only in the harness's services folder, which every session that can read files or run commands is refused, and neither is ever placed in a run's environment. The server was not to be switched on until that refusal covered every role on both providers. It does, and the server is switched on: the server's hold in `internal/beads/trackerserver.go` is empty, and setting a reason there turns the server off on every machine. Being able to open a connection to the port is not a failure of this condition, because the port answers nothing without the password. Being able to read the password or dolt's secret, or being answered without one, is.
 
    As first ruled, this condition refused server mode wherever a developer run could connect to the port at all. The measurement (yoyodyne-ifd.428.126.4.28) found that a run on Claude Code can connect to any port on 127.0.0.1, and that decision gives why that cannot be refused without breaking every project's tests that start a local server. Where the two documents differ, the decision governs.
 3. **Nothing writes the store beside the running server.** A bd that opened the store files directly beside a running server would be a second writer on one store. As first ruled, this condition was held by bd's own local setting, written by the harness into `.beads/.env`, so that every bd on this machine went through the server. bd 1.3.4 refuses server and credential settings from that file, as the work on doctor reaching the tracker the way the harness does (yoyodyne-eb7qj) found on December 24, 2026, and the other place bd reads them, `.beads/metadata.json`, is committed in this repository. No local setting is left, so the condition is now held by the store's own lock and by the harness, not by sending other programs to the server:
@@ -190,7 +190,7 @@ The harness opens the tracker store through bd's server mode, provided all four 
 
 ### When server mode is not adopted, and meanwhile
 
-However server mode turns out, the number of calls behind a listing comes down. The tracker reader and writer keeps three shared answers: one listing of open items, one of ready items, and a read of several items in one call. Every harness process on the machine that reaches the store shares them. A write by any of those processes ends the use of all three, and the next caller of any reads it afresh; none is ever used once it is more than 30 seconds old. Every caller of the two listings, the scheduler's pull, reconcile, status, the dashboard and the recurring passes, gets the shared one, so callers in any process within the same 30 seconds with no write between them cost no bd call. A call that waited in the line looks for a shared answer again when its turn comes. A claim, and any write, still reads the item it acts on itself first, so a shared answer up to 30 seconds old never decides what is changed. This does not wait on the measurement.
+However server mode turns out, the number of calls behind a listing comes down. The tracker reader and writer keeps three shared answers: one listing of open items, one of ready items, and a read of several items in one call. Every harness process on the machine that reaches the store shares them. A write by any of those processes ends the use of all three, and the next caller of any reads it afresh; none is ever used once it is more than 30 seconds old. Every caller of the two listings, the scheduler's pull, reconcile, status, the dashboard and the recurring passes, gets the shared one, so callers in any process within the same 30 seconds with no write between them cost no bd call. A call that waited in the line looks for a shared answer again when its turn comes. Nothing the harness decides on the way to a write comes from a shared answer: a claim, and any write, reads the item it acts on itself first, and a decision that rests on a listing, such as claiming past an out of date blocked status, lists afresh. This does not wait on the measurement.
 
 The first build kept the two listings in each process's own memory, so the scheduler and the dashboard each paid for the same one, and a write by one did not clear the other's. Sharing them between processes, with the read of several items, is the change that shares the tracker's answers between programs (yoyodyne-p1oks), of December 29, 2026.
 
@@ -231,7 +231,7 @@ A reviewer can check each piece against this design alone: the comparison covers
 
 These are what this design takes to be true; a measurement that shows otherwise is a question for the architect.
 
-- Nothing outside the harness reads the store's history, beyond the one conformance test.
+- Nothing decides anything from the store's history. Its readers are one conformance test and the weekly measurement's report of which writes grew the store.
 - The store's export carries every item, note, dependency, label and comment, as the comparison on the copy checks each time.
 - Every write the harness makes to the tracker goes through the one tracker reader and writer and its write lock, since no role or run runs the tracker's command directly.
 - A rebuild of the current store takes well under 60 seconds; the diagnosis's rebuild to 14 MB is the evidence, and the rehearsal checks it each time.
