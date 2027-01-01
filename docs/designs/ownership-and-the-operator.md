@@ -10,22 +10,22 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 779c822a2dc4322b09c93b00471f7f17eb506893
+checked_at: 118d98d1d863a56396162610b3e7f92594f53fca
 built: partly built
 parent: ownership
 status: active
-revision: 28
+revision: 29
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T04:50:37.948926Z
-    reason: 'yoyodyne-kan21, report-ba13b88d529d1b654d0c5042cb110532: the change that lets the weekly landing of document headers start in epic mode gives the scheduled document pass refused its start to the development manager, and this table did not. The table calls itself the whole list of kinds, so it also gains rows for four more the registry already rules on (low disk space, a test that passes only when run again, a turn too large to send, a finished document epic mode keeps waiting), says who owns a queue of proposed changes, adds the cases its hold, waiting document, owed step, failing task and held work rows left out, and no longer says the intake question has no rule. No owner changes.'
+    at: 2027-01-01T07:32:36.078881Z
+    reason: 'Brings the table into line with follow-ups on who owns the hold placed when the reviewer''s provider will not run the reading guard, saying what the code does today, and adds two cases the code now rules on: an item marked in progress with no run, and a stopped run waiting for a set time.'
 approved:
     policy: approvals.designs
-    revision: 28
+    revision: 29
     by: harness
-    at: 2026-12-30T04:50:37.948926Z
-    reason: confirmed by the harness in conversation chat-9d9484cd7aea0c4b6a0840a04d6c2330, turn 223, for document-223.1 under the automatic approval policy
+    at: 2027-01-01T07:32:36.078881Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 194, for document-194.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -124,16 +124,16 @@ her pass, and she files it against the registry.
 | test that keeps passing only when it is run again | the development manager, to have it made to pass on its first run |
 | low disk space | the development manager, who frees the space the factory holds, as [low disk space](low-disk-space.md) says; the operator is shown it and asked nothing |
 | pass whose findings left no trace | the role whose pass it was |
-| hold | the operator for a hold or pause he placed, reason `own-hold`; the development manager for the brake's hold on new work, and the Lead Product Manager once the development manager escalates it, with the operator told; the harness once the development manager has released the brake or asked it to try one run; the harness for its own pause on new work for lack of provider capacity, which it lifts at the provider's reset or after a successful check of the provider, and for a hold it placed because the installed provider program failed one of its checks, which it lifts once that check passes; the development manager for a hold placed because a disk is nearly full, to free the space, with the harness lifting the hold once there is room; the Lead Product Manager for a hold whose record does not say who placed it, to classify it |
+| hold | the operator for a hold or pause he placed, reason `own-hold`; the development manager for the brake's hold on new work, and the Lead Product Manager once the development manager escalates it, with the operator told; the harness once the development manager has released the brake or asked it to try one run; the harness for its own pause on new work for lack of provider capacity, which it lifts at the provider's reset or after a successful check of the provider; the harness for the hold on developers placed because the installed provider program did not apply a developer's launch settings, which it lifts once that check passes; the development manager for the hold on reviewers and reading architects placed because that program would not run the guard on a reading session, since what clears it is a fixed installation or a landed change to the adapter, with the harness lifting the hold once a check passes, as [follow-ups](follow-ups.md) says under *The reading guard still running*; the development manager for a hold placed because a disk is nearly full, to free the space, with the harness lifting the hold once there is room; the Lead Product Manager for a hold whose record does not say who placed it, to classify it |
 | outage, provider's usage limit | nobody, since a provider outage or a provider's usage limit lifts on the provider's clock; the operator for an expired login, reason `credential`, and for a provider's program that cannot be found on the machine the harness runs on, reason `install` |
 | account close to its usage limit | nobody, since the limit lifts on the provider's clock |
 | run or conversation stopped or waiting on the provider's capacity | the harness for a run it asks the provider about again, or pulls again once the limit resets; the development manager for a run the refusal stopped; nobody for a refused turn, which is served by asking again once the limit lifts |
 | stall | the harness for a stalled queue, shown as a degraded service once the harness has left it down; for a run whose AI session went silent, the harness the first time and the development manager after that; for new runs refused because uncommitted changes in the main checkout stop them, the Lead Product Manager, to classify the changes as the stale build row says, and never the harness, whose only move is to try again: changes a harness process left behind she files as a defect for the development manager to clear, and changes the operator is making by hand she tells him about in her reply and her pass; never the operator as owner |
 | empty developer slot | for a hold on new work, whoever the hold's own row names; the harness where a rule keeps the ready work out until something ends; the development manager for a slot still counted as taken, for ready work every item of which was passed over, for a scheduler pull still running far longer than a pull takes, for a free slot the scheduler has not reported as empty while nothing on record holds it, and for a cause the scheduler could not name (yoyodyne-ifd.428.178) |
 | stale build | a watch session or supervisor still running an older build than the one main holds: the harness while the session or the supervisor moves itself onto the new build; the development manager when that move is stuck, or when the build of main fails so there is nothing to move onto; the Lead Product Manager when uncommitted changes in the main checkout stop the move, to classify them; the harness when no supervisor is running; never the operator (yoyodyne-ifd.431.13) |
-| stoppage | the harness where it continues the run itself or carries out a decision already recorded; for a run that was writing a document, the role that owns the document; otherwise the development manager |
+| stoppage | nobody for an item marked in progress that the harness has no run of, because nothing stopped and nobody owes a decision; the harness where it continues the run itself or carries out a decision already recorded; for a run that was writing a document, the role that owns the document; otherwise the development manager |
 | escalation | the role it names; the operator only when it carries a reason from the closed list |
-| held work | the owner of the group it is held in: the harness for work waiting on other work to land or on a recorded decision to be carried out; the Lead Product Manager for parked work; the architect for work labelled as needing design; nobody for work outside the open epics or held by its epic's budget, because each is a limit the operator set doing what it was set for; nobody where what holds it could not be read; otherwise the development manager |
+| held work | the owner of the group it is held in: the harness for work waiting on other work to land, on a time the development manager set, or on a recorded decision to be carried out; the Lead Product Manager for parked work; the architect for work labelled as needing design; nobody for work outside the open epics or held by its epic's budget, because each is a limit the operator set doing what it was set for; nobody where what holds it could not be read; otherwise the development manager |
 | a step set aside for a person (`human-gate`) | the operator, reason `human-gate`; the Lead Product Manager where the item's wording of the step cannot be read, to correct it |
 | conversation-carried item | the role its executor marker names |
 | diverged target | the operator, reason `diverged-history` |
@@ -145,7 +145,11 @@ The code also treats a diverged target as one cause of a stall and an
 escalation as one source of an operator action; the owner is the same either
 way. What the code does not yet do: new runs refused over uncommitted changes
 in the main checkout are still given to the harness, and a missing provider
-program is still given the reason `credential`.
+program is still given the reason `credential`. The hold over the reading guard
+is also still given to the harness, which lifts it only when a reading session
+on that provider starts. The check that lifts it without one, the follow-up it
+writes, and its move to the development manager are to be built together
+(yoyodyne-bvo3).
 
 ## Who decides a proposed change
 

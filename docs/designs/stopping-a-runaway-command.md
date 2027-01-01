@@ -11,8 +11,8 @@ covers:
     - internal/execution/afterreply.go
     - internal/execution/runwatch.go
     - internal/execution/processstop.go
-checked_at: 0c01b3f23cbf6e6f8fd5879a85dcbe65ccde7409
-built: partly built
+checked_at: f1a29f9824192ab09c63f107994a84707cdb905c
+built: built
 parent: developer-runs
 passages:
     - id: p0.1
@@ -208,18 +208,18 @@ passages:
       words: The field is one an older build can
       changed: 0
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T23:47:09.872578Z
-    reason: The work on documents that no longer match what is built (yoyodyne-hczrn). The design on stopping what a run started now names its exceptions for a run over its process limit, so the text saying it does not, and that this document decides until it does, is removed. The exception to its Decision 4 no longer mentions a signal to the whole group, which that design does not send. No rule changes.
+    at: 2027-01-01T07:58:59.788817Z
+    reason: Carries the approved change from the developer of the second build piece (yoyodyne-bvf17). The account of what is built now says that a developer whose session went on is told what was stopped, names the code, and says what was not tested. The build pieces say the same. No rule changes.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-30T23:47:09.872578Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 216, for document-216.1 under the automatic approval policy
+    at: 2027-01-01T07:58:59.788817Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 495, for document-495.1 under the automatic approval policy
 ---
 # One run cannot use up the machine's processes
 
@@ -235,19 +235,27 @@ It was written against main at 1cfeb4c41 on December 28, 2026, and against the c
 
 ## What is built and what is not
 
-Read at main 9b22b17fe on December 30, 2026. The code was read; no test was run for this account.
+Both build pieces are built. The code was read for this account; no test was run for it.
 
-Built, as the first build piece (yoyodyne-2hhyz):
+The first build piece (yoyodyne-2hhyz), read at main 9b22b17fe on December 30, 2026:
 
 - Counting what each run holds, the limit, and the stop, in sections 1 to 5: `internal/execution/runwatch.go`. The words and the entry made for each stop are in `internal/execution/processstop.go`.
 - The setting `execution.run_process_limit`. Left unset, it is an eighth of the machine's limit, as section 2 says. The warning from `yoyo doctor` is in `internal/doctor/processlimit.go`.
 - Watching every developer session, reviewer session and check of a run, and handing an ended developer session back as a failed check: `internal/orchestrator/processlimit.go`.
-- The entry on the run's record, in `internal/runstate/processstop.go`, without the part on whether a developer whose session went on was told.
+- The entry on the run's record, in `internal/runstate/processstop.go`.
 - The rule that a check the harness stopped is the change's failure, in `internal/checks/runner.go`.
 
 A later correction (yoyodyne-1t6aw) starts each session and check in a login session of its own as well as a process group, in `internal/execution/process_group_unix.go`. Without that, pausing a command could make the system end the session that ran it.
 
-Not built, the second build piece (yoyodyne-bvf17): telling a developer whose session went on, which is section 6 points 1 to 3 with the case in point 5 that comes from point 2, and the line on `yoyo status` and the run's card in section 7. Until it is, a Claude Code developer whose session went on sees only that their command was killed.
+The second build piece (yoyodyne-bvf17), read on December 31, 2026 at commit 78c65d607 of its pull request (#6932), before it landed:
+
+- The check before a shell command, `yoyo goals guard` in `internal/cli/goals.go`, refuses one command with the words of section 6. It reads the run's record through `internal/runstate/processstop.go` and never writes it. It is given the record's path in the variable `YOYODYNE_RUN_RECORD`, which is set for that check alone and not for the session.
+- The adapter for Claude Code, in `internal/backend/claudecode/parser.go`, finds the refusal in the session's output by the stop's number and the line that follows it. It also tells commands sent at the same moment from one sent after the first refusal was answered.
+- The harness marks the stop as told, or ends the session where the mark cannot be saved. It opens the run's next prompt with the words when a session ended before it was told. Where that prompt brought nothing back from the developer, the stop is marked as still to be told, so the next prompt says it again. All of this is in `internal/orchestrator/processlimit.go` and `internal/orchestrator/pipeline.go`.
+- The entry says whether the developer has still to be told (`to_tell`) and when they were (`told_at`).
+- The latest stop is one line on `yoyo status` and on the run's card.
+
+A real Claude Code session confirmed that a refused command's result carries the check's words in full. The tests for this piece use a stand-in for the provider. No live session has yet gone the whole way from a stop to the refusal and the mark.
 
 ## What existed before this
 
@@ -377,6 +385,8 @@ The field is one an older build can do without, so it follows [the decision on r
 - A process marked by a test with another run's identifier counts for that identifier. The harness's own tests do this with a few processes.
 - Commands the harness runs outside a run, such as the merge queue's checks, carry no run's identifier and are not watched.
 - A program that fills the machine within a second is stopped after the harm and not before it. The pause and the kill need no new process, so the harness can still end it.
+- The harness knows a refusal only by its words in the command's result. If a later Claude Code stopped passing those words through, no stop would be marked as told while a session goes on, and every later shell command of that session would be refused. The run's next prompt would still tell the developer.
+- A harness killed after it saved a prompt as sent, and before the session started, does not say that stop again. The entry stays on the run's record.
 
 ## Considered and not chosen
 
@@ -395,11 +405,11 @@ The field is one an older build can do without, so it follows [the decision on r
     - the stop's line in the run's log and its entry in the run's record, without the part on whether the developer was told;
     - section 6 points 4 to 6, except the case in point 5 that comes from point 2: an ended session and a stopped check go back to the developer with the words;
     - the second exception above, that a check the harness stopped is the change's failure.
-2. **Telling a developer whose session went on** (yoyodyne-bvf17), about 400 changed lines. Not built. It holds section 6 points 1 to 3 with the case in point 5 that comes from point 2, whether the developer was told in the entry, and the line on `yoyo status` and the card. An entry written before this piece has no such mark and is taken as told.
+2. **Telling a developer whose session went on** (yoyodyne-bvf17). Built. It holds section 6 points 1 to 3 with the case in point 5 that comes from point 2, whether the developer was told in the entry, and the line on `yoyo status` and the card. An entry written before this piece has no such mark and is taken as told.
 
-Piece 1 was planned at about 750 changed lines, above the 300 to 600 a piece aims for. Splitting it would have left a build that ends a session and has no rule for what the run does next.
+Piece 1 was planned at about 750 changed lines, above the 300 to 600 a piece aims for. Splitting it would have left a build that ends a session and has no rule for what the run does next. Piece 2 was planned at about 400 and came to about 1,080, tests and documents included.
 
-Before writing piece 2, the builder confirms from the output of one real Claude Code session that the result of a refused command carries the check's words. If it does not, the builder stops and asks the architect.
+Before writing piece 2, its builder had to confirm from one real Claude Code session that the result of a refused command carries the check's words. It does, as the account of what is built says.
 
 ## What a reviewer can check
 

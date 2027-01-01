@@ -10,22 +10,22 @@ covers:
     - internal/runstate/maintenancetasks.go
     - internal/readmodel/problems.go
     - internal/readmodel/maintenancetasks.go
-checked_at: 5da0ae07eb7629553b7a2305837dc57f39c9118a
+checked_at: 118d98d1d863a56396162610b3e7f92594f53fca
 built: built
 parent: status-and-factory-health
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-30T16:39:09.418887Z
-    reason: 'yoyodyne-y7tue landed on December 30, 2026 (commit 115f459dd): a weekly header landing the merge queue hands back because it no longer merges is made again the same day, as a new run. The paragraph on an ended header landing still said one is never run again within its week. It now says the ended run is never run again and the next landing, the same week or the next, works the moves out afresh. Checked against closeditems.go on main at 5da0ae07e. Nothing else in the section changes.'
+    at: 2027-01-01T07:35:50.124361Z
+    reason: The section said the maintenance pass closes the pull request of every weekly header landing that ended without landing. At 118d98d1d, closedItemCandidate skips a run with a merge queue record, so one handed back by the queue is closed only when it is retired. This also separates closing from retiring, which the contradiction with design-document-upkeep turned on.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-30T16:39:09.418887Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 83, for document-83.1 under the automatic approval policy
+    at: 2027-01-01T07:35:50.124361Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 195, for document-195.1 under the automatic approval policy
 ---
 # Clearing leftovers of finished work
 
@@ -76,7 +76,9 @@ The harness clears after a week without asking anyone for three reasons. A chang
 
 **Reopening.** Reopening the item does not reopen the pull request. The record on the item names the kept branch, so whoever takes the item next can start from it.
 
-**A weekly header landing that ended is not a kept change.** The weekly header landing is the harness's own run that brings document headers up to date, and it has no work item. Once one has ended without landing, nothing can land it, because its run is never run again. A landing made again, in the same week or the next, is always a new run ([the scheduled run within a weekly budget](design-document-upkeep.md#5-the-scheduled-run-within-a-weekly-budget)). So the same step closes the ended run's pull request at the first maintenance pass after it ended, without waiting a week and whether or not the development manager has decided its stop, with a comment naming the week and saying every header stays as it was. It deletes the run's branch and removes its checkout, and records the close on the run. Nothing is noted in the tracker, because there is no item. Deleting this branch loses nothing, unlike a kept change: the next landing, whether it is made again the same day or comes the next week, works the header moves out again from the start. A header landing still going, one that succeeded, and one whose change was promoted are left alone. This is in `endedHeaderLanding` in the orchestrator's closed items file.
+**A weekly header landing that ended is not a kept change.** The weekly header landing is the harness's own run that brings document headers up to date, and it has no work item. Once one has ended without landing, nothing can land it, because its run is never run again. A landing made again, in the same week or the next, is always a new run ([the scheduled run within a weekly budget](design-document-upkeep.md#5-the-scheduled-run-within-a-weekly-budget)). So, for an ended landing that never joined the merge queue, the same step closes its pull request at the first maintenance pass after it ended, without waiting a week and whether or not the development manager has decided its stop, with a comment naming the week and saying every header stays as it was. It deletes the run's branch and removes its checkout, and records the close on the run. Nothing is noted in the tracker, because there is no item. Deleting this branch loses nothing, unlike a kept change: the next landing, whether it is made again the same day or comes the next week, works the header moves out again from the start. A header landing still going, one that succeeded, and one whose change was promoted are left alone. This is in `endedHeaderLanding` in the orchestrator's closed items file. Closing the pull request here does not retire the run.
+
+**One that joined the merge queue is left to retirement.** The maintenance step skips any run with a merge queue record, and a hand-back does not clear that record. So a header landing the queue handed back keeps its pull request until the run is retired. Retiring closes the pull request, deletes the branch and removes the checkout. The next try that week does it before it is worked out, the next week's landing does it for one still stopped, and the development manager may do it sooner ([a stopped header landing's run is never run again](design-document-upkeep.md#a-stopped-header-landings-run-is-never-run-again)).
 
 **The entry's guidance.** The text an entry shows names the way it will clear: when the harness will clear it, and that she can clear it sooner with the retire decision. It no longer tells anyone to close the pull request on the forge.
 
