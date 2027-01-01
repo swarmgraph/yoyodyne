@@ -1257,7 +1257,7 @@ func TestStatusNamesTheCheckOfTheWholeEpicAsOwedOrUnderWay(t *testing.T) {
 	}
 }
 
-// A change request on an open pull request of a handed over epic, judged inside,
+// A change request on an open pull request of a handed over epic
 // makes the epic Working while its repair runs; once the repaired change is
 // approved, the check of the whole epic is owed again on the new head before
 // the epic is shown as delivered again.
@@ -1288,9 +1288,9 @@ func TestARepairOfAHandedOverEpicIsCheckedAgainBeforeItIsDeliveredAgain(t *testi
 	b.wants(EpicHandedOver)
 }
 
-// A change request whose judgment has no known answer is the development
-// manager's to decide, and keeps the epic from being delivered.
-func TestAChangeRequestWhoseJudgmentIsUnknownIsTheDevelopmentManagers(t *testing.T) {
+// A change request an earlier build sent to be judged and has no known answer for
+// is nobody's step, because its repair needs no judgment, and holds no delivery up.
+func TestAChangeRequestWhoseEarlierJudgmentIsUnknownIsNobodysStep(t *testing.T) {
 	t.Parallel()
 	b := newStateBench(t)
 	b.landed(stateOne)
@@ -1299,9 +1299,8 @@ func TestAChangeRequestWhoseJudgmentIsUnknownIsTheDevelopmentManagers(t *testing
 	b.entry.Comments = []epicprogress.Comment{{ID: "PRR_1", Became: "read", At: hours(3), Member: stateTwo, PullRequest: 7, Judgment: "judgment-1"}}
 	b.entry.Reservations = []epicprogress.Reservation{{ID: "judgment-1", For: "the judgment of review comment PRR_1", At: hours(3),
 		Result: &epicprogress.Result{At: hours(3), Says: "nothing shows whether it was sent", Unknown: true}}}
-	standing := b.wants(EpicWorking, "PRR_1 on pull request #7", "no known answer")
-	if len(standing.Waits) != 1 || standing.Waits[0].Owner != MoverDevelopmentManager {
-		t.Errorf("waits = %+v, want the development manager's", standing.Waits)
+	if standing := b.wants(EpicHandedOver); strings.Contains(standing.render(), "PRR_1") {
+		t.Errorf("the earlier judgment is still named: %s", standing.render())
 	}
 }
 

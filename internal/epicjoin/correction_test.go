@@ -59,7 +59,7 @@ func TestANoteNoCorrectionMatchesMakesNothingJoin(t *testing.T) {
 	}
 	b.rounds()
 	for _, id := range []string{"yoyodyne-claims", "yoyodyne-names-nothing"} {
-		if _, asked := b.entry().Asked(id); asked || b.starts(id) || len(b.requests) != 0 {
+		if _, asked := b.entry().Asked(id); asked || b.starts(id) {
 			t.Errorf("%s was asked about (%t) or starts (%t)", id, asked, b.starts(id))
 		}
 	}
@@ -108,8 +108,8 @@ func TestACorrectingPieceIsNotedOnceAndRecordedFromItsCorrection(t *testing.T) {
 				}
 			}
 			asked, _ := b.entry().Asked(correcting)
-			if asked.From != test.from || asked.Outcome != nil || b.starts(correcting) || !b.leadDecides(correcting) || len(b.requests) != 0 {
-				t.Errorf("recorded as %+v after %d calls, and it starts: %t", asked, len(b.requests), b.starts(correcting))
+			if asked.From != test.from || asked.Outcome != nil || b.starts(correcting) || !b.leadDecides(correcting) {
+				t.Errorf("recorded as %+v, and it starts: %t", asked, b.starts(correcting))
 			}
 			b.owes(joiner, false)
 		})

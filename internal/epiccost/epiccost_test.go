@@ -337,7 +337,7 @@ func (p judgingProvider) Run(_ context.Context, request backend.RunRequest) (bac
 }
 
 // A joining judgment's cost is written to the cost log under its own identifier,
-// as the harness writes it (internal/cli, epicJoins.judge), and read back into
+// as the builds that made one wrote it, and read back into
 // the epic's cost: a judgment the provider priced is in the figure and counts
 // toward the limit, and one it did not price, or that wrote no line at all, is
 // said beside the figure as unknown and never as nothing.

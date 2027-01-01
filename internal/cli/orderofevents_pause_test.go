@@ -23,7 +23,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epiccheck"
-	"github.com/mason-bryant/yoyodyne/internal/epicjoin"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
@@ -42,11 +41,6 @@ func TestOrderNoCallerStartsAPaidCallWhilePausedAndEachDoesOnceLifted(t *testing
 		},
 		"check of a whole epic": func(ctx context.Context, parts components) error {
 			_, err := epicChecks{parts, parts.runner, nil}.judge(ctx, epiccheck.Request{ID: "review-0123456789abcdef0123456789abcdef", System: "check it", Prompt: "the epic"}, func(runstate.Spend) {})
-			return err
-		},
-		"judgment of an epic's join": func(ctx context.Context, parts components) error {
-			_, err := epicJoins{parts: parts, runner: parts.runner}.judge(ctx, epicjoin.Request{ID: "review-fedcba9876543210fedcba9876543210", System: "judge it", Prompt: "the item",
-				Permission: budget.Decide(budget.Spent{}, budget.Limits{}).Permission})
 			return err
 		},
 		"message reader": func(ctx context.Context, parts components) error {

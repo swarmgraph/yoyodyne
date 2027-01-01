@@ -58,8 +58,8 @@ func TestOpenWorkOutsideAnEpicThatCouldBlockAMemberIsAskedAboutOnce(t *testing.T
 			t.Errorf("kept %+v, want the report %s named for the member", kept, question.ID)
 		}
 	}
-	if len(b.entry().Joined) != 0 || len(b.requests) != 0 {
-		t.Fatalf("joined %+v and made %d calls, want nothing", b.entry().Joined, len(b.requests))
+	if len(b.entry().Joined) != 0 {
+		t.Fatalf("joined %+v, want nothing", b.entry().Joined)
 	}
 
 	// Started again: nothing owed, nothing filed.

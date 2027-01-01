@@ -188,11 +188,10 @@ type Reconciler struct {
 	// before a repair round is put on a run and before a run is put back to bring
 	// its pull request up to date. See StartDecision.
 	MayStart StartDecision
-	// EpicComments judges a change request on a pull request waiting for a
-	// person's merge against the named epic its item is in, before a repair
-	// answers it (forgefeedback.go). Nil judges nothing, and every change request
-	// is answered as it is without epic mode.
-	EpicComments EpicComments
+	// EarlierChangeRequests are the change requests an earlier build put to the
+	// Lead Product Manager instead of repairing them (forgefeedback.go). Nil knows
+	// of none.
+	EarlierChangeRequests EarlierChangeRequests
 	// EpicMerged lists the members of the epics the operator named and has not
 	// ended, and records feedback on their merged pull requests
 	// (epicmergedfeedback.go). Nil reads no merged pull request.

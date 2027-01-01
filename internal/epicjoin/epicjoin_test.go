@@ -3,20 +3,16 @@ package epicjoin
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -31,25 +27,17 @@ const (
 
 var namedAt = time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
 
-// bench is one named epic with two members, a tracker, and a reviewer that answers
-// as it is told to.
+// bench is one named epic with two members, and a tracker.
 type bench struct {
-	t        *testing.T
-	root     string
-	items    []beads.WorkItem
-	answer   string
-	failed   *backend.RunResult
-	err      error
-	paused   bool
-	unread   error
-	requests []Request
-	now      time.Time
+	t     *testing.T
+	root  string
+	items []beads.WorkItem
+	now   time.Time
 }
 
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	b := &bench{t: t, root: t.TempDir(), now: namedAt.Add(2 * time.Hour)}
-	b.says("inside")
 	_, err := b.operator().Start(epicscope.Naming{Epic: epic, From: "terminal", Description: "as it read when named", Members: []string{member, "yoyodyne-ep.2"}}, namedAt)
 	b.must(err)
 	return b
@@ -67,10 +55,6 @@ func (b *bench) operator() *epicscope.Operator {
 	operator, err := epicscope.ForOperator(b.root, product)
 	b.must(err)
 	return operator.Knowing(epicprogress.Holding(b.root, product))
-}
-
-func (b *bench) says(answer string) {
-	b.answer = `{"answer":"` + answer + `","why":"because of the text"}`
 }
 
 // judged records what a reviewer session of an earlier build judged of an item the
@@ -131,22 +115,9 @@ func (b *bench) joiner() Joiner {
 	b.t.Helper()
 	store, err := b.store()
 	b.must(err)
-	log, err := runstate.NewBranchReviewStore(b.root, product)
-	b.must(err)
-	return Joiner{StateRoot: b.root, Product: product, Progress: store, Log: log, NewID: runstate.NewBranchReviewID, Evidence: Evidence{Reports: b.reports(), RepositoryID: "yoyodyne"},
-		SplitFrom: chat.SplitByDevelopmentManager, Now: func() time.Time { return b.now }, MayStart: func(start maystart.Start) maystart.Decision { return maystart.Decide(b.root, product, start) },
-		Paused: func() (bool, error) { return b.paused, b.unread },
-		Items:  func(context.Context) ([]beads.WorkItem, error) { return b.items, nil },
-		Judge: func(_ context.Context, request Request) (backend.RunResult, error) {
-			b.requests = append(b.requests, request)
-			// What a provider's own session writes to the same log changes nothing.
-			event, err := execution.NewEvent(request.ID, request.LastSequence+1, b.now, execution.EventReviewCompleted, "claude", nil)
-			b.must(errors.Join(err, request.Sink(event)))
-			if b.failed != nil {
-				return *b.failed, b.err
-			}
-			return backend.RunResult{FinalText: b.answer, SessionID: fmt.Sprintf("session-%d", len(b.requests))}, nil
-		}}
+	return Joiner{StateRoot: b.root, Product: product, Progress: store, NewID: runstate.NewBranchReviewID, Evidence: Evidence{Reports: b.reports(), RepositoryID: "yoyodyne"},
+		SplitFrom: chat.SplitByDevelopmentManager, Now: func() time.Time { return b.now },
+		Items: func(context.Context) ([]beads.WorkItem, error) { return b.items, nil }}
 }
 
 func (b *bench) entry() epicprogress.Entry {
@@ -195,7 +166,7 @@ func TestAnItemNotMadeByASplitOfAMemberIsNeverAPieceOfTheEpic(t *testing.T) {
 			t.Errorf("%s starts", item.ID)
 		}
 	}
-	if len(b.requests) != 0 || len(b.entry().Pieces) != 0 {
-		t.Errorf("%d calls were made and %+v is kept", len(b.requests), b.entry().Pieces)
+	if len(b.entry().Pieces) != 0 {
+		t.Errorf("%+v is kept", b.entry().Pieces)
 	}
 }

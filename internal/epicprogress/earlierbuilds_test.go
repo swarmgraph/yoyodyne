@@ -100,7 +100,7 @@ func TestARecordFromWhenReviewersJudgedPiecesKeepsEveryOutcome(t *testing.T) {
 		if says := now.AnsweredByRereading()["report-0123456789abcdef0123456789abcd07"]; !strings.Contains(says, "joined it") {
 			t.Errorf("%s, the question a later judgment answered is said to be %q", when, says)
 		}
-		if reserved := now.UnknownResults(a); len(reserved) != 1 || !reserved[0].JudgedAPiece() {
+		if reserved := now.UnknownResults(a); len(reserved) != 1 || !reserved[0].Judged() {
 			t.Errorf("%s, the unknown results are %+v", when, reserved)
 		}
 		return found

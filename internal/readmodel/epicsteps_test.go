@@ -123,20 +123,6 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 		"a paid call whose result cannot be known a second time": {func(b *stateBench) {
 			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("check-1", "report-2", 1)}
 		}, lead, "decide about it by handling report report-2"},
-		"a review comment's judgment whose result cannot be known": {func(b *stateBench) {
-			b.landed(stateOne)
-			b.handedOver(stateTwo)
-			b.deliver(hours(2))
-			b.entry.Comments = []epicprogress.Comment{{ID: "PRR_1", Became: "read", At: hours(3), Member: stateTwo, PullRequest: 7, Judgment: "judgment-1"}}
-			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("judgment-1", "report-1", 0)}
-		}, manager, "the change request PRR_1 on pull request #7 of " + stateTwo + " was sent to be judged against the epic and has no known answer (nothing shows whether it was sent), so no repair answers it: decide about it by handling report report-1"},
-		"a review comment's judgment whose result cannot be known a second time": {func(b *stateBench) {
-			b.landed(stateOne)
-			b.handedOver(stateTwo)
-			b.deliver(hours(2))
-			b.entry.Comments = []epicprogress.Comment{{ID: "PRR_1", Became: "read", At: hours(3), Member: stateTwo, PullRequest: 7, Judgment: "judgment-1"}}
-			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("judgment-1", "report-2", 1)}
-		}, lead, "so no repair answers it: decide about it by handling report report-2"},
 		"a piece whose judgment was never answered": {func(b *stateBench) {
 			b.landed(stateOne, stateTwo)
 			b.deliver(hours(3))

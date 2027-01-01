@@ -32,15 +32,11 @@ func (b *bench) leadDecides(id string) bool {
 	return view.LeadDecides(named, b.read(id))
 }
 
-// rounds makes two rounds, as a restart between them would, and fails on any call.
+// rounds makes two rounds, as a restart between them would.
 func (b *bench) rounds() {
 	b.t.Helper()
-	before := len(b.requests)
 	b.must(b.joiner().Round(b.t.Context()))
 	b.must(b.joiner().Round(b.t.Context()))
-	if calls := len(b.requests) - before; calls != 0 {
-		b.t.Fatalf("the round made %d provider calls for a piece", calls)
-	}
 	if owed, err := b.joiner().Owed(b.t.Context()); err != nil || owed {
 		b.t.Fatalf("after two rounds something is still owed: %t, %v", owed, err)
 	}

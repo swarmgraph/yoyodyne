@@ -503,10 +503,10 @@ func (e Entry) Reservation(id string) (Reservation, bool) {
 	return Reservation{}, false
 }
 
-// Comment is a review comment acted on, by the forge's identifier. A change
-// request on a member's open pull request is written here when it is first read,
-// with the identifier its judgment is reserved under, before that judgment is
-// made; so the same comment read twice, or again after a restart, is judged once.
+// Comment is a review comment acted on, by the forge's identifier: feedback on a
+// member's merged pull request. A change request on a member's open pull request
+// goes straight to its repair and is not written here; one that is here was judged
+// by an earlier build (changerequest.go).
 type Comment struct {
 	ID     string    `json:"id"`
 	Became string    `json:"became"`
@@ -514,12 +514,15 @@ type Comment struct {
 	// Member is the item whose pull request, PullRequest, the comment is on.
 	Member      string `json:"member,omitempty"`
 	PullRequest int    `json:"pull_request,omitempty"`
-	// Judgment is the reservation of the judgment, and Outcome its answer once
-	// known. Question is the report that puts an answer of outside or cannot tell
-	// to the Lead Product Manager, written before it is filed.
+	// Judgment is the reservation an earlier build judged a change request under,
+	// and Outcome its answer once known. Question is the report that put an answer of
+	// outside or cannot tell to the Lead Product Manager.
 	Judgment string   `json:"judgment,omitempty"`
 	Outcome  *Outcome `json:"outcome,omitempty"`
 	Question string   `json:"question,omitempty"`
+	// RepairAt is when the harness gave such a change request, which she had not
+	// answered, to the ordinary repair.
+	RepairAt *time.Time `json:"repair_at,omitempty"`
 	// Owed is the one correcting piece owed for feedback on a member's merged pull
 	// request, read while the epic was open and not delivered: the development
 	// manager writes it, naming the comment, and the harness writes the piece's
@@ -982,10 +985,11 @@ type Reservation struct {
 // RecordKey is the reservation's identifier (recordjson.Keyed).
 func (r Reservation) RecordKey() string { return r.ID }
 
-// JudgedAPiece reports a reservation made for a reviewer session's judgment of a
-// piece. A role decides every piece, so one with no answer is never sent again and
-// what became of it is nobody's step.
-func (r Reservation) JudgedAPiece() bool { return strings.HasPrefix(r.For, PieceJudgmentFor) }
+// Judged reports a reservation an earlier build made for a reviewer session's
+// judgment of a piece or of a change request. A role decides every piece and a
+// change request is repaired without one, so a judgment with no answer is never
+// sent again and what became of it is nobody's step.
+func (r Reservation) Judged() bool { return strings.HasPrefix(r.For, JudgmentFor) }
 
 // Result is what became of a reservation. Unknown is that it cannot be known.
 // Report is the report the harness files about a result that cannot be known,
@@ -1095,7 +1099,7 @@ func (e Entry) validate() error {
 	}
 	for _, c := range e.Comments {
 		part("comment", c.ID, c.Became != "" && !c.At.IsZero() && (c.Outcome == nil || c.Outcome.valid() && c.Judgment != "") &&
-			(c.Question == "" || c.Outcome != nil && c.Outcome.Answer.Asks()) &&
+			(c.Question == "" && c.RepairAt == nil || c.Outcome != nil && c.Outcome.Answer.Asks()) &&
 			c.Owed.valid(e.WorkItemID) && (c.Owed == nil || c.Outcome == nil && c.Judgment == "" && beads.ValidIssueID(c.Member)) &&
 			(c.Later == nil || c.Owed == nil && c.Outcome == nil && c.Judgment == "" && beads.ValidIssueID(c.Member) && strings.TrimSpace(c.Later.Says) != "" &&
 				(c.Later.Item == "" || beads.ValidIssueID(c.Later.Item) && c.Later.Item != e.WorkItemID)))
@@ -1310,10 +1314,9 @@ func (e Entry) RunsReserved() []string {
 }
 
 // CallsReserved is each paid call reserved for a naming that is not a run's
-// start: a check of the whole epic, the judgment of a review comment, or the
-// judgment of a piece an earlier build made. A run of the declared
-// checks, or of an environment's test, calls no provider and is not one
-// (ChecksRunsReserved).
+// start: a check of the whole epic, or a judgment an earlier build made of a piece
+// or of a change request. A run of the declared checks, or of an environment's
+// test, calls no provider and is not one (ChecksRunsReserved).
 func (e Entry) CallsReserved() []Reservation {
 	return slices.DeleteFunc(slices.Clone(e.Reservations), func(reserved Reservation) bool {
 		return strings.HasPrefix(reserved.ID, runReservation("")) && reserved.HeldBy != "" || checksRunReservation(reserved.ID)
@@ -1324,8 +1327,8 @@ func (e Entry) CallsReserved() []Reservation {
 const CheckFor = "the check of the whole epic"
 
 // JudgmentFor begins what the reservation of a judgment against a named epic is
-// for: of whether a review comment is inside it or, in earlier builds, of whether
-// a piece joins it.
+// for, in the records of the builds that made one: of whether a change request is
+// inside it, or of whether a piece joins it.
 const JudgmentFor = "the judgment of "
 
 // PieceJudgmentFor begins what the reservation of a piece's judgment is for, in the
@@ -1522,13 +1525,20 @@ func (v View) Holders(item string) []epicscope.Epic {
 // more is needed (the design's "A piece split from a member", point 5). A question
 // whose judgment made once more was outside again is not one. A question about a
 // piece a role has decided since is one too, whichever way it was decided, and so
-// is a question about room that is over.
+// is a question about room that is over, and one about a change request that was
+// given to its repair.
 func (v View) AnsweredByRereading() map[string]string {
 	answered := map[string]string{}
 	for question, over := range v.RoomQuestionsOver() {
 		answered[question] = fmt.Sprintf("This question about room in epic %s is over: %s. Nothing more is needed; record that with a \"handle\" action naming this report.", over.Epic, over.Why)
 	}
 	for _, entry := range v.progress.Entries {
+		for _, comment := range entry.Comments {
+			if comment.Question != "" && comment.RepairAt != nil {
+				answered[comment.Question] = fmt.Sprintf("This question about scope is over: the changes asked for on pull request #%d of %s (comment %s) went to the ordinary repair, which no longer waits for an answer. Nothing more is needed; record that with a \"handle\" action naming this report.",
+					comment.PullRequest, comment.Member, comment.ID)
+			}
+		}
 		for _, piece := range entry.Pieces {
 			for _, question := range piece.questionsDecided() {
 				decided, _ := piece.Decided()
