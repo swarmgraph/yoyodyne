@@ -43,8 +43,16 @@
       </div>
       <form id="workflow-controls" class="backlog-controls">
         <label>Show <select id="workflow-path"></select></label>
+        <fieldset class="workflow-roles" aria-describedby="workflow-roles-about">
+          <legend>Arrows to and from</legend>
+          <p id="workflow-roles-about" class="panel-note">Check one or more to draw only the arrows of the path that leave or reach them. With none checked, every arrow of the path is drawn.</p>
+          <div id="workflow-roles"></div>
+          <button type="button" id="workflow-clear">Clear</button>
+        </fieldset>
       </form>
+      <p id="workflow-dropped" class="panel-note" role="status"></p>
       <p id="workflow-left" class="panel-note" role="status"></p>
+      <button type="button" id="workflow-widen" hidden>Show all handoffs for the same roles</button>
       <div id="workflow-follow" class="workflow-follow" role="group" aria-label="Follow the path">
         <p id="workflow-says" role="status"></p>
         <div class="workflow-steps">

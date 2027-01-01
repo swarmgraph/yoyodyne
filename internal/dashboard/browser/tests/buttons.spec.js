@@ -69,9 +69,11 @@ const places = [
   } },
   { name: "the backlog page", solid: 0, open: (page) => ready(page, "documents", "/backlog") },
   { name: "the delivery page", solid: 0, open: (page) => ready(page, "documents", "/delivery") },
-  // With an arrow chosen, so Back, Next and Reset are on.
+  // With a role checked and one of its arrows chosen, so Clear, Back, Next and
+  // Reset are on.
   { name: "the Workflow page", solid: 0, open: async (page) => {
     await ready(page, "documents", "/workflow");
+    await page.locator("#workflow-roles input").nth(1).check();
     await page.locator("#workflow-list button").first().click();
   } },
   { name: "the Design Documents page", solid: 0, open: (page) => ready(page, "documents", "/documents") },
