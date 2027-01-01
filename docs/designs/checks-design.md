@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: e9a669b8cc25f18bc43cb009b9d9820d0e5c8c4a
+checked_at: fe42ef98cd48a861886f5cfa85aa9568b229784c
 built: partly built
 parent: checks
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-31T02:37:52.242154Z
-    reason: 'yoyodyne-hczrn: the section said a release taking its turn among heavy checks was still being built. It landed on December 30, 2026 as 7c5768641 (yoyodyne-y4xba). Read at main e9a669b8c; the section now says it is built and that the design''s sentences waiting on that item hold now. The three rules for a waiting release stay under Not built: nothing in internal/releasecut reads the hold for low disk space or limits the wait in line. No rule changes. No test was run.'
+    at: 2027-01-01T20:25:33.797885Z
+    reason: 'The reviewer of the change that draws the steps of a run (yoyodyne-ifd.436.30) found that checks on CI push a branch and open a draft pull request even where the project has publishing off, and asked for a decision. This records it: the pair of settings is refused when the configuration is read. Read at main fe42ef98c in internal/orchestrator/cichecks.go and internal/config/cichecks.go. The rest of the section is unchanged. No test was run.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-31T02:37:52.242154Z
-    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 307, for document-307.1 under the automatic approval policy
+    at: 2027-01-01T20:25:33.797885Z
+    reason: confirmed by the harness in conversation chat-50e9bea9a588e8e4014d76bf64480cbd, turn 549, for document-549.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -92,6 +92,17 @@ The configuration is refused when it is read if `enabled` is true and the projec
 6. **After approval.** The pull request is marked ready, and integration goes on as configured.
 
 This repository's `local` list holds formatting, vet, a build, and the tests only macOS exercises (the keychain, launchd, file system and process handling). CI runs on Ubuntu and cannot stand in for those tests, so they stay local unless the CI workflow gains a macOS job.
+
+**The switch needs a project that publishes.** Decided on January 1, 2027, and not built. The configuration is to be refused when it is read if `enabled` is true while `approvals.publishing` is `human`. The refusal names both settings and the two ways out: set `approvals.publishing` to `automatic`, or turn the switch off and run the full checks on this machine.
+
+At main fe42ef98c nothing refuses that pair. A run then pushes its branch and opens a draft pull request before review, although the project chose not to publish. Publishing is a choice of its own because it puts work where other people see it, as [the harness design](v1-harness-design.md) says, and this switch chooses where checks run and grants nothing. So the switch may not publish on its own. Until the refusal is built, the picture of a run's steps says that such a project still opens a draft pull request for these checks.
+
+The refusal belongs beside the others for this setting, in `ciCheckProblems` in `internal/config/cichecks.go`. Its tests load four configurations: the switch on and off, each with publishing `human` and `automatic`. Only the switch on with publishing `human` is refused, and the message names both settings. The same change takes out the words about a draft pull request in the picture of a run's steps, because no configuration that loads could reach them, and corrects the two guides that describe the pair.
+
+Two other answers were rejected:
+
+- **Running the full checks here and ignoring the switch.** The project asked for checks on CI and would never learn that it was not getting them.
+- **Keeping the draft pull request and only describing it.** A person who left publishing off would still find unreviewed work on the forge.
 
 ### The wait is written down
 
