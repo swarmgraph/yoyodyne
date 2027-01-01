@@ -13,22 +13,22 @@ covers:
     - internal/orchestrator/leftoverassignees.go
     - internal/runstate/assigneecleanup.go
     - internal/orchestrator/conversationlanding.go
-checked_at: 56cdf07802d8c630af06b09e0b3227525e6460a1
+checked_at: 118d98d1d863a56396162610b3e7f92594f53fca
 built: built
 parent: status-and-factory-health
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-26T05:01:11.28695Z
-    reason: 'The guide quoted the no-watch-session line without ", so nothing pulls the queue" and without the closing "and no process holds the product''s watch now"; the code (internal/readmodel/stall.go) now writes both. Only that quote changed, plus three words the register refuses: usage window, wedged, cadence.'
+    at: 2027-01-01T07:29:41.968483Z
+    reason: The section said the reconciling sweep settles every kept wait but four, including a run parked on an unanswered tracker read, which it leaves to a watching session (reconcile.go, parkNothingServes and the tracker case); its list of waits that keep a claim also left out several that AwaitingContinuation keeps.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-26T05:01:11.28695Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 72, for document-72.1 under the automatic approval policy
+    at: 2027-01-01T07:29:41.968483Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 193, for document-193.1 under the automatic approval policy
 ---
 # Why work is not starting
 
@@ -405,31 +405,48 @@ whether its lease can be taken, which is the answer the timestamps were standing
 in for.
 
 Four kinds of claim are never given back. A run that stopped short and is owed a
-continuation keeps its claim however quiet it has gone — one waiting out a
-[usage limit](waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit) or an
-[overloaded provider](waiting-out-a-provider-or-network.md#waiting-out-an-overloaded-provider), which the
-reconciling sweep continues itself once the deadline has passed and no process
-is serving the wait, one waiting out
-[a provider nobody can reach](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach), one parked by
-[`yoyo pause`](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), one held up by an
-unresolved directive or by work its item depends on, one parked because
-[the tracker would not answer](waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) the read made
-where a run decides whether to go on, one [put back at its promotion](recovering-interrupted-runs.md)
-to bring a queued head up to date, which the reconciling sweep hosts as its last
-step, and one whose provider
-[the harness stopped on time](when-a-provider-stalls.md).
-The audit leaves each of those as a wait, and the reconciling sweep, not the
-audit, [settles](clearing-up-after-interrupted-runs.md) every one of them but the usage
-limit, the overload, work its item depends on, and a pause that still stands
-once nothing has continued it for half an hour. Each of those returns and
-lets its process exit, so its record goes as still as a killed one's, and its
-item is claimed on purpose with the worktree and developer session that
-continuation needs. Every one of those is a wait that is still pending, which is
-the whole rule: how many repair rounds a run has already been through is history
-rather than a wait, so it says nothing about whether the run is coming back and a
-run killed after one is a dead claim like any other. The question is asked again
-under the run's lease before anything is written, so a run that parks between the
-two keeps its claim.
+continuation keeps its claim however quiet it has gone. That covers a run in any
+of these states:
+
+- waiting out a [usage limit](waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit), an
+  [overloaded provider](waiting-out-a-provider-or-network.md#waiting-out-an-overloaded-provider) or
+  [a provider nobody can reach](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach);
+- parked by [`yoyo pause`](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it);
+- held up by an unresolved directive, or by work its item depends on;
+- parked because
+  [the tracker would not answer](waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) the read made
+  where a run decides whether to go on;
+- [put back at its promotion](recovering-interrupted-runs.md), or handed back by
+  the merge queue, to be brought up to date with its target;
+- stopped because [the harness stopped its provider on time](when-a-provider-stalls.md);
+- waiting for the forge's checks, for the hold on reviewers to lift, or for its
+  epic;
+- held by the development manager, or one they have asked to have continued;
+- stopped for a restart because its process was asked to stop.
+
+The audit leaves each of those as a wait. What ends the wait differs:
+
+- [`yoyo reconcile`](clearing-up-after-interrupted-runs.md) continues a usage
+  limit or overload wait once its deadline has passed with no process serving it,
+  and carries an update onto the target through as its last step.
+- A watching session continues a run once the work its item depends on closes,
+  once the tracker answers, once the forge has answered, once the hold on
+  reviewers lifts, or once its epic lets it go on.
+- A pause that still stands is the operator's to lift.
+- The reconciling sweep, not the audit, settles a run once nothing has continued
+  it for half an hour, where it was waiting on a provider nobody could reach and
+  its next probe has passed, on a pause since lifted, on an unresolved directive,
+  or on a provider the harness stopped on time. It does the same where the forge
+  answered a wait for checks and the process that took the run up let go of it.
+
+A run waiting like this has usually let its process exit, so its record goes as
+still as a killed one's, and its item is claimed on purpose with the worktree
+and developer session that continuation needs. Every one of those is a wait that
+is still pending, which is the whole rule: how many repair rounds a run has
+already been through is history rather than a wait, so it says nothing about
+whether the run is coming back and a run killed after one is a dead claim like
+any other. The question is asked again under the run's lease before anything is
+written, so a run that parks between the two keeps its claim.
 
 And a claim with no recorded run behind it at all is left alone: the harness
 reserves a run before it claims anything, so such a claim is somebody's own and
