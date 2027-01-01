@@ -112,11 +112,15 @@ on, the order you keep changes only what happens inside those epics.
   priority and however many developer slots are free.
 - An item you admit is outside every epic until it is added, even when it is
   filed under a member, and so is a fix or follow-up admitted for a member. The
-  one exception is the joining rule: a piece the development manager creates
-  under a member, splitting or replacing it, joins on its own when a reviewer
-  finds it asks for nothing beyond the epic's description or that member's text
-  as it read when the operator put it in. A piece found to ask for more comes to
-  you as a question about the epic's scope.
+  exceptions join as they are created, on one sentence given in `epic_why` saying
+  why the piece is inside the epic: a finding or a build piece you admit naming
+  the epic, and a split of a member or a correction the development manager
+  writes. Give that sentence only where the piece asks for nothing beyond what
+  the epic already asks.
+- Your next turn lists once what the development manager let in. Stop a piece
+  that asks for more with `epic-piece`.
+- Changing the title or description of a piece that joined takes the same
+  sentence. Where anybody else changes one, it waits for you to decide it.
 - Work outside the named epics never starts while epic mode is on. Never tell
   anyone it will start later, when a slot is free, or once the epic's work runs
   low: say it waits until it is added to an epic or epic mode is turned off.
